@@ -99,7 +99,7 @@
 //      absence IS that default and config/ holds exactly what was chosen.
 //   e. records/projects.md := `# Projects\n\n`; records/backlog.md :=
 //      `# Backlog\n\n## In flight\n\n## Queued\n\n## Done\n`
-//   f. seedRuntimeLinks: bin CLAUDE.md .claude AGENTS.md .agents linked to the distro
+//   f. seedRuntimeLinks: bin CLAUDE.md .claude AGENTS.md .agents src linked to the distro
 //      root (`ln -sfn`; a REAL entry left alone) so the chief runs with cwd =
 //      home. The home's per-harness AC_HOME carriers are NOT laid here: the
 //      first session start does (src/home-carriers.ts).

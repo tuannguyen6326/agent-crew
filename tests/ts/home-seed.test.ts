@@ -13,7 +13,7 @@ import { registryLine, splitProjects } from "../../src/home-seed.ts";
 
 const root = join(import.meta.dir, "..", "..");
 const binDir = join(root, "bin");
-const LINKS = ["bin", "CLAUDE.md", ".claude", "AGENTS.md", ".agents"];
+const LINKS = ["bin", "CLAUDE.md", ".claude", "AGENTS.md", ".agents", "src"];
 
 function bashLib(fn: string, args: string[], env?: Record<string, string>) {
   return Bun.spawnSync(

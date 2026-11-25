@@ -54,7 +54,7 @@ A fleet home holds the fleet's state, not code; `AGENTS.md` section 2 lists its 
 Scripts run from the distro checkout that owns `bin/` and read and write fleet state under `$AC_HOME`, which is required: `ac_home` refuses rather than fall back to the checkout.
 A caller that legitimately runs homeless, as every crewmate pane does, uses the rungs built for it instead (`bin/ac-lib.sh` header).
 
-`seedRuntimeLinks` (`src/lib.ts`) symlinks the executable core - `bin`, `CLAUDE.md`, `.claude`, `AGENTS.md`, `.agents` - into a home, so a chief session runs with cwd = home while the code stays in the checkout.
+`seedRuntimeLinks` (`src/lib.ts`) symlinks the executable core - `bin`, `CLAUDE.md`, `.claude`, `AGENTS.md`, `.agents`, `src` - into a home, so a chief session runs with cwd = home while the code stays in the checkout.
 At its first writing session start `bin/ac-home-carriers.sh` turns `.claude` (and `.codex`, `.cursor`, `.opencode`, `.pi`) into a real per-home directory with the distro content linked in and one home-owned carrier file naming the home (the "Hooks per harness" section).
 `.agents` is linked as well as `.claude` because codex scans `.agents/skills` only, never the skills `.claude` carries.
 A real (non-symlink) entry is a per-home override and is left alone, a stale symlink is repointed, and `docs/` and `tests/` are never linked.
