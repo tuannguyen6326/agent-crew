@@ -244,7 +244,7 @@ export function leaseAgeSecs(ts: string): number | null {
 // the home's shape only until its first writing session start, when
 // src/home-carriers.ts replaces it with a real dir that names the home.
 export function seedRuntimeLinks(home: string): void {
-  for (const f of ["bin", "CLAUDE.md", ".claude", "AGENTS.md", ".agents"]) {
+  for (const f of ["bin", "CLAUDE.md", ".claude", "AGENTS.md", ".agents", "src"]) {
     const p = join(home, f);
     if (existsSync(p) && !lstatSync(p).isSymbolicLink()) continue;
     const r = spawnShellSync(["ln", "-sfn", join(ROOT, f), p], { stdin: "ignore", stdout: "inherit", stderr: "inherit" });

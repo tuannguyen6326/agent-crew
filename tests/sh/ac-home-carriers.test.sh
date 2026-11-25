@@ -13,7 +13,7 @@
 
 home="$TMP/fleet"
 mkdir -p "$home"
-for f in bin CLAUDE.md .claude AGENTS.md .agents; do ln -s "$ROOT/$f" "$home/$f"; done
+for f in bin CLAUDE.md .claude AGENTS.md .agents src; do ln -s "$ROOT/$f" "$home/$f"; done
 
 rc=0; err="$(env -u AC_HOME "$BIN/ac-home-carriers.sh" 2>&1 >/dev/null)" || rc=$?
 assert_eq "$rc" "1" "no AC_HOME: refused"
@@ -34,7 +34,7 @@ carried: .pi/extensions/ac-home.ts" "one line per carrier, in harness order"
 for d in .claude .codex .cursor .opencode .pi; do
   [ -d "$home/$d" ] && [ ! -L "$home/$d" ] || fail "$d must be a real per-home directory"
 done
-for f in bin CLAUDE.md AGENTS.md .agents; do
+for f in bin CLAUDE.md AGENTS.md .agents src; do
   [ -L "$home/$f" ] || fail "the other runtime links stay: $f"
 done
 assert_eq "$(readlink "$home/.claude/settings.json")" "$ROOT/.claude/settings.json" "the chief hook wiring is the distro's, linked"
