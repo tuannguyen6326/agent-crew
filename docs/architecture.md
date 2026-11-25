@@ -159,7 +159,7 @@ A roomchief arms with `AC_WATCH_ONLY` from `bin/ac-ready.sh watch-set <family>`;
 A blocking caller (`ac-gate.sh`, `ac-verify.sh`) writes a self-expiring `state/.chief-busy-until.<family>` so a live roomchief inside one long call keeps its skip.
 
 Chief-side enforcement:
-- `bin/ac-watch-autoarm.sh` - a claude Stop hook with `asyncRewake` that holds a watcher while supervision is owed, re-arms on `heartbeat`, and wakes the session on anything actionable.
+- `bin/ac-watch-autoarm.sh` - a claude Stop and StopFailure hook with `asyncRewake` that holds a watcher while supervision is owed, re-arms on `heartbeat`, and wakes the session on anything actionable.
 - `bin/ac-turnend-guard.sh` - blocks a turn end while this session's wakes are pending or its watcher's beacon is stale; the two hooks are separate on purpose (both headers).
 - `bin/ac-guard.sh` - a warn-only advisory at the start of `ac-send`, `ac-peek`, `ac-spawn`, `ac-review-diff` and `ac-merge-local`.
 
@@ -179,6 +179,7 @@ Claude wires them in `.claude/settings.json`:
 | Stop | `bin/ac-turnend-guard.sh` | Block a blind turn end. |
 | Stop | `bin/ac-compact-advise.sh --hook` | Advise a `/compact` to the human. |
 | Stop (`asyncRewake`) | `bin/ac-watch-autoarm.sh` | Keep a watcher armed. |
+| StopFailure (`asyncRewake`) | `bin/ac-watch-autoarm.sh` | Keep a watcher armed when the turn ended on an API error, its wakes spaced 300s apart. |
 
 Other harnesses carry a subset:
 - codex - `.codex/hooks.json`: prompt recall, the four PreToolUse guards, the turn-end guard.

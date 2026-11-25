@@ -183,6 +183,7 @@ Owners: `src/done.ts` (the `bin/ac-done.sh` entry execs it) and `bin/ac-wake-lib
 
 Harness hooks turn the most-violated rules into mechanical checks; on claude they are wired in `.claude/settings.json`.
 - Stop: `bin/ac-turnend-guard.sh` blocks a turn end that would leave crew in flight unwatched or wakes undrained; `bin/ac-watch-autoarm.sh` keeps a watcher armed; `bin/ac-compact-advise.sh --hook` may advise a `/compact`.
+- StopFailure (a turn that ended on an API error, which runs no Stop hook): `bin/ac-watch-autoarm.sh` keeps a watcher armed there too.
 - PreToolUse: `bin/ac-delegation-guard.sh` refuses harness-native subagents from a chief-shaped session; `bin/ac-ledger-guard.sh` refuses a scoped session writing the fleet ledgers; `bin/ac-primary-guard.sh` refuses a crewmate or roomchief editing the primary checkout; `bin/ac-watch-policy-hook.sh` denies broad pattern-based watcher kills.
 - UserPromptSubmit: `bin/ac-prompt-recall.sh` hands a human-driven session the top fleet-memory hits before the model reads the prompt.
 - SessionStart: `bin/ac-sessionstart-nudge.sh` reminds a fresh chief session to run `bin/ac-session-start.sh`, and re-orients a compacted one.

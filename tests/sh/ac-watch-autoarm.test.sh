@@ -563,7 +563,7 @@ aa_run() {  # aa_run [env words...] - one firing, the call and backend logs fres
   local e=(LC_ALL=C "PATH=$s/stub:$PATH" "AC_HOME=$s/home" AC_SEND_SETTLE=0)
   for x in "$@"; do v="${x#*=}"; e+=("${x%%=*}=${v//SIDE/$s}"); done
   AA_RC=0
-  (cd "$s/${AA_CWD:-home}" && printf '{"hook_event_name":"Stop","stop_hook_active":false}' \
+  (cd "$s/${AA_CWD:-home}" && printf '{"hook_event_name":"%s","stop_hook_active":false}' "${AA_EVENT:-Stop}" \
     | env -u AC_SOLO -u AC_SCOPE -u AC_HOME -u AC_FLEET_STATE -u AC_BACKEND -u AC_AUTOARM -u AC_AUTOARM_BUDGET \
         -u AC_HEARTBEAT -u AC_STOPHOOK_LOG_KEEP -u AC_WATCH_SKIP -u AC_WATCH_ONLY -u AC_HERDR_SESSION \
         -u AC_HERDR_RPC_TIMEOUT -u AC_LOCK_PID "${e[@]}" \
@@ -838,6 +838,79 @@ aa_go 2 AC_STOPHOOK_LOG_KEEP=abc; aa_armed 1; aa_said "ac-watch-autoarm: report:
 aa_each 'mkdir SIDE/home/state/.stop-hooks.log.d; rm SIDE/home/state/.stop-hooks.log; mv SIDE/home/state/.stop-hooks.log.d SIDE/home/state/.stop-hooks.log'
 aa_go 2
 aa_each 'rmdir SIDE/home/state/.stop-hooks.log'
+
+# 10. an error-ended turn (StopFailure): covered like any turn end, its wakes spaced.
+# A wake out of an error-ended turn starts a turn that can end on the same
+# error and fire this hook again at once, so those wakes are held 300s apart
+# (state/.autoarm-error-wake[.<scope>]); a Stop firing is never held. The lab's
+# sleep logs its argument beside the backend calls and moves the clock on by it.
+aa_at() { printf '%s\n' "$1" >"$AN/stub/clock"; }
+aa_slept() { sed -n 's/^sleep //p' "$AN/stub/orca.log" 2>/dev/null | tr '\n' ' '; }
+aa_stamp() { cat "$AN/home/state/.autoarm-error-wake${1:-}" 2>/dev/null || true; }
+aa_fresh; aa_meta t1 'kind=ship\n'; aa_stub 'printf "report:t1\n"'
+aa_each 'cat >SIDE/stub/sleep <<"AA_SLEEP"
+#!/bin/sh
+printf "sleep %s\n" "$1" >>SIDE/stub/orca.log
+c="$(cat SIDE/stub/clock)"; case "$c" in "" | *[!0-9]*) ;; *) printf "%s\n" "$((c + $1))" >SIDE/stub/clock ;; esac
+AA_SLEEP
+chmod +x SIDE/stub/sleep'
+AA_EVENT=StopFailure
+aa_go 2; aa_armed 1; aa_said "ac-watch-autoarm: report:t1"
+assert_eq "$(aa_slept)" "" "the first wake out of an error-ended turn is not held"
+assert_eq "$(aa_stamp)" "1700000000" "and its time is recorded"
+aa_at 1700000100; aa_go 2; aa_armed 1
+assert_eq "$(aa_slept)" "200 " "a second one 100s later is held for the rest of the 300s"
+assert_eq "$(aa_stamp)" "1700000300" "and recorded at the time it was let go"
+aa_said "ac-watch-autoarm: report:t1"
+AA_EVENT=Stop
+aa_go 2
+assert_eq "$(aa_slept)" "" "a Stop firing is never held"
+assert_eq "$(aa_stamp)" "1700000300" "nor recorded"
+AA_EVENT=StopFailure
+aa_at 1700000600; aa_go 2
+assert_eq "$(aa_slept)" "" "300s on, an error-ended wake goes at once"
+assert_eq "$(aa_stamp)" "1700000600" "recorded anew"
+# A record or a clock that cannot be read holds the full spacing: a late wake
+# is recoverable, a wake storm against a failing API is not.
+aa_each 'printf "soon\n" >SIDE/home/state/.autoarm-error-wake'
+aa_go 2; assert_eq "$(aa_slept)" "300 " "an unreadable record holds the full spacing"
+aa_each 'printf "1800000000\n" >SIDE/home/state/.autoarm-error-wake'
+aa_go 2; assert_eq "$(aa_slept)" "300 " "a record ahead of the clock holds the full spacing"
+aa_at 1x; aa_go 2; assert_eq "$(aa_slept)" "300 " "an unreadable clock holds the full spacing"
+assert_eq "$(aa_stamp)" "1700001200" "and leaves the record as it was"
+# Every way of waking the chief is held, none of the ways of standing aside.
+aa_hold() {  # aa_hold <what> [env words...] - a firing 0s after the last error-ended wake
+  local what="$1"
+  shift
+  aa_at 1700000000; aa_each 'printf "1700000000\n" >SIDE/home/state/.autoarm-error-wake'
+  aa_go 2 "$@"; assert_eq "$(aa_slept)" "300 " "$what is held"
+}
+aa_stub 'mkdir -p SIDE/home/state/.wake-spool; printf "3\treport\tt9\tdone: x\n" >SIDE/home/state/.wake-spool/9.1.000000; printf "heartbeat\n"'
+aa_hold "a queued wake"; aa_said "queued wakes pending"
+aa_each 'rm -rf SIDE/home/state/.wake-spool'
+aa_stub ':'
+aa_hold "a close with no reason line"; aa_said "no reason line"
+aa_hold "a spent budget with crew in flight" AC_AUTOARM_BUDGET=0; aa_said "budget spent with crew still in flight"
+aa_each 'rm SIDE/home/state/t1.meta; printf "#!/bin/sh\n" >SIDE/home/config/remote-poll; chmod +x SIDE/home/config/remote-poll'
+aa_hold "a spent budget with remote-poll owed" AC_AUTOARM_BUDGET=0; aa_said "standing remote-poll coverage still owed"
+aa_each 'rm SIDE/home/config/remote-poll'
+aa_meta t1 'kind=ship\n'; aa_stub 'printf "already running (pid 1)\n"'
+aa_at 1700000000; aa_each 'printf "1700000000\n" >SIDE/home/state/.autoarm-error-wake'
+aa_go 0
+assert_eq "$(aa_slept)" "" "standing aside for a running watcher is never held"
+assert_eq "$(aa_stamp)" "1700000000" "nor recorded"
+# A scoped session keeps its own record, and is held BEFORE the keystroke
+# nudge - the nudge is a turn too.
+aa_stub 'printf "report:t1\n"'
+aa_meta famA-chief 'kind=roomchief\n'; aa_each 'printf "termFAC tabFAC\n" >SIDE/home/state/.pane-famA-chief'
+aa_at 1700000000; aa_go 2 AC_SCOPE=famA
+assert_eq "$(aa_slept)" "" "the fleet's record does not hold a scoped session"
+assert_eq "$(aa_stamp .famA)" "1700000000" "which records its own"
+aa_go 2 AC_SCOPE=famA
+assert_eq "$(sed -n '1p' "$AN/stub/orca.log")" "sleep 300" "a held scoped wake waits first"
+assert_contains "$(sed -n '2,$p' "$AN/stub/orca.log")" "terminal send --terminal termFAC --text wake: report:t1" "and nudges its chief pane only then"
+AA_EVENT=Stop
+aa_each 'rm SIDE/stub/sleep'
 
 # --- the shim's own answers ---------------------------------------------------
 aa_fresh; aa_meta t1 'kind=ship\n'; aa_lines 'report:t1'
