@@ -76,15 +76,21 @@ cp "$STUBS/date" "$TMP/dateonly/date"
 U=https://github.com/acme/widget/pull/7
 ISO=2026-01-01T00:00:00Z
 
+# The fake `orca` CLI (helpers.sh), its stub dir folded into every run's PATH
+# below unless NO_ORCA=1 - the Orca board write's own call set, logged at
+# $FAKE_ORCA/log.
+make_fake_orca
+
 LAST_RC=0
 run() {  # run <args...> - one record from $TMP, as a chief runs it; sets LAST_RC, stdout and stderr in $TMP/n.out and n.err
-  local path="$STUBS:$PATH"
+  local path="$STUBS:$TMP/stubbin:$PATH"
   [ "${NO_GH-}" != 1 ] || path="$TMP/dateonly:$TMP/bunonly:/usr/bin:/bin"
+  [ "${NO_ORCA-}" != 1 ] || path="$STUBS:$TMP/dateonly:$TMP/bunonly:/usr/bin:/bin"
   [ -z "${DATE_STUB-}" ] || path="$DATE_STUB:$path"
   # A literal `}` inside a `${...-default}` would close the expansion early.
   local rollup="${GH_ROLLUP-}"
   [ -n "$rollup" ] || rollup='[{"status":"COMPLETED","conclusion":"SUCCESS"}]\n'
-  rm -f "$H.gh"
+  rm -f "$H.gh" "$FAKE_ORCA/log"
   LAST_RC=0
   (cd "$TMP" && env AC_HOME="${AC_HOME_ROW:-$H}" LC_ALL=C PATH="$path" GH_LOG="$H.gh" \
     GH_HEAD="${GH_HEAD-deadbeefcafe\n}" GH_STATE="${GH_STATE-OPEN\n}" \
@@ -365,5 +371,36 @@ reset_homes; seed state/t1.meta 'backend=tmux\n'
 GH_ROLLUP='[{"status":"COMPLETED","conclusion":"SUCCESS"},{"state":"SUCCESS"}]\n' run t1 "$U"
 assert_eq "$(shim_out)" "recorded pr=$U pr_head=deadbeefcafe state=OPEN ci=green" "ci=green: a CheckRun and a StatusContext, both ok"
 meta_is "backend=tmux\npr=$U\npr_head=deadbeefcafe\nci=green\n"
+
+# 25. Orca board write: worktree_backend=orca sets in-review and the PR
+#     NUMBER (never the url) on the meta's worktree=; a non-orca backend
+#     never calls orca at all.
+reset_homes; seed state/t1.meta "backend=orca\nworktree_backend=orca\nworktree=$H/lease\n"
+run t1 "$U"
+assert_eq "$LAST_RC" 0 "an orca board write still records cleanly"
+assert_eq "$(shim_err)" "" "a successful board write says nothing on stderr"
+meta_is "backend=orca\nworktree_backend=orca\nworktree=$H/lease\npr=$U\npr_head=deadbeefcafe\nci=green\n"
+assert_eq "$(cat "$FAKE_ORCA/log")" "orca worktree set --worktree path:$H/lease --workspace-status in-review --pr 7 --json" "the board write's argv: the PR NUMBER, not the url"
+
+reset_homes; seed state/t1.meta 'backend=tmux\n'
+run t1 "$U"
+assert_eq "$LAST_RC" 0 "a non-orca backend records as before"
+assert_no_file "$FAKE_ORCA/log" "a non-orca backend never calls orca at all"
+
+# 26. a failing or missing orca never fails the record - swallowed, one WARN
+reset_homes; seed state/t1.meta "backend=orca\nworktree_backend=orca\nworktree=$H/lease\n"
+: >"$FAKE_ORCA/.unreachable"
+run t1 "$U"
+rm -f "$FAKE_ORCA/.unreachable"
+assert_eq "$LAST_RC" 0 "a failing orca board write never fails the record"
+assert_eq "$(shim_out)" "recorded pr=$U pr_head=deadbeefcafe state=OPEN ci=green" "the receipt, unaffected"
+meta_is "backend=orca\nworktree_backend=orca\nworktree=$H/lease\npr=$U\npr_head=deadbeefcafe\nci=green\n"
+assert_eq "$(shim_err)" "WARN: orca board write failed for $H/lease (non-fatal)" "the one-line swallow"
+
+reset_homes; seed state/t1.meta "backend=orca\nworktree_backend=orca\nworktree=$H/lease\n"
+NO_ORCA=1 run t1 "$U"
+assert_eq "$LAST_RC" 0 "a missing orca binary never fails the record"
+meta_is "backend=orca\nworktree_backend=orca\nworktree=$H/lease\npr=$U\npr_head=deadbeefcafe\nci=green\n"
+assert_eq "$(shim_err)" "WARN: orca board write failed for $H/lease (non-fatal)" "the same one-line swallow"
 
 pass

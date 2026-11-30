@@ -81,6 +81,16 @@
 //                     the dir as `$(ac_task_dir)` captured it, trailing LF
 //                     gone, so an id ending in LF mirrors under the LF-less
 //                     name while its meta and status keep the LF.
+//   Orca board (best-effort, after the rewrites above): when the meta carries
+//                     worktree_backend=orca (set at spawn, src/spawn.ts), also
+//                     `orca worktree set --worktree path:<worktree> --workspace-status
+//                     in-review --pr <PR-number>` on the meta's worktree= - the
+//                     NUMBER, parsed out of the same url already validated
+//                     above (`--pr` takes a number, not a url, measured
+//                     against the live `orca worktree set --help`). A missing
+//                     orca, a non-orca worktree_backend, a failed call or a
+//                     bad answer is swallowed (orcaBoardSet, src/lib.ts) -
+//                     never a refusal, never reflected in stdout or the exit.
 // stdout, exit 0:
 //   recorded pr=<url> pr_head=<head> state=<state> ci=<ci>
 // url, head, state and ci print as their bytes. An argv byte that is not valid
@@ -93,7 +103,7 @@
 // run answers `ERROR: required tool not found: bun`, exit 1, from the shim.
 import { statSync, writeSync } from "node:fs";
 import { constants as osConstants } from "node:os";
-import { classifyCi, die, enterCaller, metaSet, require, spawnShellSync, statusAppend, taskMeta, taskStatus } from "./lib.ts";
+import { argvOf, classifyCi, die, enterCaller, metaGet, metaSet, orcaBoardSet, require, spawnShellSync, statusAppend, taskMeta, taskStatus } from "./lib.ts";
 
 const bytes = (s: string): string => Buffer.from(s, "utf8").toString("latin1");
 const b = (s: string): Buffer => Buffer.from(s, "latin1");
@@ -136,6 +146,15 @@ try {
   const err = e as { code?: string; status?: number };
   if (err.code === "EMV") process.exit(err.status ?? 1);
   die(b(`cannot rewrite ${bytes(meta)}: ${err.code ?? "error"}`));
+}
+// Orca board (best-effort): worktree_backend=orca is the spawn-time record
+// of an orca lease (src/spawn.ts); `worktree set --pr` takes the PR NUMBER,
+// not the url (verified against the live `orca worktree set --help`), so
+// it is parsed from the same url already validated above.
+if (metaGet(meta, "worktree_backend") === "orca") {
+  const wt = metaGet(meta, "worktree");
+  const prNum = (/\/pull\/([0-9]+)/.exec(url) ?? [])[1] ?? "";
+  if (wt !== "") orcaBoardSet(argvOf(wt), ["--workspace-status", "in-review", "--pr", prNum]);
 }
 const condition = ci === "none" ? "no CI checks reported: unverified" : `ci=${ci}`;
 let appended = false;

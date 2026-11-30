@@ -3126,6 +3126,14 @@ export function orcaWorktreeRelease(path: string): boolean {
   return orcaJson(["worktree", "rm", "--worktree", `path:${path}`, "--force"], "inherit") !== null;
 }
 
+// orca_board_set's twin: `orca worktree set --worktree path:<path> <args>`,
+// write-only - a missing orca, a failed call or a bad answer is swallowed
+// (one WARN line), never the caller's problem. Callers gate this on an orca
+// backend themselves.
+export function orcaBoardSet(path: string, args: string[]): void {
+  if (orcaJson(["worktree", "set", "--worktree", `path:${path}`, ...args], "inherit") === null) warn(`orca board write failed for ${path} (non-fatal)`);
+}
+
 export { backendRoute, projectConfigName, statusTimelineMirror };
 
 // --- brief twins ---

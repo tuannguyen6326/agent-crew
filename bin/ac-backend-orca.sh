@@ -35,8 +35,8 @@
 # ownership proof needs no creation-label round-trip: the recorded handle can
 # only be this task's terminal.
 # orca_place_pane (with orca_resolve_group, orca_home_node and
-# orca_tab_handles) and orca_worktree_lease have TypeScript twins in src/lib.ts that
-# tests/ts/spawn-twins.test.ts holds to them.
+# orca_tab_handles), orca_worktree_lease and orca_board_set have TypeScript
+# twins in src/lib.ts that tests/ts/spawn-twins.test.ts holds to them.
 
 orca_json() {
   # orca_json <args...> - run the orca CLI with --json. Non-zero exit and an
@@ -282,6 +282,19 @@ orca_worktree_release() {
   # orca_worktree_release <path> - remove an Orca-managed worktree (the rm
   # takes the dir and the CLI's bookkeeping with it - measured). Best-effort.
   orca_json worktree rm --worktree "path:$1" --force >/dev/null 2>&1
+}
+
+orca_board_set() {
+  # orca_board_set <path> <args...> - a write-only Orca sidebar update
+  # (`orca worktree set --worktree path:<path> <args>`) for a crew task's
+  # lease: SPAWN sets the comment and in-progress, PR OPEN sets in-review
+  # and the PR NUMBER (`--pr` takes a number, not a URL - verified against
+  # the live `orca worktree set --help`). Never the caller's problem: a
+  # missing orca, a failed call or a bad answer is swallowed, one WARN line
+  # at most - callers already gate this on an orca backend.
+  local path="$1"; shift
+  orca_json worktree set --worktree "path:$path" "$@" >/dev/null 2>&1 \
+    || ac_warn "orca board write failed for $path (non-fatal)"
 }
 
 orca_place_pane() {

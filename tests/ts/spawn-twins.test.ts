@@ -11,8 +11,8 @@
 // backendAgentIdle(Pane), backendSubmitVerified, backendStartupDialogs
 // (startupDialogs over the id-keyed verbs) - orca-only now, each one's herdr
 // arm deleted as unreachable (GAP comment above WN); bin/ac-backend-orca.sh:
-// backendWindowNew's orca arm (orcaPlacePane) and orcaWorktreeLease. Every
-// row compares stdout, stderr
+// backendWindowNew's orca arm (orcaPlacePane), orcaWorktreeLease and
+// orcaBoardSet. Every row compares stdout, stderr
 // (less the shell's own `line N:` lines), the status, the stub log and the
 // side's tree; a lease row also the repo's refs and worktrees.
 //
@@ -556,6 +556,23 @@ test("orcaWorktreeLease leases an Orca worktree on the crew branch as orca_workt
   same("UTF-8", { ...LEASE, lc: "en_US.UTF-8", seed: repo });
   if (!ROOTED) same("the fence: a ledger that cannot be read", { ...LEASE, seed: (s) => (repo(s), fence(s), chmodSync(join(s, "home/records/backlog.md"), 0o000)) });
 }, 240000);
+
+const BOARD: Row = {
+  bash: `orca_board_set "$@"`,
+  twin: `L.orcaBoardSet(A[0], A.slice(1)); return 0;`,
+  args: ["@S/wt", "--comment", "t1 - t1", "--workspace-status", "in-progress"],
+  env: { AC_BACKEND: "orca" },
+};
+
+test("orcaBoardSet writes the Orca board exactly as orca_board_set did, swallowing a failure", () => {
+  const comment = same("spawn: comment and in-progress, a successful call", BOARD);
+  expect(comment.o.log).toContain("[--worktree] [path:S/wt] [--comment] [t1 - t1] [--workspace-status] [in-progress] [--json]");
+  same("PR open: workspace-status and the PR NUMBER, not a url", { ...BOARD, args: ["@S/wt", "--workspace-status", "in-review", "--pr", "42"] });
+  const failed = same("a failing call never ends the caller, only warns", { ...BOARD, seed: (s) => put(s, "stub/worktree-set.rc", "1\n") });
+  expect(failed.o.err).toContain("WARN: orca board write failed for S/wt (non-fatal)\n");
+  const missing = same("orca missing: the same warning, never a failure", { ...BOARD, path: "noorca" });
+  expect(missing.o.err).toContain("WARN: orca board write failed for S/wt (non-fatal)\n");
+}, 60000);
 
 // GAP: a herdr-pinned row cannot exercise the live driver through
 // ac_backend_route's/backendRoute's full ladder in any of this file's
