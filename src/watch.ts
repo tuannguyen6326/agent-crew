@@ -1136,8 +1136,10 @@ import { constants as osConstants } from "node:os";
 import {
   BUSY_RE,
   CAPTAIN_RE,
+  CODEX_USAGE_LIMIT_ERE,
   DECISION_RE,
   STARTED_BIN,
+  USAGE_LIMIT_ERE,
   arithValue,
   autoarmIncumbentOrphaned,
   backendAgentIdle,
@@ -2545,7 +2547,7 @@ async function checkPane(meta: string): Promise<string | null> {
   )
     return null;
   if (routed(backendAgentIdle(id, { stdin: "inherit", stderr: "ignore" })) === 0) {
-    let limit = lastLine(grepOut("-oE", "You('|’)ve hit your [a-z ]*limit · .*", tail));
+    let limit = lastLine(grepOut("-oE", USAGE_LIMIT_ERE, tail));
     let login = lastLine(grepOut("-oE", "(Not logged in|Login expired|OAuth token revoked|Authentication required|Invalid API key|Invalid auth token) · .*", tail));
     let harness = "";
     try {
@@ -2553,9 +2555,7 @@ async function checkPane(meta: string): Promise<string | null> {
     } catch {}
     if (harness === "codex") {
       if (limit === "")
-        limit = lastLine(
-          grepOut("-oE", "You('|’)ve hit your usage limit.*|Selected model is at capacity\\..*|You hit your spend cap.*|is out of credits\\..*|Quota exceeded\\. Check your plan.*", tail),
-        );
+        limit = lastLine(grepOut("-oE", CODEX_USAGE_LIMIT_ERE, tail));
       if (login === "") login = lastLine(grepOut("-oE", "Your access token could not be refreshed.*|Your session has expired\\. Please reauthenticate\\.", tail));
     }
     if (limit !== "") {

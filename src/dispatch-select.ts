@@ -82,6 +82,13 @@
 // refused by name: that is one perspective paid for twice. ABSENT keeps its
 // meaning - a kind with no entry prints nothing and exits 0, so deleting the
 // entry is how the caller's fan-out is switched off.
+// A lane may carry `fallback`, ONE harness/model/effort profile its lane reruns
+// on when the provider usage limit stops the lane's own (src/pane-agent.ts
+// USAGE-LIMIT FALLBACK owns the rerun). It rides that lane's line as three more
+// fields - `fallback-harness=`, `fallback-model=`, `fallback-effort=` - and a
+// lane without one keeps the three-field line. The rerun is one-shot, so a
+// fallback harness with no one-shot form is refused; so is one on the lane's
+// own harness, whose provider account is the one that ran out.
 //
 // Output: one line per profile, three TAB-separated fields -
 // `harness=<h><TAB>model=<m><TAB>effort=<e>` (model/effort may be empty). TAB,
@@ -89,7 +96,8 @@
 // reasoning tier inside the name instead of on an --effort axis, and on a
 // space-separated wire every caller's three-field read truncated such a name at
 // its first word and launched a different model than the fleet declared. Each
-// reader splits on TAB (`IFS=$'\t' read -r h m e`).
+// reader splits on TAB (`IFS=$'\t' read -r h m e`); a --lanes reader takes the
+// three fallback-* fields a lane's line may carry after them.
 // A rule whose `use` is a LIST alternates round-robin between its profiles
 // (persisted in state/.dispatch-rr-<n>, a decimal counter; anything else in it
 // reads as 0); `select: quota-balanced` maps onto
@@ -348,7 +356,18 @@ function main(args: string[]): void {
         if (!lanes.every((l: Json) => isObj(l) && nonBlank(l.harness))) refuse(`every lane of panes.${k} needs a harness`);
         const dup = duplicateLane(lanes);
         if (dup) refuse(`panes.${k} has a duplicate lane (${dup}) - two lanes on the same harness and model buy one perspective twice`);
-        lanes.map(resolve).forEach(say);
+        lanes.map((l: Json) => {
+          const line = resolve(l);
+          if (!has(l, "fallback")) return line;
+          const fb = l.fallback;
+          if (!validProfile(fb)) refuse(`panes.${k} lane fallback must be one harness/model/effort profile: ${compact(fb)}`);
+          const [, fm, fe] = resolve(fb).split("\t");
+          const fh = captured(fb.harness);
+          if (![...HARNESSES, ...ONESHOT_ONLY_HARNESSES].includes(fh as never))
+            refuse(`panes.${k} lane fallback harness '${fh}' has no one-shot form (${[...HARNESSES, ...ONESHOT_ONLY_HARNESSES].join("|")}) - a fallback reruns the lane one-shot`);
+          if (fh === captured(l.harness)) refuse(`panes.${k} lane fallback is on the same harness as its lane (${fh}) - the provider that ran out of quota is out for both`);
+          return `${line}\tfallback-harness=${fh}\tfallback-${fm}\tfallback-${fe}`;
+        }).forEach(say);
         return;
       }
       if (hasLanes) refuse(`panes.${k} declares lanes and has no single profile to resolve - ask for them with: ac-dispatch-select.sh --pane ${k} --lanes`);

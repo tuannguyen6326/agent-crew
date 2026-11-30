@@ -393,6 +393,26 @@ lanes_cfg '{"lanes": [{"harness": "codex", "model": "gpt-5.6-sol"}, {"harness": 
 assert_eq "$("$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes | wc -l | tr -d ' ')" "2" \
   "same harness, different model is not a duplicate"
 
+# A LANE'S FALLBACK: the profile its lane reruns on when the provider usage
+# limit stops the primary. It rides the lane's own line as three more fields,
+# and a lane that declares none keeps the three-field line every reader had.
+lanes_cfg '{"lanes": [{"harness": "codex", "model": "gpt-5.6-sol", "effort": "high", "fallback": {"harness": "agy", "model": "Gemini 3.8 Flash (Low)"}}, {"harness": "claude"}]}'
+lanes="$("$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes)"
+assert_eq "$(printf '%s\n' "$lanes" | sed -n 1p)" \
+  $'harness=codex\tmodel=gpt-5.6-sol\teffort=high\tfallback-harness=agy\tfallback-model=Gemini 3.8 Flash (Low)\tfallback-effort=' \
+  "a lane's fallback rides its own line"
+assert_eq "$(printf '%s\n' "$lanes" | sed -n 2p)" $'harness=claude\tmodel=\teffort=' "a lane with no fallback keeps the three-field line"
+lanes_cfg '{"lanes": [{"harness": "codex", "fallback": {"model": "x"}}]}'
+assert_fails_with "fallback" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
+lanes_cfg '{"lanes": [{"harness": "codex", "fallback": {"harness": "ar"}}]}'
+assert_fails_with "harness 'ar'" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
+# The fallback runs one-shot, so a harness with no one-shot form cannot be one.
+lanes_cfg '{"lanes": [{"harness": "codex", "fallback": {"harness": "grok"}}]}'
+assert_fails_with "one-shot" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
+# The same provider account is out of quota for both.
+lanes_cfg '{"lanes": [{"harness": "codex", "model": "a", "fallback": {"harness": "codex", "model": "b"}}]}'
+assert_fails_with "same harness" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
+
 # --- --propose: the System One rule proposer (config/jev) ------------------
 # The chief still judges the prose `when` clauses and passes --rule; --propose
 # only prints what the model would pick, and only under config/jev=on.

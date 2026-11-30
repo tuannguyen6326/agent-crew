@@ -16,7 +16,8 @@
 //                        [--kind K] [--timeout SECS] [--replace-pane ID]
 //                        [--pane-file PATH] [--model M] [--deliverable PATH]
 //                        [--effort E] [--harness H] [--exec] [--observe PATH]
-//                        [--await-file PATH]
+//                        [--await-file PATH] [--fallback-harness H
+//                        [--fallback-model M] [--fallback-effort E]]
 //     --observe PATH: (--exec ONLY) publish a read-only observation descriptor
 //       (pane/tab + the real prompt/stdout/stderr paths) BEFORE launch, so an
 //       observer like ac-gate-watch can tail the ACTIVE one-shot run; the CALLER
@@ -137,6 +138,22 @@
 // `--pane-file` is therefore refused with `--exec`, and the `done`
 // event's `pane` is empty. The SESSION and CREWMATE arms are unchanged: their
 // turn IS a pane, and they place one on the fleet's own backend.
+//
+// USAGE-LIMIT FALLBACK (--fallback-harness): a run the provider usage limit
+// stopped reruns ONCE, one-shot, on the named harness with --fallback-model and
+// --fallback-effort, for what is left of --timeout, carrying this run's --cwd,
+// --prompt-file, --label and --kind and nothing else; that rerun's stream and
+// exit status become this run's. The stopped run prints
+// `{"event":"warning","reason":"usage-limit-fallback",...}` and NO done line,
+// so a caller that waits for one reads only the rerun's. The limit is read
+// where the run already looks: a one-shot rung that exited non-zero or printed
+// nothing (its output and the last 25 lines of its stderr), and a pane whose
+// harness exited without a verdict or whose turn ENDED, in the last 25
+// non-blank lines of a 40-line pane read (the watcher's own window) - the lines of lib.ts's USAGE_LIMIT_ERE, plus CODEX_USAGE_LIMIT_ERE on
+// a codex run. Any other failure stays the failure it was, and a harness whose
+// limit line is not among those never falls back. The stopped pane is left to
+// the caller's reap, like any pane this run placed. A fallback harness with no
+// one-shot form is refused up front.
 //
 // WHY THE SESSION ARM IS CLAUDE-ONLY - it is the DESIGN, not a gap awaiting an
 // implementer: the pane-agent session is for claude only, and codex and
@@ -648,7 +665,9 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSy
 import { userInfo } from "node:os";
 import { dirname, isAbsolute } from "node:path";
 import {
+  CODEX_USAGE_LIMIT_ERE,
   STARTED_BIN,
+  USAGE_LIMIT_ERE,
   arithValue,
   backendDialogAnswerPane,
   backendHarnessUpPane,
@@ -1255,7 +1274,7 @@ function reap(_args: string[]): never {
   process.exit(0);
 }
 
-const RUN_FLAGS =["--cwd", "--prompt-file", "--resume", "--label", "--kind", "--timeout", "--replace-pane", "--pane-file", "--model", "--effort", "--harness", "--observe", "--deliverable", "--await-file"];
+const RUN_FLAGS =["--cwd", "--prompt-file", "--resume", "--label", "--kind", "--timeout", "--replace-pane", "--pane-file", "--model", "--effort", "--harness", "--observe", "--deliverable", "--await-file", "--fallback-harness", "--fallback-model", "--fallback-effort"];
 
 // `ac_state_dir 2>/dev/null`: <physical home>/state, minted when it can be;
 // "" homeless or where cd cannot enter the home.
@@ -1289,6 +1308,7 @@ async function run(args: string[]): Promise<never> {
   const OBSERVE = flag("--observe");
   const DELIVERABLE = flag("--deliverable");
   const AWAITFILE = flag("--await-file");
+  const FALLBACK = flag("--fallback-harness");
   let MODEL = flag("--model");
   let EFFORT = flag("--effort");
 
@@ -1298,6 +1318,7 @@ async function run(args: string[]): Promise<never> {
   if (execArm && SID) fail("--exec runs a one-shot command: there is no session to --resume");
   if (execArm && PANEFILE) fail("--exec places no pane: there is no identity to write to --pane-file");
   if (OBSERVE && !execArm) fail("--observe is only valid with --exec (the one-shot arm)");
+  if (FALLBACK && oneshotLaunch(FALLBACK) === null) fail(`fallback harness '${FALLBACK}' has no one-shot form, and a fallback reruns one-shot`);
   if (KIND === "" || /[^a-z0-9-]/.test(KIND)) fail(`kind must be [a-z0-9-]: ${KIND}`);
   if (!/^[+-]?[0-9]+$/.test(TIMEOUT)) fail(`timeout must be a whole number of seconds: ${TIMEOUT}`);
   // strictDecimal on the digits alone: a leading zero is decimal (never
@@ -1728,6 +1749,32 @@ async function run(args: string[]): Promise<never> {
     process.exit(1);
   };
 
+  // USAGE-LIMIT FALLBACK (header). The stopped run prints no done line: a
+  // caller that waits for one must read only the rerun's.
+  const usageLimit = (text: string): string => {
+    const hits = text.match(new RegExp(HARNESS === "codex" ? `${USAGE_LIMIT_ERE}|${CODEX_USAGE_LIMIT_ERE}` : USAGE_LIMIT_ERE, "g"));
+    return hits ? hits[hits.length - 1]! : "";
+  };
+  const paneLimit = (): string => {
+    const cap = backendCapturePane(P, "40", { stdout: "pipe", stderr: "ignore" });
+    if (cap.exited || cap.status !== 0) return "";
+    // The watcher's window: blank rows go BEFORE the count, or a short screen
+    // in a tall pane pushes its one limit line out of it.
+    return usageLimit(cap.out.toString("utf8").split("\n").filter((l) => l !== "").slice(-25).join("\n"));
+  };
+  const fallBack = (limit: string): never => {
+    emit(JSON.stringify({ event: "warning", reason: "usage-limit-fallback", message: `${HARNESS} stopped on the provider usage limit (${limit}) - rerunning one-shot on ${FALLBACK}` }));
+    const carried = ["--cwd", "--prompt-file", "--label", "--kind"].flatMap((f) => (flag(f) ? [f, flag(f)] : []));
+    const opt = (f: string, v: string): string[] => (v ? [f, v] : []);
+    const r = sh(
+      [`${STARTED_BIN}/ac-pane-agent.sh`, "run", "--exec", "--harness", FALLBACK, ...opt("--model", flag("--fallback-model")), ...opt("--effort", flag("--fallback-effort")), ...carried, "--timeout", minus(dl(), dateS()) ?? "0"],
+      "inherit",
+      "inherit",
+      "inherit",
+    );
+    process.exit(r.status);
+  };
+
   let awaitSeenAt = "";
   for (let i = 0; test(dateS(), "-lt", dl()); i++) {
     if (ARM === "session") announce();
@@ -1757,6 +1804,10 @@ async function run(args: string[]): Promise<never> {
         // The rung's own exit status decides first; a rung that died, or
         // judged nothing, never falls through to the scrollback floor.
         const rc = readText(RCF) ?? "";
+        if (FALLBACK && (rc !== "0" || !nonEmpty(OUTF))) {
+          const limit = usageLimit(`${(readText(ERRF) ?? "").split("\n").slice(-25).join("\n")}\n${readText(OUTF) ?? ""}`);
+          if (limit) fallBack(limit);
+        }
         if (rc !== "0") fail(`one-shot rung '${HARNESS}' produced no verdict: the one-shot rung exited ${rc || "with no recorded status"} (stderr: ${ERRF})`);
         if (!nonEmpty(OUTF)) fail(`one-shot rung '${HARNESS}' produced no verdict: the one-shot rung exited 0 but printed nothing (stderr: ${ERRF})`);
         if (!harvestFrom(OUTF, `${MARKDIR}/ac-pane-exec.${b}.${pid}.jsonl`, "command")) fail(`one-shot rung '${HARNESS}' produced no verdict: could not wrap the rung's stdout (${OUTF})`);
@@ -1776,6 +1827,10 @@ async function run(args: string[]): Promise<never> {
     }
     // A harness exiting without an announcement is a POSITIVE failure signal;
     // a verdict file left behind is named, the only trace of how far it got.
+    if (FALLBACK && ARM === "crewmate" && isFile(EXITMARK)) {
+      const limit = paneLimit();
+      if (limit) fallBack(limit);
+    }
     if (ARM === "crewmate" && isFile(EXITMARK)) fail(`harness '${HARNESS}' exited (status ${crewRc()}) without announcing a verdict - ${nonEmpty(VERDICT) ? `it did leave one at ${VERDICT}` : "and wrote none"}`);
     if (i % 5 === 4 && ARM === "oneshot") {
       // A one-shot has no pane, so its liveness is the background process -
@@ -1790,6 +1845,12 @@ async function run(args: string[]): Promise<never> {
       if (!live) {
         emit(`{"event":"done","status":"pane_closed","session_id":"${NEWSID}","transcript":"${TRANSCRIPT}","pane":"${P}","error":"pane closed while turn in flight"}`);
         process.exit(1);
+      }
+      // The watcher's rule: a limit line counts only on an ENDED turn, so the
+      // same words scrolling past in a diff the agent is reading never do.
+      if (FALLBACK && ["idle", "done"].includes(agentStatus())) {
+        const limit = paneLimit();
+        if (limit) fallBack(limit);
       }
     }
     if (TRANSCRIPT && i > 45) {

@@ -168,7 +168,10 @@
 // the INDEPENDENT SCOUT LANES block to the prompt. The reviewer runs
 // launch-lanes.sh (it only drops launch.request); the harvester then runs the
 // lanes as its OWN children - a lane is a pane-agent PANE turn where the
-// harness has a crewmate arm (ac_harness_pane_arm), else a one-shot - polls
+// harness has a crewmate arm (ac_harness_pane_arm), else a one-shot; a lane
+// whose config names a `fallback` hands it to the pane agent, which reruns the
+// lane there when the provider usage limit stops it (USAGE-LIMIT FALLBACK in
+// the src/pane-agent.ts header) - polls
 // until each lane's ndjson carries a done line or AC_VERIFY_SCOUT_TIMEOUT+60
 // runs out, harvests each lane's observations into scouts/<n>.json, writes
 // scouts/lanes.tsv atomically (the pane agent's --await-file, so the
@@ -2070,15 +2073,19 @@ fix delta touches.`;
       writeOrExit(`${scoutDir}/commands.txt`, "");
       writeOrExit(`${scoutDir}/run-lanes.sh`, "#!/usr/bin/env bash\n# Every lane, concurrent, with one wait - see SCOUT LANES in bin/ac-verify.sh.\n");
       for (const line of lines(`${scoutLanes}\n`)) {
-        let [h, m, e] = tabFields(line, 3) as [string, string, string];
+        let [h, m, e, fh, fm, fe] = tabFields(line, 6) as [string, string, string, string, string, string];
         h = h.replace(/^harness=/, "");
         m = m.replace(/^model=/, "");
         e = e.replace(/^effort=/, "");
+        fh = fh.replace(/^fallback-harness=/, "");
+        fm = fm.replace(/^fallback-model=/, "");
+        fe = fe.replace(/^fallback-effort=/, "");
         if (h === "") continue;
         scoutCount++;
         // A model name can carry spaces, so its flag carries real single quotes.
         const mflag = m === "" ? "" : ` --model '${m}'`;
         const eflag = e === "" ? "" : ` --effort ${e}`;
+        const fallback = fh === "" ? "" : ` --fallback-harness ${fh}${fm === "" ? "" : ` --fallback-model '${fm}'`}${fe === "" ? "" : ` --fallback-effort ${fe}`}`;
         const label = m === "" ? h : `${h} ${m}`;
         // Only the CREWMATE arm makes a pane lane: a claude pane session shares
         // the lease's Stop hook with the reviewer and every other claude lane.
@@ -2086,7 +2093,7 @@ fix delta touches.`;
           harnessPaneArm(u8(h)) === "crewmate"
             ? `run --harness ${h}${mflag}${eflag} --label ${id}-scout-${scoutCount} --pane-file ${scoutDir}/${scoutCount}.pane`
             : `run --exec --harness ${h}${mflag}${eflag} --label ${id}-scout-${scoutCount}`;
-        const cmd = `GIT_OPTIONAL_LOCKS=0 ${paneBin()} ${arm} --kind codereview-scout --cwd ${lease} --prompt-file ${scoutPromptFile} --timeout ${b8(process.env.AC_VERIFY_SCOUT_TIMEOUT || "900")} > ${scoutDir}/${scoutCount}.ndjson 2>&1`;
+        const cmd = `GIT_OPTIONAL_LOCKS=0 ${paneBin()} ${arm}${fallback} --kind codereview-scout --cwd ${lease} --prompt-file ${scoutPromptFile} --timeout ${b8(process.env.AC_VERIFY_SCOUT_TIMEOUT || "900")} > ${scoutDir}/${scoutCount}.ndjson 2>&1`;
         writeOrExit(`${scoutDir}/commands.txt`, `LANE ${scoutCount} (${label}):\n  ${cmd}\n`, "a");
         writeOrExit(`${scoutDir}/run-lanes.sh`, `${cmd} &\necho $! >${scoutDir}/${scoutCount}.pid\n`, "a");
       }
