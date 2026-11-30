@@ -1328,8 +1328,9 @@ line="$(tr '\n' ' ' <"$t.buf")"
 vf="$(printf '%s' "$line" | sed -n 's/.*WRITE it to the file \([^ ]*\).*/\1/p' | head -1)"
 mk="$(printf '%s' "$line" | sed -n "s/.*command: touch '\([^']*\)'.*/\1/p" | head -1)"
 # The provider usage limit ends the turn with the TUI still up: no verdict, no
-# announcement, an idle pane showing codex's own sentence.
-[ -f "$d/hit-limit" ] && { printf "You've hit your usage limit. Upgrade to Pro or try again at 9:41 PM.\n" >>"$t.buf"; : >"$t.idle"; exec sleep "${CSLEEP:-5}"; }
+# announcement, an idle pane showing codex's own sentence - above the blank
+# rows a tall pane's screen read carries below a short screen.
+[ -f "$d/hit-limit" ] && { { printf "You've hit your usage limit. Upgrade to Pro or try again at 9:41 PM.\n"; yes '' | head -30; } >>"$t.buf"; : >"$t.idle"; exec sleep "${CSLEEP:-5}"; }
 [ -f "$d/no-verdict" ] || printf '%s\n' "${CVERDICT:-verdict: passed - written by the crewmate}" >"$vf"
 [ -f "$d/no-announce" ] || touch "$mk"
 exec sleep "${CSLEEP:-5}"

@@ -148,8 +148,8 @@
 // so a caller that waits for one reads only the rerun's. The limit is read
 // where the run already looks: a one-shot rung that exited non-zero or printed
 // nothing (its output and the last 25 lines of its stderr), and a pane whose
-// harness exited without a verdict or whose turn ENDED, in the pane's last 25
-// lines - the lines of lib.ts's USAGE_LIMIT_ERE, plus CODEX_USAGE_LIMIT_ERE on
+// harness exited without a verdict or whose turn ENDED, in the last 25
+// non-blank lines of a 40-line pane read (the watcher's own window) - the lines of lib.ts's USAGE_LIMIT_ERE, plus CODEX_USAGE_LIMIT_ERE on
 // a codex run. Any other failure stays the failure it was, and a harness whose
 // limit line is not among those never falls back. The stopped pane is left to
 // the caller's reap, like any pane this run placed. A fallback harness with no
@@ -1756,8 +1756,11 @@ async function run(args: string[]): Promise<never> {
     return hits ? hits[hits.length - 1]! : "";
   };
   const paneLimit = (): string => {
-    const cap = backendCapturePane(P, "25", { stdout: "pipe", stderr: "ignore" });
-    return cap.exited || cap.status !== 0 ? "" : usageLimit(cap.out.toString("utf8"));
+    const cap = backendCapturePane(P, "40", { stdout: "pipe", stderr: "ignore" });
+    if (cap.exited || cap.status !== 0) return "";
+    // The watcher's window: blank rows go BEFORE the count, or a short screen
+    // in a tall pane pushes its one limit line out of it.
+    return usageLimit(cap.out.toString("utf8").split("\n").filter((l) => l !== "").slice(-25).join("\n"));
   };
   const fallBack = (limit: string): never => {
     emit(JSON.stringify({ event: "warning", reason: "usage-limit-fallback", message: `${HARNESS} stopped on the provider usage limit (${limit}) - rerunning one-shot on ${FALLBACK}` }));

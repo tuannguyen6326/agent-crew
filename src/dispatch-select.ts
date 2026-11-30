@@ -96,7 +96,8 @@
 // reasoning tier inside the name instead of on an --effort axis, and on a
 // space-separated wire every caller's three-field read truncated such a name at
 // its first word and launched a different model than the fleet declared. Each
-// reader splits on TAB (`IFS=$'\t' read -r h m e`).
+// reader splits on TAB (`IFS=$'\t' read -r h m e`); a --lanes reader takes the
+// three fallback-* fields a lane's line may carry after them.
 // A rule whose `use` is a LIST alternates round-robin between its profiles
 // (persisted in state/.dispatch-rr-<n>, a decimal counter; anything else in it
 // reads as 0); `select: quota-balanced` maps onto
