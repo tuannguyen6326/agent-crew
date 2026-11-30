@@ -560,13 +560,13 @@ test("orcaWorktreeLease leases an Orca worktree on the crew branch as orca_workt
 const BOARD: Row = {
   bash: `orca_board_set "$@"`,
   twin: `L.orcaBoardSet(A[0], A.slice(1)); return 0;`,
-  args: ["@S/wt", "--comment", "t1 - t1", "--workspace-status", "in-progress"],
+  args: ["@S/wt", "--comment", "t1", "--workspace-status", "in-progress"],
   env: { AC_BACKEND: "orca" },
 };
 
 test("orcaBoardSet writes the Orca board exactly as orca_board_set did, swallowing a failure", () => {
   const comment = same("spawn: comment and in-progress, a successful call", BOARD);
-  expect(comment.o.log).toContain("[--worktree] [path:S/wt] [--comment] [t1 - t1] [--workspace-status] [in-progress] [--json]");
+  expect(comment.o.log).toContain("[--worktree] [path:S/wt] [--comment] [t1] [--workspace-status] [in-progress] [--json]");
   same("PR open: workspace-status and the PR NUMBER, not a url", { ...BOARD, args: ["@S/wt", "--workspace-status", "in-review", "--pr", "42"] });
   const failed = same("a failing call never ends the caller, only warns", { ...BOARD, seed: (s) => put(s, "stub/worktree-set.rc", "1\n") });
   expect(failed.o.err).toContain("WARN: orca board write failed for S/wt (non-fatal)\n");

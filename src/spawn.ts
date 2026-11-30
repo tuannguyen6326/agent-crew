@@ -2026,11 +2026,9 @@ then spawn again`);
   worktree = ls.out;
   if (resumeWt !== "" && worktree !== resumeWt) warn(`resume may not find the old session (cwd changed: ${resumeWt} -> ${worktree})`);
   S.worktree = worktree;
-  // No distinct human title exists at spawn time (every brief heading is
-  // `# <Stage> brief: <id>`) - the comment's <title> half is the id itself.
   if (backend === "orca") {
     await turn();
-    orcaBoardSet(worktree, ["--comment", `${id} - ${id}`, "--workspace-status", "in-progress"]);
+    orcaBoardSet(worktree, ["--comment", id, "--workspace-status", "in-progress"]);
     await turn();
   }
   codegraphWorktree(projectDirC, worktree);

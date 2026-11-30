@@ -376,13 +376,12 @@ assert_eq "$(grep -ac '^ERROR: orca worktree create failed for t1 ' "$TMP/xt2")"
 xhas 'WARN: orca repo add failed for XW/proj'
 xwlacks 'home/state/t1.meta'
 # A successful lease also sets the Orca board (comment + in-progress) on
-# that same lease - no separate title exists, so the comment's <title>
-# half is the id itself.
+# that same lease - no separate title exists, so the comment is the bare id.
 x5d() { xc t1 proj --harness fake; }
 xgo xorca x5d
 xrcs '0 '
 xhas 'spawned t1 harness=fake'
-xwhas 'orca worktree set --worktree path:XW/orca/orca-wt/crew-t1 --comment t1 - t1 --workspace-status in-progress --json'
+xwhas 'orca worktree set --worktree path:XW/orca/orca-wt/crew-t1 --comment t1 --workspace-status in-progress --json'
 
 # -- 6: roomchiefs ------------------------------------------------------------------
 xrooms() { xworld; xroom fa; xroom fb; xroom fc; xroom fd; }
