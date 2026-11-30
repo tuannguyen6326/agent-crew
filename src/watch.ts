@@ -1144,6 +1144,7 @@ import {
   backendCall,
   backendName,
   brainFreshen,
+  cappedTickDelta,
   chiefBusyPath,
   childrenIgnoreInt,
   cksumPosix,
@@ -2725,6 +2726,9 @@ function captureFile(base: string): { path: string; fd: number | "ignore" } {
 const running = (p: Subprocess): boolean => p.exitCode === null && p.signalCode === null;
 const childStatus = (p: Subprocess): number => p.exitCode ?? 128 + (osConstants.signals[p.signalCode as keyof typeof osConstants.signals] ?? 0);
 const seconds = (): bigint => BigInt(Math.floor(Date.now() / 1000));
+// checkRemote ticks every 0.2 s and seconds() only resolves to 1 s, so a
+// legitimate tick's own delta is 0 or 1 - 2 is already a sleep.
+const REMOTE_POLL_TICK_CAP = 2n;
 
 // One remote poll (FAILED POLL / HUNG POLL): its reason line, or null for a
 // quiet poll. FILES, not a pipe - a hook that exits while a child of its own
@@ -2748,11 +2752,15 @@ async function checkRemote(): Promise<string | null> {
   if (child === null) rc = 127;
   else {
     pollChild = child;
-    const began = seconds();
+    let tick = seconds();
+    let charged = 0n;
     // 0.2 s, not 1 s: the first check always finds the poll running, so
     // every poll pays one tick - --once wears it whole.
     while (running(child)) {
-      if (test(String(seconds() - began), "-ge", ceiling)) {
+      const now = seconds();
+      charged += cappedTickDelta(now, tick, REMOTE_POLL_TICK_CAP);
+      tick = now;
+      if (test(String(charged), "-ge", ceiling)) {
         timedOut = true;
         break;
       }
