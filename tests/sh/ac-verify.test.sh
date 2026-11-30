@@ -254,7 +254,7 @@ while [ $# -gt 0 ]; do
     --pane-file) pane_file="$2"; shift ;;
     --kind) kind="$2"; shift ;;
     --label) label="$2"; shift ;;
-    --timeout|--model|--effort|--harness|--await-file) shift ;;
+    --timeout|--model|--effort|--harness|--await-file|--fallback-harness|--fallback-model|--fallback-effort) shift ;;
     --exec) ;;
     *) printf 'unexpected pane arg: %s\n' "$1" >&2; exit 2 ;;
   esac
@@ -2611,7 +2611,7 @@ cat >"$AC_HOME/config/crew-dispatch.json" <<'EOF'
   "panes": {
     "codereview-scout": {
       "lanes": [
-        {"harness": "codex", "model": "gpt-5.6-sol"},
+        {"harness": "codex", "model": "gpt-5.6-sol", "fallback": {"harness": "agy", "model": "Gemini 3.8 Flash (Low)"}},
         {"harness": "opencode", "model": "qwen3.7-plus", "effort": "high"},
         {"harness": "agy", "model": "Gemini 3.8 Flash (High)"}
       ]
@@ -2664,6 +2664,9 @@ assert_contains "$(cat "$sdir/commands.txt")" "--model 'qwen3.7-plus'" "a lane's
 assert_contains "$(cat "$sdir/commands.txt")" "--model 'Gemini 3.8 Flash (High)'" \
   "a model name with spaces reaches the lane whole"
 assert_contains "$(cat "$sdir/commands.txt")" "--effort high" "a configured effort rides its lane"
+assert_contains "$(grep -- '--label [^ ]*-scout-1 ' "$sdir/commands.txt")" "--fallback-harness agy --fallback-model 'Gemini 3.8 Flash (Low)'" \
+  "a lane's usage-limit fallback rides its own command"
+case "$(grep -- '--label [^ ]*-scout-2 ' "$sdir/commands.txt")" in *--fallback-*) fail "a lane that declares no fallback must carry none" ;; esac
 for p in pLane1 pLane2; do
   assert_contains "$(cat "$pane_log")" "reap-pane --pane $p" "the facade reaps lane pane $p once harvested"
 done

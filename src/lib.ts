@@ -150,6 +150,14 @@ const BUILT_IN: readonly string[] = [...HARNESSES, ...ONESHOT_ONLY_HARNESSES];
 // `orca claude-teams`, which src/spawn.ts turns back into claude.
 export const CLAUDE_TEAMS = "claude-teams";
 
+// The provider usage-limit lines an agent stops on, as EREs (USAGE LIMIT in
+// the src/watch.ts header owns their provenance). claude's carries its own
+// `limit · ` shape; codex states its limit in plain sentences an agent's prose
+// could repeat, so those count only on a codex run.
+export const USAGE_LIMIT_ERE = "You('|’)ve hit your [a-z ]*limit · .*";
+export const CODEX_USAGE_LIMIT_ERE =
+  "You('|’)ve hit your usage limit.*|Selected model is at capacity\\..*|You hit your spend cap.*|is out of credits\\..*|Quota exceeded\\. Check your plan.*";
+
 // A name some arm can launch: a registry or one-shot-only harness, or one the
 // home gives a template ac-spawn.sh would take (`[ -f config/launch-<h> ]`).
 export function harnessLaunchable(home: string, h: string): boolean {

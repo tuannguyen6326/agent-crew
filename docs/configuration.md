@@ -132,6 +132,7 @@ A crew rule or the top-level `default` may also name `claude-teams`: claude laun
   `gate`, `codereview` and `roomchief` require a routed `default`; for `qa` it stays optional and an unselected routed lookup resolves nothing.
 - `panes.qa` rules are chosen by the execution caller (`ac-qa.sh agent --qa-rule <number|default>`) and frozen into the QA profile.
 - `panes.codereview-scout.lanes[]` lists scout lanes the code reviewer triggers before it judges - each its own pane, or a one-shot where the harness has no pane arm; read-only is held by the scout prompt, not a sandbox (`ac-dispatch-select.sh --pane <kind> --lanes`); absent = off. Owner: SCOUT LANES in the `src/verify.ts` header.
+  A lane may name a `fallback` profile (`harness`/`model`/`effort`, on another harness that has a one-shot form): when the provider usage limit stops the lane, it reruns once, one-shot, on that profile. Owner: USAGE-LIMIT FALLBACK in the `src/pane-agent.ts` header.
 - `panes.brain` sets the `ac-brain synthesize` harness profile.
 - An entry that exists but fails validation dies rather than falling back; an absent entry falls through to the pane agent's own ladder.
 - A file with only `panes` still makes `ac-spawn.sh` require explicit crewmate dispatch, so keep top-level `rules`/`default` if crewmates use the same file.

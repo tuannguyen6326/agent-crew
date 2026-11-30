@@ -991,6 +991,7 @@ printf '%s' "${@: -1}" >"$XLOG.prompt"
 # half-answer harvested as a judgment.
 [ -f "$XLOG.fail" ] && { echo '{"verdict":"approve"}'; exit 7; }
 [ -f "$XLOG.empty" ] && exit 0
+[ -f "$XLOG.limit" ] && { echo "ERROR: You've hit your usage limit. Upgrade to Pro or try again at 9:41 PM." >&2; exit 1; }
 echo '{"verdict":"approve"}'
 EOF
 cat >"$xstub/claude" <<'EOF'
@@ -1076,6 +1077,26 @@ touch "$XLOG.empty"
 out="$(xrun --exec --harness codex --kind gate --label g3 2>&1 || true)"
 assert_contains "$out" '"status":"error"' "empty stdout is a failed rung, not an ok turn"
 rm -f "$XLOG.empty"
+
+# USAGE-LIMIT FALLBACK: a rung the provider usage limit stopped reruns once,
+# one-shot, on the profile the caller named - and only for that failure.
+touch "$XLOG.limit"
+: >"$XLOG"
+out="$(xrun --exec --harness codex --kind gate --label gfb1 --timeout 900 --fallback-harness agy --fallback-model 'Gemini 3.8 Flash (Low)' 2>&1)"
+assert_contains "$out" '"event":"warning","reason":"usage-limit-fallback"' "the fallback is announced on the wire"
+assert_contains "$out" "hit your usage limit" "the warning carries the provider's own line"
+assert_contains "$out" '"event":"done","status":"ok"' "the fallback's turn is the run's result"
+assert_eq "$(printf '%s\n' "$out" | grep -c '"event":"done"')" "1" "one done line: a reader that waits for one never sees the stopped rung's"
+assert_contains "$(cat "$XLOG")" 'agy --mode plan --dangerously-skip-permissions --model Gemini 3.8 Flash (Low)' "the fallback runs its own one-shot form with its own model"
+out="$(xrun --exec --harness codex --kind gate --label gfb2 2>&1 || true)"
+assert_contains "$out" '"status":"error"' "with no fallback named, a usage limit is the failed rung it always was"
+case "$out" in *usage-limit-fallback*) fail "no fallback was named, none may be announced" ;; esac
+rm -f "$XLOG.limit"
+touch "$XLOG.fail"; : >"$XLOG"
+out="$(xrun --exec --harness codex --kind gate --label gfb3 --fallback-harness agy 2>&1 || true)"
+assert_contains "$out" '"status":"error"' "a rung that failed for any other reason does not fall back"
+case "$(cat "$XLOG")" in *agy*) fail "the fallback ran for a failure that was not a usage limit" ;; esac
+rm -f "$XLOG.fail"
 
 # The one-message transcript is written byte for byte: one line, ", " and ": "
 # separators, every byte outside printable ASCII escaped (a BOM, astral
@@ -1306,6 +1327,9 @@ for _ in $(seq 1 400); do grep -q 'touch ' "$t.buf" 2>/dev/null && break; sleep 
 line="$(tr '\n' ' ' <"$t.buf")"
 vf="$(printf '%s' "$line" | sed -n 's/.*WRITE it to the file \([^ ]*\).*/\1/p' | head -1)"
 mk="$(printf '%s' "$line" | sed -n "s/.*command: touch '\([^']*\)'.*/\1/p" | head -1)"
+# The provider usage limit ends the turn with the TUI still up: no verdict, no
+# announcement, an idle pane showing codex's own sentence.
+[ -f "$d/hit-limit" ] && { printf "You've hit your usage limit. Upgrade to Pro or try again at 9:41 PM.\n" >>"$t.buf"; : >"$t.idle"; exec sleep "${CSLEEP:-5}"; }
 [ -f "$d/no-verdict" ] || printf '%s\n' "${CVERDICT:-verdict: passed - written by the crewmate}" >"$vf"
 [ -f "$d/no-announce" ] || touch "$mk"
 exec sleep "${CSLEEP:-5}"
@@ -1345,6 +1369,23 @@ assert_no_file "$crepo/.claude" "the crewmate arm writes no .claude/ into the ca
 case "$(cat "$crepo/.git/info/exclude" 2>/dev/null || true)" in
   *ac-pane-agent*) fail "the crewmate arm must not touch the repo's git excludes" ;;
 esac
+
+# USAGE-LIMIT FALLBACK on the pane arm: the limit line counts on an ENDED turn
+# (the pane idle, the harness still up) and on a harness that exited with it on
+# screen; either way the lane reruns one-shot on the named fallback.
+for csleep in 60 0; do
+  creset; touch "$cstate/hit-limit"; : >"$XLOG"
+  out="$(CSLEEP=$csleep PATH="$xstub:$PATH" crun --harness codex --kind codereview-scout --label cfb-$csleep --fallback-harness agy --fallback-model 'Gemini 3.8 Flash (Low)' 2>&1)"
+  assert_contains "$out" '"reason":"usage-limit-fallback"' "a codex pane the usage limit stopped falls back (harness sleep $csleep)"
+  assert_contains "$out" '"event":"done","status":"ok"' "...and the fallback's turn is the run's result"
+  assert_contains "$out" '"source":"command"' "...harvested from the one-shot rerun"
+  assert_contains "$(cat "$XLOG")" 'agy --mode plan --dangerously-skip-permissions --model Gemini 3.8 Flash (Low)' "...on the fallback's own profile"
+done
+# With no fallback named the same pane is the failure it always was.
+creset; touch "$cstate/hit-limit"; : >"$XLOG"
+out="$(CSLEEP=0 PATH="$xstub:$PATH" crun --harness codex --kind codereview-scout --label cfb-none 2>&1 || true)"
+assert_contains "$out" "without announcing a verdict" "no fallback named: the exit is reported as before"
+case "$(cat "$XLOG")" in *agy*) fail "no fallback was named, none may run" ;; esac
 
 # opencode rides the same arm - and gets NO codex keystroke: a keystroke belongs
 # to the TUI it was verified against, never borrowed across harnesses.
