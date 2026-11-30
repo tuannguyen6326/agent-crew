@@ -4164,6 +4164,19 @@ export function pausedWaitExpired(line: string): boolean {
   return until !== null && now !== null && now >= until;
 }
 
+// checkRemote's ceiling loop (src/watch.ts) reads `seconds()` = Date.now(),
+// which keeps advancing through host sleep: one tick spanning a sleep would
+// otherwise charge the whole gap in a single step and kill a poll that was
+// never actually running that long. Capping each tick's own delta before it
+// adds to the charge means a host sleep between two ticks adds at most
+// `cap`, never the gap itself, while a steady hang - whose own ticks never
+// jump - accumulates exactly as an uncapped wall-clock sum would and still
+// trips the ceiling.
+export function cappedTickDelta(now: bigint, lastTick: bigint, cap: bigint): bigint {
+  const delta = now - lastTick;
+  return delta < 0n ? 0n : delta > cap ? cap : delta;
+}
+
 // rowContractForId's row-returning twin: the whole `- [ ] `/`- [x] ` ledger
 // line for <id>, its own row first, else its family's (the same
 // stageDirForId fallback) - null when neither exists or the ledger could
