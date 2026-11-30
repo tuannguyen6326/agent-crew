@@ -569,6 +569,9 @@ make_fake_orca() {
   # .create-no-path (worktree create answers ok with an id but NO path - the
   # partial-create shape whose leak the lease must release by id).
   # worktree-list.json (the envelope `worktree list` serves; absent = no entries).
+  # account-list.json (the envelope `account list` serves; absent = ok with
+  # an empty rateLimits - every provider reads as "absent", so orcaQuotaWarn's
+  # own default is silence, no separate knob needed).
   # .ps-fails (`worktree ps` fails with an error envelope).
   # worktree-show-ambiguous (paths, one per line, whose `worktree show`
   # fails selector_ambiguous instead of resolving - and whose `terminal
@@ -745,6 +748,14 @@ case "${1:-}" in
           printf '%s\n' "$rpath" >>"$d/repos"
           printf '{"ok":true,"result":{"repo":{"id":"r1"}}}\n'
         fi
+        exit 0 ;;
+    esac
+    printf '{"ok":true,"result":{}}\n'; exit 0 ;;
+  account)
+    case "${2:-}" in
+      list)
+        if [ -f "$d/account-list.json" ]; then cat "$d/account-list.json"
+        else printf '{"ok":true,"result":{"rateLimits":{}}}\n'; fi
         exit 0 ;;
     esac
     printf '{"ok":true,"result":{}}\n'; exit 0 ;;

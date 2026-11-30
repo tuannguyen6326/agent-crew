@@ -629,7 +629,12 @@
 // strings: `You’ve hit your usage limit.`, `Selected model is at capacity.`,
 // `You hit your spend cap`, `is out of credits.`, `Quota exceeded. Check your
 // plan`); they carry no `·`, so they count only on a pane whose meta says
-// harness=codex. EXPIRED LOGIN is the same arm's sibling: claude's `<cause> ·
+// harness=codex. QUOTA CONTEXT: a `limited:` payload also carries a
+// best-effort ` - <harness> quota low: ...` suffix off the same `orca
+// account list --json` reading the spawn preflight makes, when that
+// harness's provider (claude, codex, cursor only) has a window at or above
+// 90% used - free text only, never a second reason token. EXPIRED LOGIN is
+// the same arm's sibling: claude's `<cause> ·
 // Please run /login` / `· Sign in again` / `· Fix external API key` shapes
 // (2.1.293), or on a codex pane its refresh-token and session-expired
 // sentences, exit `needs-login:<id>` - waiting is no cure there, only the
@@ -1167,6 +1172,7 @@ import {
   lockRelease,
   metaGet,
   nowRaw,
+  orcaQuotaWarn,
   pausedWaitExpired,
   pidChain,
   roomFile,
@@ -2561,7 +2567,8 @@ async function checkPane(meta: string): Promise<string | null> {
     if (limit !== "") {
       touch(st("stale"));
       statusAppend(id, `stopped on the provider usage limit: ${limit}`);
-      queueWake("limited", idB, `stopped on the provider usage limit (${limit}) - it can do nothing until the reset; do not steer it`);
+      const quota = orcaQuotaWarn(harness);
+      queueWake("limited", idB, `stopped on the provider usage limit (${limit}) - it can do nothing until the reset; do not steer it${quota === "" ? "" : ` - ${quota}`}`);
       return reasonLine(`limited:${idB}`);
     }
     if (login !== "") {

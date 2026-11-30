@@ -383,6 +383,40 @@ xrcs '0 '
 xhas 'spawned t1 harness=fake'
 xwhas 'orca worktree set --worktree path:XW/orca/orca-wt/crew-t1 --comment t1 --workspace-status in-progress --json'
 
+# QUOTA PREFLIGHT: a read-only `orca account list --json` before the lease,
+# gated on an orca backend same as the board write above - a LOW window
+# (>=90% used) WARNs and the spawn still proceeds; every negative subcase
+# (below 90, the provider absent, status != ok, a harness this fleet does
+# not meter) stays silent, same world, one call each.
+xquota5() { xorca; xbrief t2 proj --mode local-only; xbrief t3 proj --mode local-only; xbrief t4 proj --mode local-only; xbrief t5 proj --mode local-only; }
+x5e() {
+  xput orca/account-list.json '{"ok":true,"result":{"rateLimits":{"claude":{"status":"ok","session":null,"weekly":{"usedPercent":92,"windowMinutes":10080,"resetsAt":1,"resetDescription":"Sun 10:00 PM"},"monthly":null,"fableWeekly":null}}}}\n'
+  xc t1 proj --harness claude
+  xput orca/account-list.json '{"ok":true,"result":{"rateLimits":{"claude":{"status":"ok","weekly":{"usedPercent":50,"resetDescription":"x"}}}}}\n'
+  xc t2 proj --harness claude
+  xput orca/account-list.json '{"ok":true,"result":{"rateLimits":{"codex":{"status":"ok","weekly":{"usedPercent":99,"resetDescription":"x"}}}}}\n'
+  xc t3 proj --harness claude
+  xput orca/account-list.json '{"ok":true,"result":{"rateLimits":{"claude":{"status":"error","weekly":{"usedPercent":99,"resetDescription":"x"}}}}}\n'
+  xc t4 proj --harness claude
+  xput orca/account-list.json '{"ok":true,"result":{"rateLimits":{"claude":{"status":"ok","weekly":{"usedPercent":99,"resetDescription":"x"}}}}}\n'
+  xc t5 proj --harness fake
+}
+xgo xquota5 x5e
+xrcs '0 0 0 0 0 '
+xhas 'WARN: claude quota low: weekly 92% used (resets Sun 10:00 PM)'
+assert_eq "$(grep -ac 'quota low' "$TMP/xt2")" "1" "spawn at line $LINENO: one WARN across all five calls - the four negative subcases (below 90, provider absent, status error, an unmetered harness) stay silent"
+xhas 'spawned t1 harness=claude'
+xhas 'spawned t2 harness=claude'
+xhas 'spawned t3 harness=claude'
+xhas 'spawned t4 harness=claude'
+xhas 'spawned t5 harness=fake'
+# A missing/unreachable orca never prints a quota line either - best-effort
+# all the way down, independent of why the lease itself then fails.
+x5f() { : >"$XW/orca/.unreachable"; xc t1 proj --harness claude; }
+xgo xorca x5f
+xrcs '1 '
+xlacks 'quota low'
+
 # -- 6: roomchiefs ------------------------------------------------------------------
 xrooms() { xworld; xroom fa; xroom fb; xroom fc; xroom fd; }
 x6b() { xc --roomchief fb --harness fake --captain-initiated ''; }

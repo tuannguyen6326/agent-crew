@@ -769,6 +769,7 @@ import {
   metaSet,
   nowRaw,
   orcaBoardSet,
+  orcaQuotaWarn,
   orcaWorktreeLease,
   orcaWorktreeRelease,
   pidAlive,
@@ -2014,6 +2015,12 @@ then spawn again`);
   launch = teams ? teamsLaunchOrDie(l.out) : l.out;
   const first = launch.split(" ")[0]!;
   if (!launchable(first)) die(`harness binary not found: ${first}`);
+
+  // Warning only: a low quota never gates the spawn.
+  if (backend === "orca") {
+    const quota = orcaQuotaWarn(harness);
+    if (quota !== "") warn(quota);
+  }
 
   // The lease: an Orca-managed worktree (a resume asks for its old session
   // back, but the worktree itself is this spawn's own fresh lease).

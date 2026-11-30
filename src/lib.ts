@@ -3142,6 +3142,38 @@ export function orcaBoardSet(path: string, args: string[]): void {
   if (orcaJson(["worktree", "set", "--worktree", `path:${path}`, ...args], "inherit") === null) warn(`orca board write failed for ${path} (non-fatal)`);
 }
 
+// Only the three providers this fleet meters - every other harness
+// (opencode, pi, a custom template) gets no read at all.
+const QUOTA_PROVIDERS = ["claude", "codex", "cursor"];
+
+// LOW is a fixed 90%-used floor, no config knob. Best-effort: anything
+// short of a clean reading - an unmetered harness, a missing or failing
+// orca, an unparseable or non-ok answer, a provider/window absent from
+// rateLimits - reads as "" rather than throw. The caller's own warn() adds
+// the "WARN: " prefix, so the string here carries none.
+export function orcaQuotaWarn(harness: string): string {
+  if (!QUOTA_PROVIDERS.includes(harness)) return "";
+  const out = orcaJson(["account", "list"], "inherit");
+  if (out === null) return "";
+  let data: unknown;
+  try {
+    data = JSON.parse(out);
+  } catch {
+    return "";
+  }
+  const entry = (data as { result?: { rateLimits?: Record<string, unknown> } })?.result?.rateLimits?.[harness] as
+    | { status?: string; session?: unknown; weekly?: unknown; monthly?: unknown; fableWeekly?: unknown }
+    | undefined;
+  if (!entry || entry.status !== "ok") return "";
+  let best: { window: string; usedPercent: number; resetDescription: string } | null = null;
+  for (const window of ["session", "weekly", "monthly", "fableWeekly"] as const) {
+    const w = entry[window] as { usedPercent?: unknown; resetDescription?: unknown } | null | undefined;
+    if (!w || typeof w.usedPercent !== "number" || w.usedPercent < 90) continue;
+    if (best === null || w.usedPercent > best.usedPercent) best = { window, usedPercent: w.usedPercent, resetDescription: typeof w.resetDescription === "string" ? w.resetDescription : "" };
+  }
+  return best === null ? "" : `${harness} quota low: ${best.window} ${best.usedPercent}% used (resets ${best.resetDescription})`;
+}
+
 export { backendRoute, projectConfigName, statusTimelineMirror };
 
 // --- brief twins ---

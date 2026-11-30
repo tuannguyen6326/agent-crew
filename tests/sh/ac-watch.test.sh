@@ -2966,12 +2966,31 @@ assert_contains "$out" "limited:lim" "a pane stopped by the usage limit wakes as
 case "$out" in *ended:lim*) fail "a limited pane is not an ended turn waiting on the chief" ;; esac
 assert_contains "$(fleet_spool)" "resets 10pm (Asia/Saigon)" "the reset time rides the wake"
 assert_contains "$(cat "$state/lim.status")" "usage limit" "the limit is in the task's status log"
+case "$(fleet_spool)" in *"quota low"*) fail "a pane with no harness= meta has no provider to map - it must never carry a quota reading" ;; esac
 rm -rf "$state"/.wake-spool*
 printf '%s\n' "$(( now - 1000 ))" >"$state/.change-lim2"
 printf '\xe2\x9c\xb3 fake\n' >"$FAKE_ORCA/terminals/pLIM2.title"
 out="$(bash "$BIN/ac-watch.sh" --once)"
 assert_contains "$out" "ended:lim2" "the limit's words in prose are an ordinary ended turn"
 rm -f "$state/lim.meta" "$state/lim2.meta"
+
+# QUOTA CONTEXT: a limited: wake on a metered harness (claude/codex/cursor)
+# also carries the same `orca account list --json` reading the spawn
+# preflight makes - free text only, the reason token stays limited:<id>
+# unchanged.
+printf 'window=crew:limq\nbackend=orca\nharness=claude\n' >"$state/limq.meta"
+seed_pane limq pLIMQ tLIMQ
+printf "  \xe2\x8e\xbf  You've hit your weekly limit \xc2\xb7 resets 10pm (Asia/Saigon)\n" >>"$(fake_orca_buf limq)"
+printf '{"ok":true,"result":{"rateLimits":{"claude":{"status":"ok","weekly":{"usedPercent":93,"resetDescription":"Sun 10:00 PM"}}}}}\n' >"$FAKE_ORCA/account-list.json"
+bash "$BIN/ac-watch.sh" --once >/dev/null
+rm -rf "$state"/.wake-spool*
+printf '%s\n' "$(( $(date +%s) - 1000 ))" >"$state/.change-limq"
+printf '\xe2\x9c\xb3 fake\n' >"$FAKE_ORCA/terminals/pLIMQ.title"
+out="$(bash "$BIN/ac-watch.sh" --once)"
+assert_contains "$out" "limited:limq" "a quota-context pane still wakes as limited: - the reason token is unchanged"
+assert_contains "$(fleet_spool)" "claude quota low: weekly 93% used (resets Sun 10:00 PM)" "the quota reading rides the wake's free text"
+assert_contains "$(fleet_spool)" "resets 10pm (Asia/Saigon)" "the usage-limit's own reset text is still there too"
+rm -f "$state/limq.meta" "$FAKE_ORCA/account-list.json"
 
 # CODEX LIMITS AND EXPIRED LOGINS: codex states its usage limit, capacity and
 # quota in its own sentences (strings of codex-cli 0.160.0), and an expired
