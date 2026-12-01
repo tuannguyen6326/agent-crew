@@ -1424,7 +1424,11 @@ async function run(args: string[]): Promise<never> {
   // Homeless is this module's normal case, and the state dir's refusal is
   // swallowed: ac-verify reads stdout and stderr as ONE stream it jq-parses.
   let MARKDIR = process.env.AC_FLEET_STATE || stateDirQuiet();
-  MARKDIR = MARKDIR ? `${MARKDIR}/.pane-agent-tmp` : "/tmp";
+  // agy's own permission gate asks for approval on any write under a HIDDEN
+  // directory outside its workspace, even once Auto mode's outside-workspace
+  // write relaxation applies (live-probed; harness-facts.md agy section) -
+  // so agy alone gets a non-hidden sibling, never pruned by the same W14 gap.
+  MARKDIR = MARKDIR ? `${MARKDIR}/${HARNESS === "agy" ? "pane-agent-tmp-agy" : ".pane-agent-tmp"}` : "/tmp";
   if (sh(["mkdir", "-p", MARKDIR], "inherit", "inherit", "ignore").status !== 0) MARKDIR = "/tmp";
   const b = baseName(CWD);
   const pid = process.pid;

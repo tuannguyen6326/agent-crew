@@ -130,18 +130,9 @@ export function buildLaunch(h: string, m = "", e = "", rsid = "", sid = "", allo
     case "cursor":
       return `cursor-agent --yolo${opt("--model", m)}`;
     case "agy": {
-      // No --mode flag keeps agy's own default "Auto" mode, which
-      // auto-approves edits/safe commands with no --dangerously-skip-
-      // permissions - writing a file outside the launch cwd is covered by
-      // that default already (LIVE-PROBED: no --add-dir needed). --add-dir
-      // is deliberately NOT used here: LIVE-PROBED to silently move the
-      // shell tool's own cwd to the added directory, which would run a
-      // crewmate's ordinary commands (git, tests) in the WRONG place -
-      // harness-facts.md agy section owns the probe. --settings instead
-      // pre-approves the ONE script a crewmate's own unattended completion
-      // depends on, session-only (never persisted); every other harness
-      // ignores <allowCmd>. The model is quoted (names carry spaces);
-      // effort is dropped - agy refuses --effort outright.
+      // Bare launch keeps agy's own Auto mode; --add-dir is rejected here
+      // (drifts the shell tool's own cwd - harness-facts.md). Model is
+      // quoted (names carry spaces); effort is dropped - agy refuses it.
       const settings = allowCmd === "" ? "" : ` --settings '${JSON.stringify({ permissions: { allow: [`command(${allowCmd})`] } })}'`;
       return `agy${settings}${m === "" ? "" : ` --model "${m}"`}`;
     }

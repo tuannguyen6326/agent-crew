@@ -460,18 +460,9 @@ ac_build_launch() {
       launch="cursor-agent --yolo"
       [ -n "$m" ] && launch="$launch --model $m" ;;
     agy)
-      # No --mode flag keeps agy's own default "Auto" mode, which
-      # auto-approves edits/safe commands with no --dangerously-skip-
-      # permissions - writing a file outside the launch cwd is covered by
-      # that default already (LIVE-PROBED: no --add-dir needed). --add-dir
-      # is deliberately NOT used here: LIVE-PROBED to silently move the
-      # shell tool's own cwd to the added directory, which would run a
-      # crewmate's ordinary commands (git, tests) in the WRONG place -
-      # harness-facts.md agy section owns the probe. --settings instead
-      # pre-approves the ONE script a crewmate's own unattended completion
-      # depends on, session-only (never persisted). The model is quoted
-      # (names carry spaces); effort is dropped - agy refuses --effort
-      # outright.
+      # Bare launch keeps agy's own Auto mode. --settings pre-approves the
+      # one command its separate "Run" gate would otherwise block - never
+      # --add-dir, which drifts the shell tool's own cwd (harness-facts.md).
       launch="agy"
       [ -n "$d" ] && launch="$launch --settings '{\"permissions\":{\"allow\":[\"command($d)\"]}}'"
       [ -n "$m" ] && launch="$launch --model \"$m\"" ;;
