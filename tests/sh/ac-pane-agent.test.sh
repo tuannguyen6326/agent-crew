@@ -1178,6 +1178,20 @@ case "$(cat "$XLOG" 2>/dev/null || true)" in
   *--effort*) fail "agy must never be launched with --effort - the CLI refuses the combination: $(cat "$XLOG")" ;;
 esac
 
+# The SAME drop applies to the CREWMATE arm (no --exec), not only the
+# one-shot one: the check sits above the arm split now, so a crewmate round
+# dispatched to agy with a configured effort is warned too, instead of
+# composing a launch line agy's CLI would refuse outright (see the launch
+# bullet in harness-facts.md agy section). A cwd that does not exist fails
+# fast on its OWN refusal right after, so this needs no pane, no orca and no
+# stub harness at all - only the ORDER (warning before that refusal) is under
+# test.
+out="$(PATH="$xstub:$PATH" HOME="$FAKEHOME" "$BIN/ac-pane-agent.sh" run --harness agy --effort high \
+  --cwd "$TMP/no-such-crewmate-cwd" --prompt-file "$pf" --kind codereview --label probe-agy-crewmate-effort --timeout 60 2>&1 || true)"
+assert_contains "$out" '"event":"warning"' "the crewmate arm announces the dropped effort too"
+assert_contains "$out" "inside the model name" "...with the same reason text"
+assert_contains "$out" "cwd missing" "...and still refuses on its own arm-independent check right after"
+
 # A ONE-SHOT OUTLIVES THE PANE WATCHDOG. That watchdog asks the backend every
 # fifth poll whether the pane is still open - and a one-shot HAS no pane, so the
 # question was asked about an empty id, every backend said no, and every lane of

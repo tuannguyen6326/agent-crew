@@ -416,7 +416,7 @@ ac_claude_config_env() {
 }
 
 ac_build_launch() {
-  local h="$1" m="${2:-}" e="${3:-}" rsid="${4:-}" sid="${5:-}" launch
+  local h="$1" m="${2:-}" e="${3:-}" rsid="${4:-}" sid="${5:-}" d="${6:-}" launch
   case "$h" in
     claude)
       launch="claude --permission-mode auto"
@@ -459,6 +459,27 @@ ac_build_launch() {
       # (harness-facts.md owns the boundary).
       launch="cursor-agent --yolo"
       [ -n "$m" ] && launch="$launch --model $m" ;;
+    agy)
+      # Antigravity CLI 1.5.20 (LIVE-PROBED on this host): a BARE launch -
+      # no --mode flag - keeps agy's own default agent mode, which its TUI
+      # names "Auto" (banner: "Auto is now the default agent mode") and
+      # self-describes as "edits & safe commands auto-approved" - a file
+      # write and a shell command both ran unprompted in that mode, with no
+      # --dangerously-skip-permissions (harness-facts.md owns the probe).
+      # The model name carries spaces ("Gemini 4 Neon (Low)"), so it is
+      # quoted; effort is DROPPED, never composed - agy refuses --effort
+      # outright when the model already names a tier (same fact ONESHOT's
+      # agy form already carries; src/pane-agent.ts).
+      # <d>, agy-only: LIVE-PROBED through a real orca pane - a write OUTSIDE
+      # the launch cwd but under a scratch /tmp tree went straight through,
+      # the SAME write under the fleet home (AC_HOME, routinely under the
+      # operator's own $HOME) blocked on an "outside workspace" permission
+      # dialog headless mode cannot answer. --add-dir is agy's own
+      # documented, SCOPED answer ("Add a directory to the workspace") -
+      # never --dangerously-skip-permissions for this.
+      launch="agy"
+      [ -n "$d" ] && launch="$launch --add-dir \"$d\""
+      [ -n "$m" ] && launch="$launch --model \"$m\"" ;;
     *) ac_die "no launch template for harness '$h'; create $(ac_config_dir)/launch-$h" ;;
   esac
   printf '%s\n' "$launch"

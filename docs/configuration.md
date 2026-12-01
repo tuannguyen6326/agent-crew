@@ -154,7 +154,7 @@ These files live under `$AC_HOME/records/` (resolved by `ac_records_dir`) and ar
 
 | File | Purpose |
 | --- | --- |
-| `$AC_HOME/CREWMATE.md` | Fleet-wide crewmate instructions, seeded at spawn into the file the harness loads: `AGENTS.md` for codex, opencode, pi and cursor, `.claude/CLAUDE.md` for claude and custom harnesses (`ac_harness_instruction_file`, `bin/ac-harness.sh`). Starter: `docs/examples/CREWMATE.md`. |
+| `$AC_HOME/CREWMATE.md` | Fleet-wide crewmate instructions, seeded at spawn into the file the harness loads: `AGENTS.md` for codex, opencode, pi, cursor and agy, `.claude/CLAUDE.md` for claude and custom harnesses (`ac_harness_instruction_file`, `bin/ac-harness.sh`). Starter: `docs/examples/CREWMATE.md`. |
 | `$AC_HOME/CREWMATE-learned.md` | Machine-owned learned layer, written only by `bin/ac-learn.sh`; never edit it by hand. |
 | `<container>/.claude/CLAUDE.md` | Baseline shared by every fleet under the homes container (e.g. `~/Work/ac-homes/.claude/CLAUDE.md`). |
 | `<container>/.claude/settings.json`, `$AC_HOME/.claude/settings.json` | Harness settings copied into each worktree's `.claude/settings.json`: repo-shipped > per-fleet > container. A copy, never a symlink. |

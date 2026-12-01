@@ -22,8 +22,7 @@
 # (src/brain.ts, the brain's synthesize one-shot) is ONESHOT's shape
 # again, kept as the brain's own table and held
 # to ONESHOT's exact bytes for every registry harness by
-# tests/sh/ac-brain.test.sh (agy, one-shot-only, has a ONESHOT form and
-# no brain form - the brain refuses it). None of the three
+# tests/sh/ac-brain.test.sh. None of the three
 # composes a line for an unknown name. A new harness therefore edits THIS file
 # plus those three arms, src/lib.ts's HARNESSES copy (tests/ts/lib.test.ts
 # holds it to the set below) and its harness-facts.md entry, instead of
@@ -39,9 +38,9 @@
 # cursor's PROCESS name is cursor-agent (the bare `cursor` binary is the IDE
 # launcher, a different program) - the RE matches command lines, so it
 # carries the real process name while the harness ID stays `cursor`.
-AC_HARNESS_RE='claude|codex|opencode|pi|cursor-agent'
+AC_HARNESS_RE='claude|codex|opencode|pi|cursor-agent|agy'
 ac_harness_known() {
-  case "$1" in claude | codex | opencode | pi | cursor) return 0 ;; *) return 1 ;; esac
+  case "$1" in claude | codex | opencode | pi | cursor | agy) return 0 ;; *) return 1 ;; esac
 }
 
 # TUI busy idioms: ONE alternation over every built-in harness's "working"
@@ -56,7 +55,7 @@ AC_BUSY_RE="${AC_BUSY_RE:-esc (to )?interrupt|Working…|Working\.\.\.|Ctrl\+c:c
 ac_harness_instruction_file() {
   # ac_harness_instruction_file <harness> - the instruction file the SPAWNED
   # harness actually loads, relative to its worktree (verified per harness:
-  # AGENTS.md for codex, opencode, pi and cursor, .claude/CLAUDE.md for
+  # AGENTS.md for codex, opencode, pi, cursor and agy, .claude/CLAUDE.md for
   # claude - the seed block in the task-lifecycle skill's step 3 records the
   # live verifications). FAIL-CLOSED
   # (audit-f5): the retired `*)` arm handed .claude/CLAUDE.md to anything
@@ -79,6 +78,11 @@ ac_harness_instruction_file() {
     # AGENTS.md AND root CLAUDE.md, does NOT load .claude/CLAUDE.md, and the
     # control leg proved the loader follows the PATH, not the token.
     cursor) printf 'AGENTS.md\n' ;;
+    # agy: LIVE-PROBED on Antigravity CLI 1.5.20 (a canary AGENTS.md,
+    # CLAUDE.md and .claude/CLAUDE.md all present, asked to say which was
+    # already in context with no tool call - harness-facts.md agy section
+    # owns the evidence): loads the worktree AGENTS.md alone.
+    agy) printf 'AGENTS.md\n' ;;
     claude) printf '.claude/CLAUDE.md\n' ;;
     *)
       if [ -f "$(ac_home)/config/launch-$h" ]; then
@@ -93,9 +97,9 @@ ac_harness_instruction_file() {
 ac_harness_pane_arm() {
   # ac_harness_pane_arm <harness> - the pane-agent INTERACTIVE arm: `session`
   # (claude - resume, live steering and the transcript harvest are all
-  # claude-specific) or `crewmate` (codex/opencode - the two harnesses
+  # claude-specific) or `crewmate` (codex/opencode/agy - harnesses
   # VERIFIED to write their final message where the brief says and announce
-  # their own completion; harness-facts.md, codex/opencode Completion).
+  # their own completion; harness-facts.md, codex/opencode/agy Completion).
   # Non-zero for anything else: a third harness is refused until somebody
   # verifies the same contract about it, because arming an unproven one costs
   # the caller its whole timeout and then reads like a slow reviewer
@@ -107,11 +111,15 @@ ac_harness_pane_arm() {
   # the FIRST real round is the verification: a pane that never writes its
   # verdict file surfaces as the caller's harvest timeout, visibly, and
   # harness-facts.md owns the UNPROVEN boundary until that round lands.
+  # agy is VERIFIED, not opened on trust alone: a live typed kickoff (read
+  # the prompt file, write the verdict file, touch the marker) was driven
+  # through a bare `agy` TUI and completed with no agy-specific mechanism -
+  # harness-facts.md's agy section owns the probe.
   # src/lib-verify.ts's harnessPaneArm is held to this map
   # (tests/ts/verify-twins.test.ts).
   case "$1" in
     claude) printf 'session\n' ;;
-    codex | opencode | pi | cursor) printf 'crewmate\n' ;;
+    codex | opencode | pi | cursor | agy) printf 'crewmate\n' ;;
     *) return 1 ;;
   esac
 }
@@ -134,6 +142,11 @@ ac_harness_startup_key() {
   case "$1" in
     codex) printf 'Enter\n' ;;
     claude) printf 'Down Enter\n' ;;
+    # agy: LIVE-PROBED on Antigravity CLI 1.5.20 - a never-before-trusted
+    # worktree opens on "Do you trust the contents of this project?" with
+    # "Yes, I trust this folder" already highlighted (first option), so a
+    # bare Enter accepts it, the same shape as codex's trust dialog.
+    agy) printf 'Enter\n' ;;
     *) printf '' ;;
   esac
 }
@@ -173,6 +186,10 @@ ac_record_launch_opts() {
     cursor)
       # cursor-agent has no effort flag at all (thinking rides model NAMES,
       # e.g. a -thinking suffix) - model only, the opencode shape.
+      [ -n "$model" ] && ac_meta_set "$meta" model "$model" ;;
+    agy)
+      # agy carries its effort tier inside the model name and refuses the
+      # --effort flag outright (harness-facts.md agy section) - model only.
       [ -n "$model" ] && ac_meta_set "$meta" model "$model" ;;
   esac
   return 0

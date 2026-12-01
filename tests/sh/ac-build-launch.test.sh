@@ -88,6 +88,24 @@ assert_eq "$(lib 'ac_build_launch cursor cmod high')" "cursor-agent --yolo --mod
   "cursor gets --model on cursor-agent --yolo, and the effort is dropped"
 assert_eq "$(lib 'ac_build_launch cursor "" ""')" "cursor-agent --yolo" "bare cursor launch"
 
+# agy (Antigravity CLI 1.5.20, LIVE-PROBED): a BARE launch - no --mode flag -
+# keeps agy's own default "Auto" agent mode, proven to write files and run
+# shell commands with no --dangerously-skip-permissions (harness-facts.md).
+# The model name carries spaces, so it is quoted; effort is DROPPED - agy
+# refuses --effort once its model already names a tier.
+assert_eq "$(lib 'ac_build_launch agy "Gemini 4 Neon (Low)" high')" \
+  'agy --model "Gemini 4 Neon (Low)"' "agy gets a quoted --model, and the effort is dropped"
+assert_eq "$(lib 'ac_build_launch agy "" ""')" "agy" "bare agy launch"
+# The 6th arg is agy's OWN --add-dir, every other harness ignoring it: a
+# real orca pane proved agy's "outside workspace" write permission blocks a
+# write under the fleet home even though the identical write under a
+# scratch /tmp tree does not - harness-facts.md owns the live probe.
+assert_eq "$(lib 'ac_build_launch agy "" "" "" "" /fleet/home')" \
+  'agy --add-dir "/fleet/home"' "agy's 6th arg grants --add-dir, quoted"
+assert_eq "$(lib 'ac_build_launch codex cmod high "" "" /fleet/home')" \
+  "codex -c check_for_update_on_startup=false -m cmod -c model_reasoning_effort=high" \
+  "the 6th arg is agy-only - codex composes exactly as without it"
+
 # An unknown harness is refused, and the refusal names the way out.
 err="$(lib 'ac_build_launch nope "" ""' 2>&1 || true)"
 assert_contains "$err" "no launch template for harness 'nope'" "unknown harness refused"

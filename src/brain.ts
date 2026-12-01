@@ -1612,9 +1612,18 @@ function synthCommand(): string | null {
     case "opencode": return `opencode run${model ? ` -m ${model}` : ""}${effort ? ` --variant ${effort}` : ""}`;
     case "pi": return `pi -p${mm}${effort ? ` --thinking ${effort}` : ""}`;
     case "cursor": return `cursor-agent -p --trust${mm}`;
-    // agy and launch-<h> templates have no brain form; a configured one is
-    // refused out loud, never a silent fall to the extractive digest.
-    default: throw new Error(`harness ${harness} has no ac-brain synthesize one-shot form (claude, codex, opencode, pi, cursor)`);
+    // agy carries its effort tier inside the model name and refuses --effort
+    // (src/pane-agent.ts ONESHOT), so this form drops effort unconditionally
+    // and quotes the model - the same two quirks ONESHOT's agy form has. No
+    // --print-timeout knob exists at this layer, so the flag is OMITTED
+    // (oneshotLaunch("agy", m, e) called with no 4th argument omits it too) -
+    // agy then keeps its own 5-minute CLI default, rather than this composing
+    // the literally-invalid `--print-timeout s`, a Go duration agy's CLI
+    // refuses to parse.
+    case "agy": return `agy --mode plan --dangerously-skip-permissions${model ? ` --model "${model}"` : ""} -p`;
+    // launch-<h> templates have no brain form; a configured one is refused
+    // out loud, never a silent fall to the extractive digest.
+    default: throw new Error(`harness ${harness} has no ac-brain synthesize one-shot form (claude, codex, opencode, pi, cursor, agy)`);
   }
 }
 async function cmdSynthesize() {

@@ -2653,8 +2653,9 @@ assert_eq "$(grep -c ' &$' "$sdir/run-lanes.sh")" "3" "every lane starts concurr
 assert_contains "$(cat "$sdir/commands.txt")" "run --harness codex" "lane 1 is a pane turn"
 assert_contains "$(cat "$sdir/commands.txt")" "--label $VERIFY_EXPECT_ID-scout-1" "...labelled as this round's lane"
 assert_contains "$(cat "$sdir/commands.txt")" "--pane-file $sdir/1.pane" "...publishing its pane for the reap"
-assert_contains "$(cat "$sdir/commands.txt")" "run --exec --harness agy" "a harness with no pane arm runs one-shot"
+assert_contains "$(cat "$sdir/commands.txt")" "run --harness agy" "lane 3 is a pane turn too - agy carries the crewmate arm"
 assert_contains "$(cat "$sdir/commands.txt")" "--label $VERIFY_EXPECT_ID-scout-3" "...still labelled as this round's lane"
+assert_contains "$(cat "$sdir/commands.txt")" "--pane-file $sdir/3.pane" "...publishing its pane for the reap"
 assert_contains "$(cat "$sdir/commands.txt")" "--kind codereview-scout" "...under its own kind"
 assert_contains "$(cat "$sdir/commands.txt")" "--model 'qwen3.7-plus'" "a lane's model rides as a quoted flag"
 # Lane 3's model carries SPACES, which this whole wire exists to survive: the
@@ -2667,7 +2668,7 @@ assert_contains "$(cat "$sdir/commands.txt")" "--effort high" "a configured effo
 assert_contains "$(grep -- '--label [^ ]*-scout-1 ' "$sdir/commands.txt")" "--fallback-harness agy --fallback-model 'Gemini 3.8 Flash (Low)'" \
   "a lane's usage-limit fallback rides its own command"
 case "$(grep -- '--label [^ ]*-scout-2 ' "$sdir/commands.txt")" in *--fallback-*) fail "a lane that declares no fallback must carry none" ;; esac
-for p in pLane1 pLane2; do
+for p in pLane1 pLane2 pLane3; do
   assert_contains "$(cat "$pane_log")" "reap-pane --pane $p" "the facade reaps lane pane $p once harvested"
 done
 assert_contains "$(cat "$jp")" "status --porcelain" "...and to check the tree once the lanes are back"

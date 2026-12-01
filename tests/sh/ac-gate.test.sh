@@ -2617,7 +2617,7 @@ XPLUS='printf "off\n" >"$XW/home/config/gate-agent"' xrun widget spec
 assert_eq "$XN_RC:$(xout):$(xerr)" "4:gate disabled (config/gate-agent=off):" "a disabled gate exits 4 on stdout"
 XBASE=xstd_m XPLUS='printf "off\n" >"$XW/home/config/gate-agent"' xrun "${XMARGS[@]}"
 assert_eq "$XN_RC:$(xout):$(xerr)" "4:gate disabled (config/gate-agent=off):" "a disabled maintenance gate exits 4"
-XE=AC_GATE_AGENT=gpt xrefuse 'gate engine must be one of the registry harnesses (claude|codex|opencode|pi|cursor-agent; config/gate-agent also takes off; got: gpt)' widget spec
+XE=AC_GATE_AGENT=gpt xrefuse 'gate engine must be one of the registry harnesses (claude|codex|opencode|pi|cursor-agent|agy; config/gate-agent also takes off; got: gpt)' widget spec
 XE=AC_GATE_AGENT=cursor xok widget spec
 assert_contains "$(xout)" "second-chief[cursor] widget/spec r1: continue" "the cursor harness is accepted"
 assert_contains "$(cat "$XW/log/agent.log")" "--harness cursor " "... and handed to the arm"

@@ -63,7 +63,7 @@ const SEED_FALLBACK = ".claude/CREWMATE.md";
 // the die ended only the substitution.
 export function harnessInstructionFile(h: string): string | null {
   const name = h || "claude";
-  if (["codex", "opencode", "pi", "cursor"].includes(name)) return "AGENTS.md";
+  if (["codex", "opencode", "pi", "cursor", "agy"].includes(name)) return "AGENTS.md";
   if (name === "claude" || isFile(`${softHome(true)}/config/launch-${name}`)) return ".claude/CLAUDE.md";
   writeSync(2, prefixed("ERROR: ", `unknown harness '${name}': no registry entry (bin/ac-harness.sh) and no config/launch-${name} template - refusing to guess which instruction file it loads`));
   return null;
@@ -84,7 +84,7 @@ export function recordLaunchOpts(meta: string, harness: string, model: string, e
   } else if (harness === "codex" || harness === "pi") {
     set("model", model);
     set("effort", eff);
-  } else if (harness === "opencode" || harness === "cursor") set("model", model);
+  } else if (harness === "opencode" || harness === "cursor" || harness === "agy") set("model", model);
 }
 
 // ac_compact_pct_env's twin as `$(...)` ran it: `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=<p> `
@@ -111,9 +111,12 @@ export function claudeConfigEnv(): string {
 
 // ac_build_launch's twin as `$(...)` ran it: the built-in launch command for
 // <h>, its parts concatenated unquoted as given; a resume id wins over a
-// session id. Any other harness is the ERROR line naming <config>/launch-<h>
-// and null - config/ minted on the way, as ac_config_dir did.
-export function buildLaunch(h: string, m = "", e = "", rsid = "", sid = ""): string | null {
+// session id. <addDir>, agy-only (every other branch ignores it): a
+// directory outside the launch cwd the caller needs agy's OWN tools to
+// reach - see the agy case below. Any other harness is the ERROR line
+// naming <config>/launch-<h> and null - config/ minted on the way, as
+// ac_config_dir did.
+export function buildLaunch(h: string, m = "", e = "", rsid = "", sid = "", addDir = ""): string | null {
   const opt = (flag: string, v: string): string => (v === "" ? "" : ` ${flag} ${v}`);
   switch (h) {
     case "claude":
@@ -126,6 +129,26 @@ export function buildLaunch(h: string, m = "", e = "", rsid = "", sid = ""): str
       return `pi --tui-mode regular${opt("--model", m)}${opt("--thinking", e)}`;
     case "cursor":
       return `cursor-agent --yolo${opt("--model", m)}`;
+    case "agy":
+      // LIVE-PROBED (harness-facts.md agy section): a bare launch keeps
+      // agy's own default "Auto" agent mode ("edits & safe commands
+      // auto-approved"), proven to write files and run shell commands with
+      // no --dangerously-skip-permissions - so no --mode flag is passed.
+      // The model name carries spaces and is quoted; effort is dropped
+      // (agy refuses --effort once its model already names a tier).
+      // LIVE-PROBED AGAIN, through a real orca-backed pane (not this file's
+      // own throwaway probe): a write OUTSIDE the launch cwd but still under
+      // a scratch /tmp tree went straight through, but the SAME write under
+      // the fleet home (AC_HOME, routinely under the operator's own $HOME -
+      // the verdict file a verification pane writes, or a crewmate's own
+      // report.md) blocked on a "outside workspace" permission dialog
+      // headless mode cannot answer - the one real gap this registry's
+      // "no permission bypass" boundary has to close without
+      // --dangerously-skip-permissions. --add-dir is agy's own documented,
+      // SCOPED answer ("Add a directory to the workspace"): Auto mode's
+      // edits-and-safe-commands auto-approval then covers that directory
+      // too, nothing wider.
+      return `agy${addDir === "" ? "" : ` --add-dir "${addDir}"`}${m === "" ? "" : ` --model "${m}"`}`;
   }
   writeSync(2, prefixed("ERROR: ", `no launch template for harness '${h}'; create ${softSubdir("config", true)}/launch-${h}`));
   return null;

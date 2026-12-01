@@ -143,8 +143,8 @@ export function configRead(name: string, dflt = ""): string {
 // Copies of two tables - bin/ac-harness.sh's registry (ac_harness_known) and
 // the arms only src/pane-agent.ts's ONESHOT has - which tests/ts/lib.test.ts
 // reads and holds these to.
-export const HARNESSES = ["claude", "codex", "opencode", "pi", "cursor"] as const;
-export const ONESHOT_ONLY_HARNESSES = ["agy"] as const;
+export const HARNESSES = ["claude", "codex", "opencode", "pi", "cursor", "agy"] as const;
+export const ONESHOT_ONLY_HARNESSES = [] as const;
 const BUILT_IN: readonly string[] = [...HARNESSES, ...ONESHOT_ONLY_HARNESSES];
 // Not a harness: a crew dispatch profile meaning claude launched through
 // `orca claude-teams`, which src/spawn.ts turns back into claude.
@@ -1432,7 +1432,7 @@ export function projectDir(arg: string): string | null {
 // ancestry walk classifies a command line with, held to that file by
 // tests/ts/lock.test.ts. Not HARNESSES joined: the regex names the PROCESS
 // (`cursor-agent`) where the registry names the harness id (`cursor`).
-export const HARNESS_RE = "claude|codex|opencode|pi|cursor-agent";
+export const HARNESS_RE = "claude|codex|opencode|pi|cursor-agent|agy";
 
 // --- fleet-view twins ---
 
@@ -3656,7 +3656,7 @@ function died(msg: string | Uint8Array): Ended {
 
 // ac_harness_startup_key's twin.
 export function harnessStartupKey(h: string): string {
-  return h === "codex" ? "Enter" : h === "claude" ? "Down Enter" : "";
+  return h === "codex" || h === "agy" ? "Enter" : h === "claude" ? "Down Enter" : "";
 }
 
 // orca_resolve_group's twin: the nearest ancestor of <path> (itself first)
