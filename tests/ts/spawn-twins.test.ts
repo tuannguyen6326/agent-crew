@@ -284,7 +284,7 @@ test("harnessInstructionFile and harnessStartupKey answer what the registry's fa
   same("file: a template that is a directory", { ...file, args: ["fake"], seed: (s) => mkdirSync(join(s, "home/config/launch-fake")) });
   if (!ROOTED) same("file: homeless, a custom name", { ...file, args: ["fake"], homeless: true });
   const key: Row = { bash: `x="$(ac_harness_startup_key "$1")"; printf '[%s]' "$x"`, twin: `say("[" + L.harnessStartupKey(A[0]) + "]"); return 0;` };
-  for (const h of ["codex", "claude", "", "opencode", "Codex"]) same(`key: '${h}'`, { ...key, args: [h] });
+  for (const h of ["codex", "claude", "", "opencode", "Codex", "agy"]) same(`key: '${h}'`, { ...key, args: [h] });
 }, 60000);
 
 test("recordLaunchOpts writes only what each harness's built-in launch applies, one key at a time", () => {
@@ -295,7 +295,7 @@ test("recordLaunchOpts writes only what each harness's built-in launch applies, 
     seed: (s) => put(s, "home/state/t1.meta", "kind=ship\nmodel=old\n"),
   };
   const M = "@S/home/state/t1.meta";
-  for (const h of ["claude", "codex", "opencode", "pi", "cursor", "fake"])
+  for (const h of ["claude", "codex", "opencode", "pi", "cursor", "agy", "fake"])
     for (const [m, e, a] of [["m1", "high", ""], ["m1", "ultracode", "xhigh"], ["", "low", ""], ["m1", "", "xhigh"], ["", "", ""]] as const)
       same(`${h} model=${m} effort=${e} applied=${a}`, { ...rec, args: [M, h, m, e, a] });
   same("four arguments: the applied effort is the effort", { ...rec, args: [M, "codex", "m", "max"] });
@@ -319,9 +319,12 @@ test("compactPctEnv and claudeConfigEnv print the launch-line prefixes the bash 
 
 test("buildLaunch composes each built-in launch as ac_build_launch did, and refuses any other name", () => {
   const bl: Row = { bash: `x="$(ac_build_launch "$@")"; s=$?; printf '[%s]' "$x"; (exit $s)`, twin: `const r = L.buildLaunch(...A); sayU("[" + (r ?? "") + "]"); return r === null ? 1 : 0;` };
-  for (const h of ["claude", "codex", "opencode", "pi", "cursor"])
+  for (const h of ["claude", "codex", "opencode", "pi", "cursor", "agy"])
     for (const args of [[h], [h, "m1"], [h, "", "high"], [h, "m1", "xhigh", "", "sid-1"], [h, "m1", "low", "rsid-1", "sid-1"], [h, "", "", "rsid-1"], [h, "a b", "x y"]])
       same(args.join("|"), { ...bl, args });
+  // The 6th arg is agy's own pre-approved command (--settings), not --add-dir; every other harness ignores it.
+  same("agy|m1|high|allowCmd", { ...bl, args: ["agy", "m1", "high", "", "", "/fleet home/bin/ac-done.sh"] });
+  same("codex|m1|high|allowCmd ignored", { ...bl, args: ["codex", "m1", "high", "", "", "/fleet home/bin/ac-done.sh"] });
   same("an unknown harness: the ERROR names config/launch-<h>, config/ minted", { ...bl, args: ["fake"], seed: (s) => rmSync(join(s, "home/config"), { recursive: true }) });
   same("an empty harness", { ...bl, args: [""] });
   if (!ROOTED) same("homeless, an unknown harness", { ...bl, args: ["fake"], homeless: true });

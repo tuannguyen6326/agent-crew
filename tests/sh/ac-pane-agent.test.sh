@@ -1178,6 +1178,20 @@ case "$(cat "$XLOG" 2>/dev/null || true)" in
   *--effort*) fail "agy must never be launched with --effort - the CLI refuses the combination: $(cat "$XLOG")" ;;
 esac
 
+# The SAME drop applies to the CREWMATE arm (no --exec), not only the
+# one-shot one: the check sits above the arm split now, so a crewmate round
+# dispatched to agy with a configured effort is warned too, instead of
+# composing a launch line agy's CLI would refuse outright (see the launch
+# bullet in harness-facts.md agy section). A cwd that does not exist fails
+# fast on its OWN refusal right after, so this needs no pane, no orca and no
+# stub harness at all - only the ORDER (warning before that refusal) is under
+# test.
+out="$(PATH="$xstub:$PATH" HOME="$FAKEHOME" "$BIN/ac-pane-agent.sh" run --harness agy --effort high \
+  --cwd "$TMP/no-such-crewmate-cwd" --prompt-file "$pf" --kind codereview --label probe-agy-crewmate-effort --timeout 60 2>&1 || true)"
+assert_contains "$out" '"event":"warning"' "the crewmate arm announces the dropped effort too"
+assert_contains "$out" "inside the model name" "...with the same reason text"
+assert_contains "$out" "cwd missing" "...and still refuses on its own arm-independent check right after"
+
 # A ONE-SHOT OUTLIVES THE PANE WATCHDOG. That watchdog asks the backend every
 # fifth poll whether the pane is still open - and a one-shot HAS no pane, so the
 # question was asked about an empty id, every backend said no, and every lane of
@@ -1336,7 +1350,8 @@ mk="$(printf '%s' "$line" | sed -n "s/.*command: touch '\([^']*\)'.*/\1/p" | hea
 exec sleep "${CSLEEP:-5}"
 EOF
 cp "$kstub/codex" "$kstub/opencode"
-chmod +x "$kstub/codex" "$kstub/opencode"
+cp "$kstub/codex" "$kstub/agy"
+chmod +x "$kstub/codex" "$kstub/opencode" "$kstub/agy"
 crepo="$(make_repo crewarm)"
 creset() { rm -f "$cstate"/*; : >"$HDLOG"; : >"$HDLOG.cmd"; : >"$CLOG"; rm -rf "$FAKE_ORCA/terminals"; mkdir -p "$FAKE_ORCA/terminals"; : >"$FAKE_ORCA/.n"; }
 crun() { PATH="$kstub:$PATH" HOME="$FAKEHOME" "$BIN/ac-pane-agent.sh" run --cwd "$crepo" --prompt-file "$pf" --timeout 40 "$@"; }
@@ -1370,6 +1385,21 @@ assert_no_file "$crepo/.claude" "the crewmate arm writes no .claude/ into the ca
 case "$(cat "$crepo/.git/info/exclude" 2>/dev/null || true)" in
   *ac-pane-agent*) fail "the crewmate arm must not touch the repo's git excludes" ;;
 esac
+
+# agy's own permission gate asks for approval on ANY write under a HIDDEN
+# directory outside its workspace, even with Auto mode's outside-workspace
+# relaxation (live-probed: a plain outside-workspace write goes through, a
+# dotted-directory one does not) - so agy's verdict/marker files must never
+# live under the shared, dotted .pane-agent-tmp. Every other harness keeps it.
+creset
+out="$(crun --harness agy --kind codereview --label cagy --model 'Gemini 4 Neon (Low)')"
+assert_contains "$out" '"event":"done","status":"ok"' "an agy verification turn completes too"
+buf="$(cat "$FAKE_ORCA/terminals/term1.buf")"
+case "$buf" in
+  *"/.pane-agent-tmp/"*) fail "agy must not be told to write under the hidden .pane-agent-tmp dir: $buf" ;;
+esac
+assert_contains "$buf" "/pane-agent-tmp-agy/" "agy's own marker dir is a non-hidden sibling of .pane-agent-tmp"
+[ -d "$AC_HOME/state/pane-agent-tmp-agy" ] || fail "agy's non-hidden marker dir was never created"
 
 # USAGE-LIMIT FALLBACK on the pane arm: the limit line counts on an ENDED turn
 # (the pane idle, the harness still up) and on a harness that exited with it on

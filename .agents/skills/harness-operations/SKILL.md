@@ -1,6 +1,6 @@
 ---
 name: harness-operations
-description: Verified operational facts for the harnesses ac-spawn.sh supports (claude, codex, opencode, pi, cursor, custom). Load before a harness-specific spawn, trust dialog, interrupt, exit, resume or recovery.
+description: Verified operational facts for the harnesses ac-spawn.sh supports (claude, codex, opencode, pi, cursor, agy, custom). Load before a harness-specific spawn, trust dialog, interrupt, exit, resume or recovery.
 ---
 
 # harness-operations
@@ -17,6 +17,7 @@ Covers only the harnesses Agent Crew currently supports through `bin/ac-spawn.sh
 - `opencode`;
 - `pi` (registered, launch/effort/instruction facts verified from its own CLI; behavioural contract unproven - the references file owns the boundary);
 - `cursor` (registered; the agent CLI is `cursor-agent`, never bare `cursor`; instruction file LIVE-PROBED: AGENTS.md + root CLAUDE.md, never .claude/CLAUDE.md - the references file owns the boundary);
+- `agy` (registered; the agent CLI is `agy` - Antigravity CLI; instruction file LIVE-PROBED: AGENTS.md alone; the crewmate pane arm is LIVE-PROBED too - a bare launch keeps its own default "Auto" agent mode, which writes files and runs shell commands with no `--dangerously-skip-permissions` - the references file owns the boundary);
 - a captain-provided custom launch command (`config/launch-<harness>`), which stays unverified unless separately validated.
 
 `orca` is the fleet's one session backend. The per-harness facts below describe each harness's own behavior; a pane mechanic not marked as verified on orca is unverified there (`references/harness-facts.md` owns each fact's own provenance).

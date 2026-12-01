@@ -109,10 +109,9 @@ One crewmate spawn:
 Every facet fails closed or answers a documented default.
 The three launch command tables stay at their arms (`ac_build_launch`, `ONESHOT` in `src/pane-agent.ts`, and the brain's `synthCommand` in `src/brain.ts`), so a new harness edits the registry, those three arms, the TypeScript copy of the set in `src/lib.ts` (`HARNESSES`, held to the registry by `tests/ts/lib.test.ts`) and its entry in the `harness-operations` skill's `references/harness-facts.md`.
 `synthCommand` must print exactly what `ONESHOT` prints for the same registry harness, model and effort, with `ultracode` sent as `xhigh` and any other unknown effort refused as the one-shot arm does; `tests/sh/ac-brain.test.sh` pins that.
-`agy` is the deliberate exception: the one-shot arm has a form for it, and the brain refuses it.
 A captain's custom template (`config/launch-<h>`) launches without joining the registry.
 
-`ac_seed_crewmate_md` installs the crewmate layer where the harness reads it (`ac_harness_instruction_file`): `AGENTS.md` for codex, opencode, pi and cursor, `.claude/CLAUDE.md` for claude and for an existing custom template, and a refusal for anything else.
+`ac_seed_crewmate_md` installs the crewmate layer where the harness reads it (`ac_harness_instruction_file`): `AGENTS.md` for codex, opencode, pi, cursor and agy, `.claude/CLAUDE.md` for claude and for an existing custom template, and a refusal for anything else.
 The available layers are concatenated in read order - container baseline (`<container>/.claude/CLAUDE.md`), `$AC_HOME/CREWMATE-learned.md`, `$AC_HOME/CREWMATE.md`, then the crewdomain's `CREWMATE.md` when the spawner is domain-bound - so the most specific word reads last.
 A repo-shipped file wins outright and the layer lands at a fallback path that the kickoff names; a file the seed wrote is refreshed when its sources move, and seeded paths go to the repo's `info/exclude`.
 

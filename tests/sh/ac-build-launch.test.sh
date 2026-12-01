@@ -88,6 +88,28 @@ assert_eq "$(lib 'ac_build_launch cursor cmod high')" "cursor-agent --yolo --mod
   "cursor gets --model on cursor-agent --yolo, and the effort is dropped"
 assert_eq "$(lib 'ac_build_launch cursor "" ""')" "cursor-agent --yolo" "bare cursor launch"
 
+# agy (Antigravity CLI 1.5.20, LIVE-PROBED): a BARE launch - no --mode flag -
+# keeps agy's own default "Auto" agent mode, proven to write files and run
+# shell commands with no --dangerously-skip-permissions (harness-facts.md).
+# The model name carries spaces, so it is quoted; effort is DROPPED - agy
+# refuses --effort once its model already names a tier.
+assert_eq "$(lib 'ac_build_launch agy "Gemini 4 Neon (Low)" high')" \
+  'agy --model "Gemini 4 Neon (Low)"' "agy gets a quoted --model, and the effort is dropped"
+assert_eq "$(lib 'ac_build_launch agy "" ""')" "agy" "bare agy launch"
+# The 6th arg is agy's OWN pre-approved command, every other harness
+# ignoring it: a real orca pane proved agy's "Run this command?" gate still
+# blocks bin/ac-done.sh even once Auto mode covers the file write, and that
+# --add-dir is NOT the fix - it silently moves the shell tool's own cwd to
+# the added directory, which would run a crewmate's later git/test commands
+# in the WRONG place. --settings pre-approves the one script by exact path,
+# session-only, never persisted - harness-facts.md owns the live probe.
+assert_eq "$(lib 'ac_build_launch agy "" "" "" "" /fleet/home/bin/ac-done.sh')" \
+  'agy --settings '"'"'{"permissions":{"allow":["command(/fleet/home/bin/ac-done.sh)"]}}'"'"'' \
+  "agy's 6th arg pre-approves the exact command, via --settings"
+assert_eq "$(lib 'ac_build_launch codex cmod high "" "" /fleet/home/bin/ac-done.sh')" \
+  "codex -c check_for_update_on_startup=false -m cmod -c model_reasoning_effort=high" \
+  "the 6th arg is agy-only - codex composes exactly as without it"
+
 # An unknown harness is refused, and the refusal names the way out.
 err="$(lib 'ac_build_launch nope "" ""' 2>&1 || true)"
 assert_contains "$err" "no launch template for harness 'nope'" "unknown harness refused"

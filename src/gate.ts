@@ -1125,7 +1125,7 @@ async function main(): Promise<void> {
     model = env("AC_GATE_MODEL") || b8(configReadSoft("gate-model", ""));
     effort = env("AC_GATE_EFFORT") || b8(configReadSoft("gate-effort", ""));
   }
-  if (!harnessKnown(u8(engine))) fail(`gate engine must be one of the registry harnesses (claude|codex|opencode|pi|cursor-agent; config/gate-agent also takes off; got: ${engine})`);
+  if (!harnessKnown(u8(engine))) fail(`gate engine must be one of the registry harnesses (claude|codex|opencode|pi|cursor-agent|agy; config/gate-agent also takes off; got: ${engine})`);
 
   // --- PROMPT: rubric + immutable decision context + (design) criteria -------
   // Every path is ABSOLUTE (dataDir and recordsDir are physical), so a judge

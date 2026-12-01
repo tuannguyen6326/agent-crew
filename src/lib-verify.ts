@@ -141,7 +141,7 @@ export function roomReviewRulings(file: string): { status: number; out: Buffer }
 // the bash returned 1.
 export function harnessPaneArm(h: string): "session" | "crewmate" | null {
   if (h === "claude") return "session";
-  return ["codex", "opencode", "pi", "cursor"].includes(h) ? "crewmate" : null;
+  return ["codex", "opencode", "pi", "cursor", "agy"].includes(h) ? "crewmate" : null;
 }
 
 // backend_capture_pane's twin, the read addressed by RAW pane id - a pane with

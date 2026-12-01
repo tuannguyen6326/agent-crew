@@ -112,8 +112,8 @@
 // through the NDJSON error protocol and BEFORE a pane is placed, unless this
 // module has an implemented arm for it IN THE MODE ASKED FOR:
 //   SESSION (no --exec, harness claude): claude, and only claude.
-//   CREWMATE (no --exec, harness codex | opencode | pi | cursor): the crewmate
-//     contract (harnessPaneArm, the twin of bin/ac-harness.sh's arm map).
+//   CREWMATE (no --exec, harness codex | opencode | pi | cursor | agy): the
+//     crewmate contract (harnessPaneArm, the twin of bin/ac-harness.sh's arm map).
 //   ONE-SHOT (--exec): codex, claude, opencode, pi, cursor, agy - the forms of
 //     ONESHOT below, which also owns the safety boundary each one does NOT
 //     have.
@@ -175,13 +175,13 @@
 //     fine for a one-line verdict, not for the reviewer's JSON-object contract.
 // The CREWMATE arm needs NEITHER: the agent writes its answer to a FILE and
 // announces its own completion, so file exists = turn ended and file contents
-// = the final message. Both codex and opencode are VERIFIED to do exactly that
-// on the brief alone, with no harness-specific mechanism (harness-facts.md,
-// `codex` and `opencode` Completion bullets, each citing its own observations). What the
+// = the final message. codex, opencode and agy are VERIFIED to do exactly
+// that on the brief alone, with no harness-specific mechanism (harness-facts.md,
+// `codex`, `opencode` and `agy` Completion bullets, each citing its own observations). What the
 // crewmate arm gives up is the session: no resume, no session id, and no live
-// composer to steer into, and neither harness pins a caller-minted session id
-// (harness-facts.md Resume bullets), so `--resume` is REFUSED here exactly as
-// under --exec.
+// composer to steer into, and none of the three pins a caller-minted session
+// id (harness-facts.md Resume bullets), so `--resume` is REFUSED here exactly
+// as under --exec.
 //
 // What the CREWMATE arm still owes, and how it discharges it:
 //   1. PROMPT DELIVERY - as its OWN TYPED LINE after the harness comes up, never
@@ -1110,7 +1110,8 @@ export const ONESHOT: Record<string, (m: string, e: string, timeout: string) => 
   opencode: (m, e) => `opencode run${opt("-m", m)}${opt("--variant", e)}`,
   pi: (m, e) => `pi -p${opt("--model", m)}${opt("--thinking", e)}`,
   cursor: (m) => `cursor-agent -p --trust${opt("--model", m)}`,
-  agy: (m, _e, timeout) => `agy --mode plan --dangerously-skip-permissions${m === "" ? "" : ` --model "${m}"`} --print-timeout ${timeout}s -p`,
+  // --print-timeout rides only when a caller actually has one (brain.ts's synthesize does not) - an empty value composes an invalid Go duration.
+  agy: (m, _e, timeout) => `agy --mode plan --dangerously-skip-permissions${m === "" ? "" : ` --model "${m}"`}${timeout === "" ? "" : ` --print-timeout ${timeout}s`} -p`,
 };
 
 export function oneshotLaunch(h: string, m = "", e = "", timeout = ""): string | null {
@@ -1382,6 +1383,15 @@ async function run(args: string[]): Promise<never> {
   // Validated before a pane is placed, so a bad knob fails through the NDJSON
   // protocol instead of leaking a live pane whose claude then refuses the flag.
   let EFFORT_FLAG = effortFlag(EFFORT) ?? fail(`invalid effort: ${EFFORT} (expected low|medium|high|xhigh|max|ultracode)`);
+  // A caller that asked for a tier and got the model's own should hear it
+  // from the run, not infer it from a bill - true of agy on EITHER arm: the
+  // ONE-SHOT form and the CREWMATE launch line both drop the flag the same
+  // way (ONESHOT / buildLaunch, src/lib-spawn.ts), so the warning sits above
+  // the arm split rather than inside just one of its branches.
+  if (HARNESS === "agy" && EFFORT_FLAG) {
+    emit(`{"event":"warning","message":"agy carries its effort tier inside the model name and refuses --effort; the configured effort '${EFFORT_FLAG}' was dropped - pick the model whose name states the tier you want"}`);
+    EFFORT_FLAG = "";
+  }
 
   let ARM: "session" | "crewmate" | "oneshot";
   if (execArm) {
@@ -1390,17 +1400,11 @@ async function run(args: string[]): Promise<never> {
       fail(
         `harness '${HARNESS}' has no one-shot form here (armed for --exec: codex, claude, opencode, pi, cursor, agy) - a one-shot arm owes the command form whose process exit is the turn end and whose stdout is the final message; see HARNESS ARMS in bin/ac-pane-agent.sh`,
       );
-    // A caller that asked for a tier and got the model's own should hear it
-    // from the run, not infer it from a bill.
-    if (HARNESS === "agy" && EFFORT_FLAG) {
-      emit(`{"event":"warning","message":"agy carries its effort tier inside the model name and refuses --effort; the configured effort '${EFFORT_FLAG}' was dropped - pick the model whose name states the tier you want"}`);
-      EFFORT_FLAG = "";
-    }
   } else
     ARM =
       harnessPaneArm(HARNESS) ??
       fail(
-        `harness '${HARNESS}' has no arm here for an interactive turn (armed: claude as a pane SESSION; codex, opencode, pi and cursor through the CREWMATE contract) - arming another means VERIFYING that it writes its final message where its brief tells it to and announces its own completion; see HARNESS ARMS in bin/ac-pane-agent.sh`,
+        `harness '${HARNESS}' has no arm here for an interactive turn (armed: claude as a pane SESSION; codex, opencode, pi, cursor and agy through the CREWMATE contract) - arming another means VERIFYING that it writes its final message where its brief tells it to and announces its own completion; see HARNESS ARMS in bin/ac-pane-agent.sh`,
       );
   if (ARM === "crewmate" && SID) fail(`the crewmate arm runs '${HARNESS}', which Agent Crew cannot resume: there is no session to --resume`);
   if (!isDir(CWD)) fail(`cwd missing: ${CWD}`);
@@ -1420,7 +1424,11 @@ async function run(args: string[]): Promise<never> {
   // Homeless is this module's normal case, and the state dir's refusal is
   // swallowed: ac-verify reads stdout and stderr as ONE stream it jq-parses.
   let MARKDIR = process.env.AC_FLEET_STATE || stateDirQuiet();
-  MARKDIR = MARKDIR ? `${MARKDIR}/.pane-agent-tmp` : "/tmp";
+  // agy's own permission gate asks for approval on any write under a HIDDEN
+  // directory outside its workspace, even once Auto mode's outside-workspace
+  // write relaxation applies (live-probed; harness-facts.md agy section) -
+  // so agy alone gets a non-hidden sibling, never pruned by the same W14 gap.
+  MARKDIR = MARKDIR ? `${MARKDIR}/${HARNESS === "agy" ? "pane-agent-tmp-agy" : ".pane-agent-tmp"}` : "/tmp";
   if (sh(["mkdir", "-p", MARKDIR], "inherit", "inherit", "ignore").status !== 0) MARKDIR = "/tmp";
   const b = baseName(CWD);
   const pid = process.pid;

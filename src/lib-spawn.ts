@@ -63,7 +63,7 @@ const SEED_FALLBACK = ".claude/CREWMATE.md";
 // the die ended only the substitution.
 export function harnessInstructionFile(h: string): string | null {
   const name = h || "claude";
-  if (["codex", "opencode", "pi", "cursor"].includes(name)) return "AGENTS.md";
+  if (["codex", "opencode", "pi", "cursor", "agy"].includes(name)) return "AGENTS.md";
   if (name === "claude" || isFile(`${softHome(true)}/config/launch-${name}`)) return ".claude/CLAUDE.md";
   writeSync(2, prefixed("ERROR: ", `unknown harness '${name}': no registry entry (bin/ac-harness.sh) and no config/launch-${name} template - refusing to guess which instruction file it loads`));
   return null;
@@ -84,7 +84,7 @@ export function recordLaunchOpts(meta: string, harness: string, model: string, e
   } else if (harness === "codex" || harness === "pi") {
     set("model", model);
     set("effort", eff);
-  } else if (harness === "opencode" || harness === "cursor") set("model", model);
+  } else if (harness === "opencode" || harness === "cursor" || harness === "agy") set("model", model);
 }
 
 // ac_compact_pct_env's twin as `$(...)` ran it: `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=<p> `
@@ -111,9 +111,12 @@ export function claudeConfigEnv(): string {
 
 // ac_build_launch's twin as `$(...)` ran it: the built-in launch command for
 // <h>, its parts concatenated unquoted as given; a resume id wins over a
-// session id. Any other harness is the ERROR line naming <config>/launch-<h>
-// and null - config/ minted on the way, as ac_config_dir did.
-export function buildLaunch(h: string, m = "", e = "", rsid = "", sid = ""): string | null {
+// session id. <allowCmd>, agy-only (every other branch ignores it): the one
+// absolute script path agy's own "Run this command?" gate must pre-approve
+// for an unattended turn - see the agy case below. Any other harness is the
+// ERROR line naming <config>/launch-<h> and null - config/ minted on the
+// way, as ac_config_dir did.
+export function buildLaunch(h: string, m = "", e = "", rsid = "", sid = "", allowCmd = ""): string | null {
   const opt = (flag: string, v: string): string => (v === "" ? "" : ` ${flag} ${v}`);
   switch (h) {
     case "claude":
@@ -126,6 +129,13 @@ export function buildLaunch(h: string, m = "", e = "", rsid = "", sid = ""): str
       return `pi --tui-mode regular${opt("--model", m)}${opt("--thinking", e)}`;
     case "cursor":
       return `cursor-agent --yolo${opt("--model", m)}`;
+    case "agy": {
+      // Bare launch keeps agy's own Auto mode; --add-dir is rejected here
+      // (drifts the shell tool's own cwd - harness-facts.md). Model is
+      // quoted (names carry spaces); effort is dropped - agy refuses it.
+      const settings = allowCmd === "" ? "" : ` --settings '${JSON.stringify({ permissions: { allow: [`command(${allowCmd})`] } })}'`;
+      return `agy${settings}${m === "" ? "" : ` --model "${m}"`}`;
+    }
   }
   writeSync(2, prefixed("ERROR: ", `no launch template for harness '${h}'; create ${softSubdir("config", true)}/launch-${h}`));
   return null;

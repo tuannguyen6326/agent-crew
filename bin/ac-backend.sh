@@ -416,7 +416,7 @@ ac_claude_config_env() {
 }
 
 ac_build_launch() {
-  local h="$1" m="${2:-}" e="${3:-}" rsid="${4:-}" sid="${5:-}" launch
+  local h="$1" m="${2:-}" e="${3:-}" rsid="${4:-}" sid="${5:-}" d="${6:-}" launch
   case "$h" in
     claude)
       launch="claude --permission-mode auto"
@@ -459,6 +459,13 @@ ac_build_launch() {
       # (harness-facts.md owns the boundary).
       launch="cursor-agent --yolo"
       [ -n "$m" ] && launch="$launch --model $m" ;;
+    agy)
+      # Bare launch keeps agy's own Auto mode. --settings pre-approves the
+      # one command its separate "Run" gate would otherwise block - never
+      # --add-dir, which drifts the shell tool's own cwd (harness-facts.md).
+      launch="agy"
+      [ -n "$d" ] && launch="$launch --settings '{\"permissions\":{\"allow\":[\"command($d)\"]}}'"
+      [ -n "$m" ] && launch="$launch --model \"$m\"" ;;
     *) ac_die "no launch template for harness '$h'; create $(ac_config_dir)/launch-$h" ;;
   esac
   printf '%s\n' "$launch"

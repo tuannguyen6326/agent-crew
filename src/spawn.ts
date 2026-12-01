@@ -8,7 +8,7 @@
 // tests/sh/ac-spawn-*.test.sh suites are its contract tests.
 //
 // Usage: ac-spawn.sh <id> <project-name-or-dir> [--scout] [--mode <m>]
-//                    [--harness <claude|claude-teams|codex|opencode|pi|cursor|custom>] [--model <name>]
+//                    [--harness <claude|claude-teams|codex|opencode|pi|cursor|agy|custom>] [--model <name>]
 //                    [--effort <low|medium|high|xhigh|max|ultracode>]
 //                    [--backend <orca>]
 //                    [--resume-from <old-task-id>]
@@ -1104,8 +1104,10 @@ function uuidV4(): string {
 // substituted by sed (its own status never read); otherwise the built-in,
 // claude pinning a fresh session id from uuidgen (od when it fails).
 function spawnLaunch(h: string, model: string, effortFlag: string, brief: string, id: string): { status: number; out: string } {
+  // agy-only: pre-approves its own completion push (harness-facts.md agy section).
+  const allowCmd = h === "agy" ? `${STARTED_BIN}/ac-done.sh` : "";
   if (h === "claude" && resumeSid !== "") {
-    const l = buildLaunch(h, model, effortFlag, resumeSid);
+    const l = buildLaunch(h, model, effortFlag, resumeSid, "", allowCmd);
     return l === null ? { status: 1, out: "" } : { status: 0, out: l };
   }
   const lf = `${configDir()}/launch-${h}`;
@@ -1115,7 +1117,7 @@ function spawnLaunch(h: string, model: string, effortFlag: string, brief: string
     const g = run(["uuidgen"], { stderr: "ignore" });
     sid = cap((g.out + (g.status === 0 ? "" : uuidV4())).replace(/[A-Z]/g, (c) => c.toLowerCase()));
   }
-  const l = buildLaunch(h, model, effortFlag, "", sid);
+  const l = buildLaunch(h, model, effortFlag, "", sid, allowCmd);
   return l === null ? { status: 1, out: "" } : { status: 0, out: l };
 }
 

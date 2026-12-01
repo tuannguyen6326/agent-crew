@@ -1612,9 +1612,11 @@ function synthCommand(): string | null {
     case "opencode": return `opencode run${model ? ` -m ${model}` : ""}${effort ? ` --variant ${effort}` : ""}`;
     case "pi": return `pi -p${mm}${effort ? ` --thinking ${effort}` : ""}`;
     case "cursor": return `cursor-agent -p --trust${mm}`;
-    // agy and launch-<h> templates have no brain form; a configured one is
-    // refused out loud, never a silent fall to the extractive digest.
-    default: throw new Error(`harness ${harness} has no ac-brain synthesize one-shot form (claude, codex, opencode, pi, cursor)`);
+    // agy drops effort (refused outright) and quotes the model, same as ONESHOT's own agy form; no --print-timeout knob exists at this layer, so it is omitted rather than sent empty.
+    case "agy": return `agy --mode plan --dangerously-skip-permissions${model ? ` --model "${model}"` : ""} -p`;
+    // launch-<h> templates have no brain form; a configured one is refused
+    // out loud, never a silent fall to the extractive digest.
+    default: throw new Error(`harness ${harness} has no ac-brain synthesize one-shot form (claude, codex, opencode, pi, cursor, agy)`);
   }
 }
 async function cmdSynthesize() {

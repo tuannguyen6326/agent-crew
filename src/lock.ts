@@ -20,7 +20,7 @@
 // physical AC_HOME) - a homeless run prints `ERROR: AC_HOME is not set ...`
 // exit 1 for EVERY argv, usage and AC_SCOPE included; the harness regex is
 // AC_LOCK_HARNESS_RE when non-empty, else HARNESS_RE (src/lib.ts, the copy of
-// bin/ac-harness.sh's AC_HARNESS_RE: `claude|codex|opencode|pi|cursor-agent`).
+// bin/ac-harness.sh's AC_HARNESS_RE: `claude|codex|opencode|pi|cursor-agent|agy`).
 // No verb, `-h`, anything unknown: `ERROR: usage: ac-lock.sh acquire | status |
 // release` exit 1. Extra arguments are ignored. stdin is never read.
 //

@@ -356,14 +356,14 @@ assert_contains "$sy4a" "
 QUESTION: " "the engine receives real newlines, not literal \\n"
 unset AC_BRAIN_SYNTH_CMD
 # A configured engine the brain cannot run is REFUSED out loud, the way the
-# one-shot arm refuses it, never a silent extractive fallback: agy has no brain
-# one-shot form. (An effort outside the arm's tiers is pinned by the parity
+# one-shot arm refuses it, never a silent extractive fallback: bogus is no
+# harness at all. (An effort outside the arm's tiers is pinned by the parity
 # rows below, which exec nothing - a synthesize leg would run the real CLI the
 # moment that refusal regressed.)
-printf 'agy\n' >"$AC_HOME/config/brain-agent"
+printf 'bogus\n' >"$AC_HOME/config/brain-agent"
 sy5="$("$BRAIN" synthesize "widget product line" --home "$AC_HOME" --compact 2>"$TMP/sy5.err")"
 assert_contains "$(printf '%s' "$sy5" | j "['synthesis_status']")" "harness_refused" "a harness with no brain form is a named refusal"
-assert_contains "$(cat "$TMP/sy5.err")" "agy" "the refusal names the harness"
+assert_contains "$(cat "$TMP/sy5.err")" "bogus" "the refusal names the harness"
 rm -f "$AC_HOME/config/brain-agent"
 
 # --- synthesize's one-shot table IS the pane agent's ----------------------------
@@ -776,10 +776,11 @@ assert_contains "$dn" "deputy_not_found" "an unknown deputy id is named"
 rm -f "$AC_HOME/records/crewdeputies.md"
 
 # --- a harness refusal sits AFTER the earlier rungs, never over them ----------
-# agy is refused at the harness rung only once the API rung failed: the status
-# keeps that failure (llm_error;harness_refused), and an API rung that answers
-# leaves no refusal on stderr. The API rung points at a local stub through
-# synthesize.api.base_url, keyless as the ollama provider.
+# bogus (no such harness) is refused at the harness rung only once the API
+# rung failed: the status keeps that failure (llm_error;harness_refused), and
+# an API rung that answers leaves no refusal on stderr. The API rung points
+# at a local stub through synthesize.api.base_url, keyless as the ollama
+# provider.
 synth_api_stub() {  # synth_api_stub <status> <body>
   printf 'const s = Bun.serve({ port: 0, fetch: () => new Response(%s, { status: %s }) });\nconsole.log(s.port);\nawait new Promise(() => {});\n' \
     "$2" "$1" >"$TMP/synth-api.ts"
@@ -788,13 +789,13 @@ synth_api_stub() {  # synth_api_stub <status> <body>
   printf '{"synthesize":{"api":{"provider":"ollama","model":"m","base_url":"http://127.0.0.1:%s/v1"}}}\n' \
     "$EMBED_STUB_PORT" >"$AC_HOME/config/brain.json"
 }
-printf 'agy\n' >"$AC_HOME/config/brain-agent"
+printf 'bogus\n' >"$AC_HOME/config/brain-agent"
 synth_api_stub 500 "'{}'"
 sa1="$("$BRAIN" synthesize "widget product line" --home "$AC_HOME" --compact 2>"$TMP/sa1.err")"
 embed_stub_down
 assert_eq "$(printf '%s' "$sa1" | j "['synthesis_status']")" "llm_error;harness_refused;extractive_fallback" \
   "a failed API rung then a refused harness keeps both in the status"
-assert_contains "$(cat "$TMP/sa1.err")" "agy" "...and stderr names the refused harness"
+assert_contains "$(cat "$TMP/sa1.err")" "bogus" "...and stderr names the refused harness"
 synth_api_stub 200 "JSON.stringify({ choices: [{ message: { content: 'stub-api-answer' } }] })"
 sa2="$("$BRAIN" synthesize "widget product line" --home "$AC_HOME" --compact 2>"$TMP/sa2.err")"
 embed_stub_down
