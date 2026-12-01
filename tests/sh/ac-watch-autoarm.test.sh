@@ -878,6 +878,11 @@ aa_each 'printf "1800000000\n" >SIDE/home/state/.autoarm-error-wake'
 aa_go 2; assert_eq "$(aa_slept)" "300 " "a record ahead of the clock holds the full spacing"
 aa_at 1x; aa_go 2; assert_eq "$(aa_slept)" "300 " "an unreadable clock holds the full spacing"
 assert_eq "$(aa_stamp)" "1700001200" "and leaves the record as it was"
+# No record yet is not an exemption from the clock check above: the same
+# unreadable clock still holds, and still leaves the (absent) record alone.
+aa_each 'rm -f SIDE/home/state/.autoarm-error-wake'
+aa_go 2; assert_eq "$(aa_slept)" "300 " "no record and an unreadable clock still holds the full spacing"
+assert_eq "$(aa_stamp)" "" "and no record is written"
 # Every way of waking the chief is held, none of the ways of standing aside.
 aa_hold() {  # aa_hold <what> [env words...] - a firing 0s after the last error-ended wake
   local what="$1"
