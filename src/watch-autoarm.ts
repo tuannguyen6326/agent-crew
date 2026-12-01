@@ -563,6 +563,10 @@ function spaceErrorEndedWake(): void {
         spawnShellSync(["sleep", String(ERROR_WAKE_SPACING - since)], { stdin: "ignore", stdout: "pipe", stderr: "inherit" });
       } catch {}
     }
+  } else if (strictDecimal(clock().text) === null) {
+    try {
+      spawnShellSync(["sleep", String(ERROR_WAKE_SPACING)], { stdin: "ignore", stdout: "pipe", stderr: "inherit" });
+    } catch {}
   }
   const released = strictDecimal(clock().text);
   if (released === null) return;
