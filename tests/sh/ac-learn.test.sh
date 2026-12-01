@@ -1837,18 +1837,19 @@ assert_no_file "$H/home/skills/newskill" "nothing past the signalled gate applie
 #    a re-run finds the row and adds none; judgment-only stays prose, an
 #    unknown slug and a line outside the section mint nothing.
 lrunhome
-lput home/CREWMATE-learned.md $'# Fleet-learned crewmate lessons\n\n## pin-the-tree\n\nBind every path to an absolute tree.\n\n(learned 2025-12-01)\n\n## prove-tests-bite\n\nProve each assertion bites.\n\n(learned 2025-12-01)\n\n## Odd_Slug\n\nA head no backlog id can carry.\n\n(learned 2025-12-01)\n'
-lput enf/report.md $'# report\nstatus: ok\n\n## Always-loaded staleness\n\n- `enforce pin-the-tree - violated: data/s1/room.md:3 - check: a guard in ac-spawn.sh refusing a relative cwd`\n- `enforce prove-tests-bite - violated: data/s1/room.md:5 - check: judgment-only`\n- `enforce no-such-entry - violated: data/s1/room.md:7 - check: a lint`\n- `enforce Odd_Slug - violated: data/s1/room.md:8 - check: a lint`\n- `reinforce prove-tests-bite - evidence: data/s1/room.md:9`\n\n## Next\n\n- `enforce prove-tests-bite - violated: outside - check: a lint outside the section`\n'
+lput home/CREWMATE-learned.md $'# Fleet-learned crewmate lessons\n\n## pin-the-tree\n\nBind every path to an absolute tree.\n\n(learned 2025-12-01)\n\n## prove-tests-bite\n\nProve each assertion bites.\n\n(learned 2025-12-01)\n\n## Odd_Slug\n\nA head no backlog id can carry.\n\n(learned 2025-12-01)\n\n## probe-the-external-actor\n\nSettle a claim about an external actor by one bounded execution.\n\n(learned 2025-12-01)\n'
+lput enf/report.md $'# report\nstatus: ok\n\n## Always-loaded staleness\n\n- `enforce pin-the-tree - violated: data/s1/room.md:3 - check: a guard in ac-spawn.sh refusing a relative cwd`\n- `enforce prove-tests-bite - violated: data/s1/room.md:5 - check: judgment-only`\n- `enforce probe-the-external-actor - violated: data/s1/room.md:6 - check: judgment-only.`\n- `enforce no-such-entry - violated: data/s1/room.md:7 - check: a lint`\n- `enforce Odd_Slug - violated: data/s1/room.md:8 - check: a lint`\n- `reinforce prove-tests-bite - evidence: data/s1/room.md:9`\n\n## Next\n\n- `enforce prove-tests-bite - violated: outside - check: a lint outside the section`\n'
 LENV=("LPANE_REPORT=@H/enf/report.md"); lrun run; LENV=()
 assert_eq "$LN_RC" "0" "enforce: the run still ends 0"
 enf_row="- [ ] enforce-pin-the-tree [src:learn] - Enforce the always-loaded lesson 'pin-the-tree' as a check: a guard in ac-spawn.sh refusing a relative cwd - violated: data/s1/room.md:3 (learning run learning-1767225600)"
 assert_contains "$(cat "$H/home/records/backlog.md")" "$enf_row" "enforce: a concrete check is minted as a Queued src:learn row"
 assert_contains "$(lout)" "enforce pin-the-tree: ok: added enforce-pin-the-tree to Queued" "enforce: the run summary carries ac-task's receipt"
 assert_contains "$(lout)" "enforce prove-tests-bite: judgment-only - stays prose" "enforce: a judgment-only entry is reported, not minted"
+assert_contains "$(lout)" "enforce probe-the-external-actor: judgment-only - stays prose" "enforce: a judgment-only entry with trailing punctuation is reported, not minted"
 assert_contains "$(lerr)" "WARN: enforce proposal names 'no-such-entry', which is not an always-loaded entry - nothing minted" "enforce: an unknown slug is refused out loud"
 assert_contains "$(lerr)" "WARN: enforce Odd_Slug: ac-task.sh add refused - mint it by hand" "enforce: a refused add is a WARN naming the hand command, never a failed run"
 case "$(cat "$H/home/records/backlog.md")" in
-  *enforce-prove-tests-bite*|*enforce-no-such-entry*) fail "enforce: only the concrete proposal on a live entry inside the section is minted" ;;
+  *enforce-prove-tests-bite*|*enforce-no-such-entry*|*enforce-probe-the-external-actor*) fail "enforce: only the concrete proposal on a live entry inside the section is minted" ;;
 esac
 LENV=("LPANE_REPORT=@H/enf/report.md"); lrun run; LENV=()
 assert_contains "$(lout)" "enforce pin-the-tree: already: enforce-pin-the-tree exists in queued" "enforce: a re-run finds the row"

@@ -1635,7 +1635,7 @@ function mintEnforceRows(rundir: string): void {
       warnB(`enforce proposal names '${slug}', which is not an always-loaded entry - nothing minted`);
       continue;
     }
-    if (check.trim() === "judgment-only") {
+    if (check.trim().replace(/[.!?]+$/, "") === "judgment-only") {
       out(`  enforce ${slug}: judgment-only - stays prose\n`);
       continue;
     }
