@@ -1104,10 +1104,10 @@ function uuidV4(): string {
 // substituted by sed (its own status never read); otherwise the built-in,
 // claude pinning a fresh session id from uuidgen (od when it fails).
 function spawnLaunch(h: string, model: string, effortFlag: string, brief: string, id: string): { status: number; out: string } {
-  // agy-only: grants --add-dir on the fleet home, so a real crewmate can write its own report.md/spool/records outside its worktree (harness-facts.md agy section).
-  const addDir = h === "agy" ? envHome() : "";
+  // agy-only: pre-approves bin/ac-done.sh, the one script an unattended completion push depends on (harness-facts.md agy section) - never --add-dir, which moves the shell tool's own cwd.
+  const allowCmd = h === "agy" ? `${STARTED_BIN}/ac-done.sh` : "";
   if (h === "claude" && resumeSid !== "") {
-    const l = buildLaunch(h, model, effortFlag, resumeSid, "", addDir);
+    const l = buildLaunch(h, model, effortFlag, resumeSid, "", allowCmd);
     return l === null ? { status: 1, out: "" } : { status: 0, out: l };
   }
   const lf = `${configDir()}/launch-${h}`;
@@ -1117,7 +1117,7 @@ function spawnLaunch(h: string, model: string, effortFlag: string, brief: string
     const g = run(["uuidgen"], { stderr: "ignore" });
     sid = cap((g.out + (g.status === 0 ? "" : uuidV4())).replace(/[A-Z]/g, (c) => c.toLowerCase()));
   }
-  const l = buildLaunch(h, model, effortFlag, "", sid, addDir);
+  const l = buildLaunch(h, model, effortFlag, "", sid, allowCmd);
   return l === null ? { status: 1, out: "" } : { status: 0, out: l };
 }
 

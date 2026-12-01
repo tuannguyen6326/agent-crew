@@ -96,13 +96,17 @@ assert_eq "$(lib 'ac_build_launch cursor "" ""')" "cursor-agent --yolo" "bare cu
 assert_eq "$(lib 'ac_build_launch agy "Gemini 4 Neon (Low)" high')" \
   'agy --model "Gemini 4 Neon (Low)"' "agy gets a quoted --model, and the effort is dropped"
 assert_eq "$(lib 'ac_build_launch agy "" ""')" "agy" "bare agy launch"
-# The 6th arg is agy's OWN --add-dir, every other harness ignoring it: a
-# real orca pane proved agy's "outside workspace" write permission blocks a
-# write under the fleet home even though the identical write under a
-# scratch /tmp tree does not - harness-facts.md owns the live probe.
-assert_eq "$(lib 'ac_build_launch agy "" "" "" "" /fleet/home')" \
-  'agy --add-dir "/fleet/home"' "agy's 6th arg grants --add-dir, quoted"
-assert_eq "$(lib 'ac_build_launch codex cmod high "" "" /fleet/home')" \
+# The 6th arg is agy's OWN pre-approved command, every other harness
+# ignoring it: a real orca pane proved agy's "Run this command?" gate still
+# blocks bin/ac-done.sh even once Auto mode covers the file write, and that
+# --add-dir is NOT the fix - it silently moves the shell tool's own cwd to
+# the added directory, which would run a crewmate's later git/test commands
+# in the WRONG place. --settings pre-approves the one script by exact path,
+# session-only, never persisted - harness-facts.md owns the live probe.
+assert_eq "$(lib 'ac_build_launch agy "" "" "" "" /fleet/home/bin/ac-done.sh')" \
+  'agy --settings '"'"'{"permissions":{"allow":["command(/fleet/home/bin/ac-done.sh)"]}}'"'"'' \
+  "agy's 6th arg pre-approves the exact command, via --settings"
+assert_eq "$(lib 'ac_build_launch codex cmod high "" "" /fleet/home/bin/ac-done.sh')" \
   "codex -c check_for_update_on_startup=false -m cmod -c model_reasoning_effort=high" \
   "the 6th arg is agy-only - codex composes exactly as without it"
 

@@ -1499,8 +1499,7 @@ async function run(args: string[]): Promise<never> {
   // failure too, or a dead engine would burn the caller's whole timeout.
   let RUNCMD: string;
   if (ARM === "oneshot") RUNCMD = `cd '${CWD}' && ${ENVPIN}${(oneshotLaunch(HARNESS, MODEL, EFFORT_FLAG, TIMEOUT) ?? "").replace(/\n+$/, "")} "$(cat '${PF}')" >'${OUTF}' 2>'${ERRF}'; printf %s $? >'${RCF}'; touch '${MARKER}'`;
-  // MARKDIR rides as agy's own --add-dir (buildLaunch; every other harness ignores it) - it writes its verdict/marker there, outside the launch cwd.
-  else if (ARM === "crewmate") RUNCMD = `cd '${CWD}' && ${ENVPIN}${(buildLaunch(HARNESS, MODEL, EFFORT_FLAG, "", "", MARKDIR) ?? "").replace(/\n+$/, "")}; printf %s $? >'${CRCF}'; touch '${EXITMARK}'`;
+  else if (ARM === "crewmate") RUNCMD = `cd '${CWD}' && ${ENVPIN}${(buildLaunch(HARNESS, MODEL, EFFORT_FLAG) ?? "").replace(/\n+$/, "")}; printf %s $? >'${CRCF}'; touch '${EXITMARK}'`;
   else RUNCMD = `cd '${CWD}' && ${ENVPIN}${(buildLaunch(HARNESS, MODEL, EFFORT_FLAG, SID) ?? "").replace(/\n+$/, "")} "$(cat '${PF}')"`;
 
   let P = "";

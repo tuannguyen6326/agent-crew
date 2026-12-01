@@ -111,12 +111,12 @@ export function claudeConfigEnv(): string {
 
 // ac_build_launch's twin as `$(...)` ran it: the built-in launch command for
 // <h>, its parts concatenated unquoted as given; a resume id wins over a
-// session id. <addDir>, agy-only (every other branch ignores it): a
-// directory outside the launch cwd the caller needs agy's OWN tools to
-// reach - see the agy case below. Any other harness is the ERROR line
-// naming <config>/launch-<h> and null - config/ minted on the way, as
-// ac_config_dir did.
-export function buildLaunch(h: string, m = "", e = "", rsid = "", sid = "", addDir = ""): string | null {
+// session id. <allowCmd>, agy-only (every other branch ignores it): the one
+// absolute script path agy's own "Run this command?" gate must pre-approve
+// for an unattended turn - see the agy case below. Any other harness is the
+// ERROR line naming <config>/launch-<h> and null - config/ minted on the
+// way, as ac_config_dir did.
+export function buildLaunch(h: string, m = "", e = "", rsid = "", sid = "", allowCmd = ""): string | null {
   const opt = (flag: string, v: string): string => (v === "" ? "" : ` ${flag} ${v}`);
   switch (h) {
     case "claude":
@@ -129,14 +129,22 @@ export function buildLaunch(h: string, m = "", e = "", rsid = "", sid = "", addD
       return `pi --tui-mode regular${opt("--model", m)}${opt("--thinking", e)}`;
     case "cursor":
       return `cursor-agent --yolo${opt("--model", m)}`;
-    case "agy":
+    case "agy": {
       // No --mode flag keeps agy's own default "Auto" mode, which
       // auto-approves edits/safe commands with no --dangerously-skip-
-      // permissions; --add-dir grants the one directory outside the
-      // launch cwd the caller must write to, since Auto mode still blocks
-      // that. The model is quoted (names carry spaces); effort is dropped
-      // - agy refuses --effort outright (harness-facts.md agy section).
-      return `agy${addDir === "" ? "" : ` --add-dir "${addDir}"`}${m === "" ? "" : ` --model "${m}"`}`;
+      // permissions - writing a file outside the launch cwd is covered by
+      // that default already (LIVE-PROBED: no --add-dir needed). --add-dir
+      // is deliberately NOT used here: LIVE-PROBED to silently move the
+      // shell tool's own cwd to the added directory, which would run a
+      // crewmate's ordinary commands (git, tests) in the WRONG place -
+      // harness-facts.md agy section owns the probe. --settings instead
+      // pre-approves the ONE script a crewmate's own unattended completion
+      // depends on, session-only (never persisted); every other harness
+      // ignores <allowCmd>. The model is quoted (names carry spaces);
+      // effort is dropped - agy refuses --effort outright.
+      const settings = allowCmd === "" ? "" : ` --settings '${JSON.stringify({ permissions: { allow: [`command(${allowCmd})`] } })}'`;
+      return `agy${settings}${m === "" ? "" : ` --model "${m}"`}`;
+    }
   }
   writeSync(2, prefixed("ERROR: ", `no launch template for harness '${h}'; create ${softSubdir("config", true)}/launch-${h}`));
   return null;

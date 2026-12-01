@@ -462,12 +462,18 @@ ac_build_launch() {
     agy)
       # No --mode flag keeps agy's own default "Auto" mode, which
       # auto-approves edits/safe commands with no --dangerously-skip-
-      # permissions; --add-dir grants the one directory outside the
-      # launch cwd the caller must write to, since Auto mode still blocks
-      # that. The model is quoted (names carry spaces); effort is dropped
-      # - agy refuses --effort outright (harness-facts.md agy section).
+      # permissions - writing a file outside the launch cwd is covered by
+      # that default already (LIVE-PROBED: no --add-dir needed). --add-dir
+      # is deliberately NOT used here: LIVE-PROBED to silently move the
+      # shell tool's own cwd to the added directory, which would run a
+      # crewmate's ordinary commands (git, tests) in the WRONG place -
+      # harness-facts.md agy section owns the probe. --settings instead
+      # pre-approves the ONE script a crewmate's own unattended completion
+      # depends on, session-only (never persisted). The model is quoted
+      # (names carry spaces); effort is dropped - agy refuses --effort
+      # outright.
       launch="agy"
-      [ -n "$d" ] && launch="$launch --add-dir \"$d\""
+      [ -n "$d" ] && launch="$launch --settings '{\"permissions\":{\"allow\":[\"command($d)\"]}}'"
       [ -n "$m" ] && launch="$launch --model \"$m\"" ;;
     *) ac_die "no launch template for harness '$h'; create $(ac_config_dir)/launch-$h" ;;
   esac

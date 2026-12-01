@@ -322,9 +322,9 @@ test("buildLaunch composes each built-in launch as ac_build_launch did, and refu
   for (const h of ["claude", "codex", "opencode", "pi", "cursor", "agy"])
     for (const args of [[h], [h, "m1"], [h, "", "high"], [h, "m1", "xhigh", "", "sid-1"], [h, "m1", "low", "rsid-1", "sid-1"], [h, "", "", "rsid-1"], [h, "a b", "x y"]])
       same(args.join("|"), { ...bl, args });
-  // The 6th arg is agy's own --add-dir; every other harness ignores it.
-  same("agy|m1|high|addDir", { ...bl, args: ["agy", "m1", "high", "", "", "/fleet home"] });
-  same("codex|m1|high|addDir ignored", { ...bl, args: ["codex", "m1", "high", "", "", "/fleet home"] });
+  // The 6th arg is agy's own pre-approved command (--settings), not --add-dir; every other harness ignores it.
+  same("agy|m1|high|allowCmd", { ...bl, args: ["agy", "m1", "high", "", "", "/fleet home/bin/ac-done.sh"] });
+  same("codex|m1|high|allowCmd ignored", { ...bl, args: ["codex", "m1", "high", "", "", "/fleet home/bin/ac-done.sh"] });
   same("an unknown harness: the ERROR names config/launch-<h>, config/ minted", { ...bl, args: ["fake"], seed: (s) => rmSync(join(s, "home/config"), { recursive: true }) });
   same("an empty harness", { ...bl, args: [""] });
   if (!ROOTED) same("homeless, an unknown harness", { ...bl, args: ["fake"], homeless: true });
