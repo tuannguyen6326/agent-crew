@@ -1344,7 +1344,10 @@ mk="$(printf '%s' "$line" | sed -n "s/.*command: touch '\([^']*\)'.*/\1/p" | hea
 # The provider usage limit ends the turn with the TUI still up: no verdict, no
 # announcement, an idle pane showing codex's own sentence - above the blank
 # rows a tall pane's screen read carries below a short screen.
-[ -f "$d/hit-limit" ] && { { printf "You've hit your usage limit. Upgrade to Pro or try again at 9:41 PM.\n"; yes '' | head -30; } >>"$t.buf"; : >"$t.idle"; exec sleep "${CSLEEP:-5}"; }
+# Keyed by the invoked binary's own name, never a single shared flag - the
+# fallback scenarios below run a SECOND kstub harness (the fallback) beside
+# the one hitting its limit, and only the first may ever see it.
+[ -f "$d/hit-limit-$(basename "$0")" ] && { { printf "You've hit your usage limit. Upgrade to Pro or try again at 9:41 PM.\n"; yes '' | head -30; } >>"$t.buf"; : >"$t.idle"; exec sleep "${CSLEEP:-5}"; }
 [ -f "$d/no-verdict" ] || printf '%s\n' "${CVERDICT:-verdict: passed - written by the crewmate}" >"$vf"
 [ -f "$d/no-announce" ] || touch "$mk"
 exec sleep "${CSLEEP:-5}"
@@ -1403,17 +1406,33 @@ assert_contains "$buf" "/pane-agent-tmp-agy/" "agy's own marker dir is a non-hid
 
 # USAGE-LIMIT FALLBACK on the pane arm: the limit line counts on an ENDED turn
 # (the pane idle, the harness still up) and on a harness that exited with it on
-# screen; either way the lane reruns one-shot on the named fallback.
+# screen; either way the lane (itself a pane turn, no --exec) reruns as a PANE
+# turn too on a fallback with the crewmate arm (agy, post crew/agy-pane-arm) -
+# never the one-shot form it used to always take. Nothing outside this run
+# tracks the fallback's own pane, so it reaps it too; the stopped PRIMARY pane
+# (term1) is left for the caller, exactly as before.
 for csleep in 60 0; do
-  creset; touch "$cstate/hit-limit"; : >"$XLOG"
+  creset; touch "$cstate/hit-limit-codex"; : >"$XLOG"
   out="$(CSLEEP=$csleep PATH="$xstub:$PATH" crun --harness codex --kind codereview-scout --label cfb-$csleep --fallback-harness agy --fallback-model 'Gemini 3.8 Flash (Low)' 2>&1)"
   assert_contains "$out" '"reason":"usage-limit-fallback"' "a codex pane the usage limit stopped falls back (harness sleep $csleep)"
+  assert_contains "$out" "rerunning as a pane turn on agy" "the warning names the form that actually ran (sleep $csleep)"
   assert_contains "$out" '"event":"done","status":"ok"' "...and the fallback's turn is the run's result"
-  assert_contains "$out" '"source":"command"' "...harvested from the one-shot rerun"
-  assert_contains "$(cat "$XLOG")" 'agy --mode plan --dangerously-skip-permissions --model Gemini 3.8 Flash (Low)' "...on the fallback's own profile"
+  assert_contains "$out" '"source":"file"' "...harvested from the crewmate arm's verdict file, not a one-shot rung"
+  case "$(cat "$XLOG")" in *agy*) fail "agy has a crewmate arm now - the fallback must not run its one-shot form (sleep $csleep)" ;; esac
+  [ -f "$FAKE_ORCA/terminals/term1.buf" ] || fail "the stopped primary pane is left for the caller to reap, not this run (sleep $csleep)"
+  [ ! -f "$FAKE_ORCA/terminals/term2.buf" ] || fail "the fallback's own pane must be reaped - nothing else tracks it (sleep $csleep)"
+  assert_contains "$(cat "$HDLOG")" "terminal close --terminal term2" "the fallback's own pane (term2) was closed by the run that placed it (sleep $csleep)"
 done
+# A fallback whose only pane arm is SESSION (claude) is still no lane's pane -
+# SESSION shares the reviewer's own Stop hook (SCOUT LANES, src/verify.ts) -
+# so it still reruns one-shot, exactly as every fallback used to.
+creset; touch "$cstate/hit-limit-codex"; : >"$XLOG"
+out="$(CSLEEP=0 PATH="$xstub:$PATH" crun --harness codex --kind codereview-scout --label cfb-claude --fallback-harness claude --fallback-model opus 2>&1)"
+assert_contains "$out" "rerunning one-shot on claude" "a fallback with no crewmate pane arm still runs one-shot"
+assert_contains "$out" '"source":"command"' "...harvested the one-shot rung, not a crewmate verdict file"
+assert_contains "$(cat "$XLOG")" "claude -p --model opus" "...through claude's own one-shot form"
 # With no fallback named the same pane is the failure it always was.
-creset; touch "$cstate/hit-limit"; : >"$XLOG"
+creset; touch "$cstate/hit-limit-codex"; : >"$XLOG"
 out="$(CSLEEP=0 PATH="$xstub:$PATH" crun --harness codex --kind codereview-scout --label cfb-none 2>&1 || true)"
 assert_contains "$out" "without announcing a verdict" "no fallback named: the exit is reported as before"
 case "$(cat "$XLOG")" in *agy*) fail "no fallback was named, none may run" ;; esac

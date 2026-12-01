@@ -168,10 +168,17 @@
 // the INDEPENDENT SCOUT LANES block to the prompt. The reviewer runs
 // launch-lanes.sh (it only drops launch.request); the harvester then runs the
 // lanes as its OWN children - a lane is a pane-agent PANE turn where the
-// harness has a crewmate arm (ac_harness_pane_arm), else a one-shot; a lane
-// whose config names a `fallback` hands it to the pane agent, which reruns the
-// lane there when the provider usage limit stops it (USAGE-LIMIT FALLBACK in
-// the src/pane-agent.ts header) - polls
+// harness has a crewmate arm (ac_harness_pane_arm), else a one-shot. QUOTA
+// PRE-CHECK: a lane with a `fallback` first reads its OWN harness's provider
+// quota (orcaQuotaWarn, src/lib.ts - the same fixed 90% floor, best-effort);
+// a clean low reading starts the lane directly on the fallback (still a pane
+// turn where IT has the crewmate arm), with one pre-seeded warning line ahead
+// of its own ndjson stream, and the primary never runs. An unreadable or
+// unmetered quota runs the primary as always, and a lane whose config names a
+// `fallback` still hands it to the pane agent, which reruns the lane there
+// when the provider usage limit stops it (the backstop for what the
+// pre-check could not see; USAGE-LIMIT FALLBACK in the src/pane-agent.ts
+// header) - polls
 // until each lane's ndjson carries a done line or AC_VERIFY_SCOUT_TIMEOUT+60
 // runs out, harvests each lane's observations into scouts/<n>.json, writes
 // scouts/lanes.tsv atomically (the pane agent's --await-file, so the
@@ -326,6 +333,7 @@ import {
   lockRelease,
   metaGet,
   nowRaw,
+  orcaQuotaWarn,
   orcaWorktreeLease,
   orcaWorktreeRelease,
   physicalDir,
@@ -2082,18 +2090,37 @@ fix delta touches.`;
         fe = fe.replace(/^fallback-effort=/, "");
         if (h === "") continue;
         scoutCount++;
+        // QUOTA PRE-CHECK: a lane whose own harness reads low on
+        // orcaQuotaWarn's fixed 90% floor starts on its fallback UP FRONT
+        // instead of running into the usage-limit stop it would only find
+        // out about later. Best-effort, same as orcaQuotaWarn always was: an
+        // unreadable or unmetered quota ("") never redirects, and the
+        // USAGE-LIMIT FALLBACK backstop (src/pane-agent.ts) stays armed below.
+        const quota = fh === "" ? "" : orcaQuotaWarn(u8(h));
+        const preCheck = quota !== "";
+        const [rh, rm, re] = preCheck ? [fh, fm, fe] : [h, m, e];
         // A model name can carry spaces, so its flag carries real single quotes.
-        const mflag = m === "" ? "" : ` --model '${m}'`;
-        const eflag = e === "" ? "" : ` --effort ${e}`;
-        const fallback = fh === "" ? "" : ` --fallback-harness ${fh}${fm === "" ? "" : ` --fallback-model '${fm}'`}${fe === "" ? "" : ` --fallback-effort ${fe}`}`;
-        const label = m === "" ? h : `${h} ${m}`;
+        const mflag = rm === "" ? "" : ` --model '${rm}'`;
+        const eflag = re === "" ? "" : ` --effort ${re}`;
+        const fallback = preCheck || fh === "" ? "" : ` --fallback-harness ${fh}${fm === "" ? "" : ` --fallback-model '${fm}'`}${fe === "" ? "" : ` --fallback-effort ${fe}`}`;
+        // The label the reviewer actually sees (commands.txt, then its own
+        // prompt) names whatever ACTUALLY runs - rh/rm, not the lane's own
+        // h/m the pre-check may have redirected away from.
+        const label = rm === "" ? rh : `${rh} ${rm}`;
         // Only the CREWMATE arm makes a pane lane: a claude pane session shares
         // the lease's Stop hook with the reviewer and every other claude lane.
-        const arm =
-          harnessPaneArm(u8(h)) === "crewmate"
-            ? `run --harness ${h}${mflag}${eflag} --label ${id}-scout-${scoutCount} --pane-file ${scoutDir}/${scoutCount}.pane`
-            : `run --exec --harness ${h}${mflag}${eflag} --label ${id}-scout-${scoutCount}`;
-        const cmd = `GIT_OPTIONAL_LOCKS=0 ${paneBin()} ${arm}${fallback} --kind codereview-scout --cwd ${lease} --prompt-file ${scoutPromptFile} --timeout ${b8(process.env.AC_VERIFY_SCOUT_TIMEOUT || "900")} > ${scoutDir}/${scoutCount}.ndjson 2>&1`;
+        const pane = harnessPaneArm(u8(rh)) === "crewmate";
+        const arm = pane
+          ? `run --harness ${rh}${mflag}${eflag} --label ${id}-scout-${scoutCount} --pane-file ${scoutDir}/${scoutCount}.pane`
+          : `run --exec --harness ${rh}${mflag}${eflag} --label ${id}-scout-${scoutCount}`;
+        // The pre-seeded warning line above must survive the chosen run's
+        // own stream, so its redirect appends rather than truncates.
+        if (preCheck)
+          writeOrExit(
+            `${scoutDir}/${scoutCount}.ndjson`,
+            `${JSON.stringify({ event: "warning", reason: "usage-limit-precheck", message: `${u8(h)} quota pre-check (${quota}) chose the fallback up front - starting ${pane ? "as a pane turn" : "one-shot"} on ${fh}` })}\n`,
+          );
+        const cmd = `GIT_OPTIONAL_LOCKS=0 ${paneBin()} ${arm}${fallback} --kind codereview-scout --cwd ${lease} --prompt-file ${scoutPromptFile} --timeout ${b8(process.env.AC_VERIFY_SCOUT_TIMEOUT || "900")} ${preCheck ? ">>" : ">"} ${scoutDir}/${scoutCount}.ndjson 2>&1`;
         writeOrExit(`${scoutDir}/commands.txt`, `LANE ${scoutCount} (${label}):\n  ${cmd}\n`, "a");
         writeOrExit(`${scoutDir}/run-lanes.sh`, `${cmd} &\necho $! >${scoutDir}/${scoutCount}.pid\n`, "a");
       }

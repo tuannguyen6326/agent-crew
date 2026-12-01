@@ -86,9 +86,10 @@
 // on when the provider usage limit stops the lane's own (src/pane-agent.ts
 // USAGE-LIMIT FALLBACK owns the rerun). It rides that lane's line as three more
 // fields - `fallback-harness=`, `fallback-model=`, `fallback-effort=` - and a
-// lane without one keeps the three-field line. The rerun is one-shot, so a
-// fallback harness with no one-shot form is refused; so is one on the lane's
-// own harness, whose provider account is the one that ran out.
+// lane without one keeps the three-field line. The rerun is a pane turn on a
+// fallback harness with a crewmate pane arm, else one-shot, so a fallback
+// harness with NEITHER is refused; so is one on the lane's own harness, whose
+// provider account is the one that ran out.
 //
 // Output: one line per profile, three TAB-separated fields -
 // `harness=<h><TAB>model=<m><TAB>effort=<e>` (model/effort may be empty). TAB,
@@ -125,6 +126,7 @@ import { constants } from "node:os";
 import { existsSync, readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { CLAUDE_TEAMS, HARNESSES, ONESHOT_ONLY_HARNESSES, configRead, die, enterCaller, envHome, harnessLaunchable, spawnShellSync, stateDir } from "./lib.ts";
+import { harnessPaneArm } from "./lib-verify.ts";
 
 type Json = any;
 
@@ -363,8 +365,8 @@ function main(args: string[]): void {
           if (!validProfile(fb)) refuse(`panes.${k} lane fallback must be one harness/model/effort profile: ${compact(fb)}`);
           const [, fm, fe] = resolve(fb).split("\t");
           const fh = captured(fb.harness);
-          if (![...HARNESSES, ...ONESHOT_ONLY_HARNESSES].includes(fh as never))
-            refuse(`panes.${k} lane fallback harness '${fh}' has no one-shot form (${[...HARNESSES, ...ONESHOT_ONLY_HARNESSES].join("|")}) - a fallback reruns the lane one-shot`);
+          if (![...HARNESSES, ...ONESHOT_ONLY_HARNESSES].includes(fh as never) && harnessPaneArm(fh) !== "crewmate")
+            refuse(`panes.${k} lane fallback harness '${fh}' has no crewmate pane arm and no one-shot form (${[...HARNESSES, ...ONESHOT_ONLY_HARNESSES].join("|")}) - a fallback reruns the lane as a pane turn when it can, else one-shot`);
           if (fh === captured(l.harness)) refuse(`panes.${k} lane fallback is on the same harness as its lane (${fh}) - the provider that ran out of quota is out for both`);
           return `${line}\tfallback-harness=${fh}\tfallback-${fm}\tfallback-${fe}`;
         }).forEach(say);

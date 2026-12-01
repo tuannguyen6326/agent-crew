@@ -222,6 +222,15 @@ case "$1 $2" in
     printf 'return %s --force\n' "${4#path:}" >>"$VERIFY_TREE_LOG"
     printf '{"ok":true,"result":{}}\n'; exit 0 ;;
   "terminal list") printf '{"ok":true,"result":{"terminals":[]}}\n'; exit 0 ;;
+  "account list")
+    # Unset (every existing row) keeps today's unhandled/ok:false answer -
+    # only the QUOTA PRE-CHECK rows below ever set it, naming the harness
+    # whose quota should read low.
+    if [ -n "${VERIFY_QUOTA_LOW_HARNESS:-}" ]; then
+      printf '{"ok":true,"result":{"rateLimits":{"%s":{"status":"ok","session":{"usedPercent":95,"resetDescription":"later"}}}}}\n' "$VERIFY_QUOTA_LOW_HARNESS"
+      exit 0
+    fi
+    printf '{"ok":false,"error":{"message":"unhandled: %s"}}\n' "$*"; exit 1 ;;
   *) printf '{"ok":false,"error":{"message":"unhandled: %s"}}\n' "$*"; exit 1 ;;
 esac
 EOF
@@ -2938,6 +2947,58 @@ assert_contains "$(cat "$jp")" "Named artifact: $AC_HOME/data/sib-req/plan/repor
 assert_contains "$(cat "$(dirname "$jp")/scouts/commands.txt")" "run --exec --harness claude" \
   "a claude lane runs one-shot, never as a pane session"
 rm -f "$AC_HOME/config/crew-dispatch.json"
+
+# --- QUOTA PRE-CHECK: a lane's own quota chooses the fallback up front -----
+# before the primary ever runs, on the SAME fixed 90% floor orcaQuotaWarn
+# (src/lib.ts) always used - reused here, not reread.
+quota_family="$scout_family-quota"
+quota_caller="$quota_family-implement"
+export VERIFY_EXPECT_ID="$quota_caller-verify-codereview"
+mkdir -p "$AC_HOME/data/$quota_caller"
+printf '# Brief\n\n## Inputs\n- Accepted plan: %s/data/sib-req/plan/report.md\n' "$AC_HOME" \
+  >"$AC_HOME/data/$quota_caller/brief.md"
+cat >"$AC_HOME/config/crew-dispatch.json" <<'EOF'
+{"rules": [{"when": "anything", "use": {"harness": "claude"}}],
+ "panes": {"codereview-scout": {"lanes": [
+   {"harness": "codex", "model": "gpt-5.6-sol", "fallback": {"harness": "agy", "model": "Gemini 3.8 Flash (Low)"}}
+ ]}}}
+EOF
+VERIFY_QUOTA_LOW_HARNESS=codex "$BIN/ac-verify.sh" codereview --repo "$repo" --ref "$target" --family "$quota_family" \
+  --caller "$quota_caller" --base "$base" --intent "$intent" --output "$TMP/quota-low.json" >/dev/null 2>&1 \
+  || fail "a round whose lane harness reads a low quota still produces the reviewer's verdict"
+qsd="$(ls -d "$AC_HOME/data/$quota_family/verify/codereview"/*/ | newest_round_dir)scouts"
+assert_contains "$(cat "$qsd/commands.txt")" "run --harness agy" \
+  "a low-quota lane starts directly on its fallback, as the pane turn agy's crewmate arm allows"
+case "$(cat "$qsd/commands.txt")" in *"--harness codex"*) fail "the primary must never run once the pre-check chose the fallback" ;; esac
+case "$(cat "$qsd/commands.txt")" in *"--fallback-harness"*) fail "a pre-check redirect is terminal - it chains no further fallback" ;; esac
+assert_contains "$(cat "$qsd/1.ndjson")" '"reason":"usage-limit-precheck"' \
+  "the lane's own ndjson is pre-seeded with the pre-check's warning"
+assert_contains "$(cat "$qsd/1.ndjson")" "quota pre-check" "...naming the mechanism, not the usage-limit stop"
+assert_contains "$(cat "$qsd/1.ndjson")" "as a pane turn on agy" "...and which form ran"
+# The reviewer's own prompt names each lane by what ACTUALLY runs, never what
+# a pre-check redirected away from.
+assert_contains "$(cat "$qsd/commands.txt")" "LANE 1 (agy Gemini 3.8 Flash (Low)):" \
+  "the lane's label names the fallback that actually ran, not the primary the pre-check skipped"
+case "$(cat "$qsd/commands.txt")" in *"LANE 1 (codex"*) fail "the label must never show the primary once the pre-check redirected away from it" ;; esac
+rm -rf "$AC_HOME/data/$quota_family"
+
+# A clean reading (no VERIFY_QUOTA_LOW_HARNESS - orcaQuotaWarn's own
+# best-effort "" for this suite's unhandled "account list" stub, same as an
+# unmetered harness or a missing orca) runs the primary unchanged: already
+# proven above by the very first scout-lanes round (lane 1 is "run --harness
+# codex", asserted at "lane 1 is a pane turn") - no VERIFY_QUOTA_LOW_HARNESS
+# was ever set there.
+mkdir -p "$AC_HOME/data/$quota_caller"
+"$BIN/ac-verify.sh" codereview --repo "$repo" --ref "$target" --family "$quota_family" \
+  --caller "$quota_caller" --base "$base" --intent "$intent" --output "$TMP/quota-clean.json" >/dev/null 2>&1 \
+  || fail "a round whose lane quota is unreadable still produces the reviewer's verdict"
+qsd="$(ls -d "$AC_HOME/data/$quota_family/verify/codereview"/*/ | newest_round_dir)scouts"
+assert_contains "$(cat "$qsd/commands.txt")" "run --harness codex" \
+  "an unreadable quota runs the primary as always"
+assert_contains "$(cat "$qsd/commands.txt")" "--fallback-harness agy" \
+  "...with its usage-limit backstop still armed"
+case "$(cat "$qsd/1.ndjson" 2>/dev/null || true)" in *usage-limit-precheck*) fail "no pre-check fired, none may be announced" ;; esac
+rm -rf "$AC_HOME/data/$quota_family"; rm -f "$AC_HOME/config/crew-dispatch.json"
 
 # ============================================================================
 # the facade end to end, row by row, in one rebuilt world

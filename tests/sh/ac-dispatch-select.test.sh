@@ -406,9 +406,14 @@ lanes_cfg '{"lanes": [{"harness": "codex", "fallback": {"model": "x"}}]}'
 assert_fails_with "fallback" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
 lanes_cfg '{"lanes": [{"harness": "codex", "fallback": {"harness": "ar"}}]}'
 assert_fails_with "harness 'ar'" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
-# The fallback runs one-shot, so a harness with no one-shot form cannot be one.
+# The fallback runs a pane turn where it can, else one-shot, so a harness with
+# NEITHER a crewmate pane arm nor a one-shot form cannot be one. "grok" has a
+# launch template (general launchability, checked above) but pane-agent.ts
+# knows no pane arm or one-shot form for it - unlike "agy", accepted as a
+# pane-capable fallback by the lane's fallback line above.
 lanes_cfg '{"lanes": [{"harness": "codex", "fallback": {"harness": "grok"}}]}'
-assert_fails_with "one-shot" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
+assert_fails_with "crewmate pane arm" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
+assert_fails_with "one-shot form" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
 # The same provider account is out of quota for both.
 lanes_cfg '{"lanes": [{"harness": "codex", "model": "a", "fallback": {"harness": "codex", "model": "b"}}]}'
 assert_fails_with "same harness" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes

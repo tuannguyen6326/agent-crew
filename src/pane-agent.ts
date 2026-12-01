@@ -140,10 +140,18 @@
 // turn IS a pane, and they place one on the fleet's own backend.
 //
 // USAGE-LIMIT FALLBACK (--fallback-harness): a run the provider usage limit
-// stopped reruns ONCE, one-shot, on the named harness with --fallback-model and
+// stopped reruns ONCE on the named harness with --fallback-model and
 // --fallback-effort, for what is left of --timeout, carrying this run's --cwd,
 // --prompt-file, --label and --kind and nothing else; that rerun's stream and
-// exit status become this run's. The stopped run prints
+// exit status become this run's. The rerun is a PANE turn, through the
+// CREWMATE arm, when this run itself was one (no --exec) AND the fallback
+// harness has the crewmate arm (fallbackArm) - the only pane arm a lane may
+// use, never the SESSION arm, which shares the reviewer's own Stop hook
+// (SCOUT LANES, src/verify.ts header). Every other case - this run was
+// --exec, or the fallback harness has no crewmate arm - reruns one-shot, as
+// it always did; the warning line below names which form ran. A pane rerun
+// places and then reaps its OWN pane, since no external caller ever learns
+// it exists. The stopped run prints
 // `{"event":"warning","reason":"usage-limit-fallback",...}` and NO done line,
 // so a caller that waits for one reads only the rerun's. The limit is read
 // where the run already looks: a one-shot rung that exited non-zero or printed
@@ -152,8 +160,8 @@
 // non-blank lines of a 40-line pane read (the watcher's own window) - the lines of lib.ts's USAGE_LIMIT_ERE, plus CODEX_USAGE_LIMIT_ERE on
 // a codex run. Any other failure stays the failure it was, and a harness whose
 // limit line is not among those never falls back. The stopped pane is left to
-// the caller's reap, like any pane this run placed. A fallback harness with no
-// one-shot form is refused up front.
+// the caller's reap, like any pane this run placed. A fallback harness with
+// NEITHER a crewmate pane arm NOR a one-shot form is refused up front.
 //
 // WHY THE SESSION ARM IS CLAUDE-ONLY - it is the DESIGN, not a gap awaiting an
 // implementer: the pane-agent session is for claude only, and codex and
@@ -1127,6 +1135,14 @@ export function effortFlag(e: string): string | null {
   return e === "ultracode" ? "xhigh" : null;
 }
 
+// USAGE-LIMIT FALLBACK's own arm choice (header): a pane turn only when this
+// run was itself one (no --exec) AND the fallback harness has the CREWMATE
+// arm - the one pane arm a lane may use (SESSION shares the reviewer's own
+// Stop hook, so it is never a lane's). Anything else reruns one-shot.
+export function fallbackArm(execArm: boolean, fallbackHarness: string): "pane" | "oneshot" {
+  return !execArm && harnessPaneArm(fallbackHarness) === "crewmate" ? "pane" : "oneshot";
+}
+
 const FAIL_JQ = '{event:"done",status:"error",error:$e}';
 const CONNECTED_JQ = ".result.terminal.connected == true";
 const FINAL_TEXT_JQ = `[.[] | select(.type == "assistant")] | last
@@ -1319,7 +1335,8 @@ async function run(args: string[]): Promise<never> {
   if (execArm && SID) fail("--exec runs a one-shot command: there is no session to --resume");
   if (execArm && PANEFILE) fail("--exec places no pane: there is no identity to write to --pane-file");
   if (OBSERVE && !execArm) fail("--observe is only valid with --exec (the one-shot arm)");
-  if (FALLBACK && oneshotLaunch(FALLBACK) === null) fail(`fallback harness '${FALLBACK}' has no one-shot form, and a fallback reruns one-shot`);
+  if (FALLBACK && harnessPaneArm(FALLBACK) !== "crewmate" && oneshotLaunch(FALLBACK) === null)
+    fail(`fallback harness '${FALLBACK}' has no crewmate pane arm and no one-shot form - a fallback reruns the lane as a pane turn when it can, else one-shot`);
   if (KIND === "" || /[^a-z0-9-]/.test(KIND)) fail(`kind must be [a-z0-9-]: ${KIND}`);
   if (!/^[+-]?[0-9]+$/.test(TIMEOUT)) fail(`timeout must be a whole number of seconds: ${TIMEOUT}`);
   // strictDecimal on the digits alone: a leading zero is decimal (never
@@ -1771,15 +1788,23 @@ async function run(args: string[]): Promise<never> {
     return usageLimit(cap.out.toString("utf8").split("\n").filter((l) => l !== "").slice(-25).join("\n"));
   };
   const fallBack = (limit: string): never => {
-    emit(JSON.stringify({ event: "warning", reason: "usage-limit-fallback", message: `${HARNESS} stopped on the provider usage limit (${limit}) - rerunning one-shot on ${FALLBACK}` }));
+    const arm = fallbackArm(execArm, FALLBACK);
+    emit(JSON.stringify({ event: "warning", reason: "usage-limit-fallback", message: `${HARNESS} stopped on the provider usage limit (${limit}) - rerunning ${arm === "pane" ? "as a pane turn" : "one-shot"} on ${FALLBACK}` }));
     const carried = ["--cwd", "--prompt-file", "--label", "--kind"].flatMap((f) => (flag(f) ? [f, flag(f)] : []));
     const opt = (f: string, v: string): string[] => (v ? [f, v] : []);
+    // No external caller tracks this nested pane - it was never a lane of
+    // its own - so this run places it and reaps it itself.
+    const fbPaneFile = arm === "pane" ? `${MARKDIR}/ac-pane-fallback.${b}.${pid}.pane` : "";
     const r = sh(
-      [`${STARTED_BIN}/ac-pane-agent.sh`, "run", "--exec", "--harness", FALLBACK, ...opt("--model", flag("--fallback-model")), ...opt("--effort", flag("--fallback-effort")), ...carried, "--timeout", minus(dl(), dateS()) ?? "0"],
+      [`${STARTED_BIN}/ac-pane-agent.sh`, "run", ...(fbPaneFile ? ["--pane-file", fbPaneFile] : ["--exec"]), "--harness", FALLBACK, ...opt("--model", flag("--fallback-model")), ...opt("--effort", flag("--fallback-effort")), ...carried, "--timeout", minus(dl(), dateS()) ?? "0"],
       "inherit",
       "inherit",
       "inherit",
     );
+    if (fbPaneFile) {
+      const fbPane = (readText(fbPaneFile) ?? "").split(" ")[0] ?? "";
+      if (fbPane) sh([`${STARTED_BIN}/ac-pane-agent.sh`, "reap-pane", "--pane", fbPane], "ignore", "ignore", "ignore");
+    }
     process.exit(r.status);
   };
 
