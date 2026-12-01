@@ -1110,12 +1110,7 @@ export const ONESHOT: Record<string, (m: string, e: string, timeout: string) => 
   opencode: (m, e) => `opencode run${opt("-m", m)}${opt("--variant", e)}`,
   pi: (m, e) => `pi -p${opt("--model", m)}${opt("--thinking", e)}`,
   cursor: (m) => `cursor-agent -p --trust${opt("--model", m)}`,
-  // --print-timeout rides only a REAL value: pane-agent.ts's own --exec
-  // caller always has one (TIMEOUT fails closed on anything but digits
-  // before oneshotLaunch is ever called), but brain.ts's synthesize has no
-  // timeout knob at all and calls this with none - an empty interpolation
-  // would compose the literally-invalid `--print-timeout s`, a Go duration
-  // agy's CLI refuses to parse, rather than the flag it meant to omit.
+  // --print-timeout rides only when a caller actually has one (brain.ts's synthesize does not) - an empty value composes an invalid Go duration.
   agy: (m, _e, timeout) => `agy --mode plan --dangerously-skip-permissions${m === "" ? "" : ` --model "${m}"`}${timeout === "" ? "" : ` --print-timeout ${timeout}s`} -p`,
 };
 
@@ -1504,10 +1499,7 @@ async function run(args: string[]): Promise<never> {
   // failure too, or a dead engine would burn the caller's whole timeout.
   let RUNCMD: string;
   if (ARM === "oneshot") RUNCMD = `cd '${CWD}' && ${ENVPIN}${(oneshotLaunch(HARNESS, MODEL, EFFORT_FLAG, TIMEOUT) ?? "").replace(/\n+$/, "")} "$(cat '${PF}')" >'${OUTF}' 2>'${ERRF}'; printf %s $? >'${RCF}'; touch '${MARKER}'`;
-  // MARKDIR as agy's own --add-dir (buildLaunch; every other harness
-  // ignores the argument): the verdict/marker files this arm's contract
-  // requires it to WRITE live there, outside the launch cwd - LIVE-PROBED
-  // to need it (harness-facts.md agy section).
+  // MARKDIR rides as agy's own --add-dir (buildLaunch; every other harness ignores it) - it writes its verdict/marker there, outside the launch cwd.
   else if (ARM === "crewmate") RUNCMD = `cd '${CWD}' && ${ENVPIN}${(buildLaunch(HARNESS, MODEL, EFFORT_FLAG, "", "", MARKDIR) ?? "").replace(/\n+$/, "")}; printf %s $? >'${CRCF}'; touch '${EXITMARK}'`;
   else RUNCMD = `cd '${CWD}' && ${ENVPIN}${(buildLaunch(HARNESS, MODEL, EFFORT_FLAG, SID) ?? "").replace(/\n+$/, "")} "$(cat '${PF}')"`;
 

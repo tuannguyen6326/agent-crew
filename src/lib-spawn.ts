@@ -130,24 +130,12 @@ export function buildLaunch(h: string, m = "", e = "", rsid = "", sid = "", addD
     case "cursor":
       return `cursor-agent --yolo${opt("--model", m)}`;
     case "agy":
-      // LIVE-PROBED (harness-facts.md agy section): a bare launch keeps
-      // agy's own default "Auto" agent mode ("edits & safe commands
-      // auto-approved"), proven to write files and run shell commands with
-      // no --dangerously-skip-permissions - so no --mode flag is passed.
-      // The model name carries spaces and is quoted; effort is dropped
-      // (agy refuses --effort once its model already names a tier).
-      // LIVE-PROBED AGAIN, through a real orca-backed pane (not this file's
-      // own throwaway probe): a write OUTSIDE the launch cwd but still under
-      // a scratch /tmp tree went straight through, but the SAME write under
-      // the fleet home (AC_HOME, routinely under the operator's own $HOME -
-      // the verdict file a verification pane writes, or a crewmate's own
-      // report.md) blocked on a "outside workspace" permission dialog
-      // headless mode cannot answer - the one real gap this registry's
-      // "no permission bypass" boundary has to close without
-      // --dangerously-skip-permissions. --add-dir is agy's own documented,
-      // SCOPED answer ("Add a directory to the workspace"): Auto mode's
-      // edits-and-safe-commands auto-approval then covers that directory
-      // too, nothing wider.
+      // No --mode flag keeps agy's own default "Auto" mode, which
+      // auto-approves edits/safe commands with no --dangerously-skip-
+      // permissions; --add-dir grants the one directory outside the
+      // launch cwd the caller must write to, since Auto mode still blocks
+      // that. The model is quoted (names carry spaces); effort is dropped
+      // - agy refuses --effort outright (harness-facts.md agy section).
       return `agy${addDir === "" ? "" : ` --add-dir "${addDir}"`}${m === "" ? "" : ` --model "${m}"`}`;
   }
   writeSync(2, prefixed("ERROR: ", `no launch template for harness '${h}'; create ${softSubdir("config", true)}/launch-${h}`));

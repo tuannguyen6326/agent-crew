@@ -1104,12 +1104,7 @@ function uuidV4(): string {
 // substituted by sed (its own status never read); otherwise the built-in,
 // claude pinning a fresh session id from uuidgen (od when it fails).
 function spawnLaunch(h: string, model: string, effortFlag: string, brief: string, id: string): { status: number; out: string } {
-  // agy-only: a real crewmate's OWN writes outside its worktree - its
-  // report.md under AC_HOME/data/<family>/..., bin/ac-done.sh's spool,
-  // bin/ac-know.sh's record - all live under the fleet home, so that whole
-  // tree is the one directory agy's --add-dir grants (buildLaunch; LIVE-
-  // PROBED need, harness-facts.md agy section); every other harness ignores
-  // the argument.
+  // agy-only: grants --add-dir on the fleet home, so a real crewmate can write its own report.md/spool/records outside its worktree (harness-facts.md agy section).
   const addDir = h === "agy" ? envHome() : "";
   if (h === "claude" && resumeSid !== "") {
     const l = buildLaunch(h, model, effortFlag, resumeSid, "", addDir);
