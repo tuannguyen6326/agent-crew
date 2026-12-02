@@ -545,16 +545,11 @@ orca_submit_verified_pane() {
   return 0
 }
 
-# Orca's own agent-trust-workspace/agent-interactive-prompt match (cited:
-# out/main/chunks/blocked-text-layer-BNX6NuH2.js's $e(), reached off
-# readTailBlockedReason in terminal-delivery-refusal-a8A_0uiw.js) scans the
-# pane's ACCUMULATED tailBuffer windowed to its last 12 non-blank lines, not
-# the live screen; Orca's own cross-check against the rendered screen
-# (main-runtime.js's itn()/rtn()) only runs once the pane has gone
-# output-quiet for quiescenceMs=3e3 - a pane a concurrent judge pane keeps
-# busy can starve that check indefinitely. A phrase from this set, found on
-# the CURRENT screen, is the only thing either guard below trusts as a
-# genuinely-showing dialog.
+# A trust-dialog phrase actually showing on the CURRENT screen - the one
+# thing either guard below trusts as a genuinely-showing dialog (full
+# citation in harness-facts.md: a stale match against the pane's own
+# accumulated output, starved of Orca's own live-screen cross-check by a
+# concurrent pane).
 orca_dialog_live() {
   case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
     *"do you trust"*|*"trust this"*|*"trusted workspace"*) return 0 ;;
@@ -564,10 +559,12 @@ orca_dialog_live() {
 
 orca_pane_dialog() {
   # 0 when the runtime reports the pane parked on a human-only prompt
-  # (agentWait non-null) - except a "prompt-text"-sourced one is also
-  # confirmed against the CURRENT screen first (orca_dialog_live above):
-  # still visible, still a dialog; an unreadable screen still counts as a
-  # dialog too, never a blind Enter. Any unreadable show is NOT a dialog
+  # (agentWait non-null) - except agent-trust-workspace specifically is
+  # also confirmed against the CURRENT screen first (orca_dialog_live
+  # above): still visible, still a dialog; an unreadable screen still
+  # counts as a dialog too, never a blind Enter. Every OTHER prompt-text
+  # reason (an update/approval/hooks-review prompt, etc.) is trusted as
+  # Orca reported it, unchanged. Any unreadable show is NOT a dialog
   # verdict. </dev/null: a read never needs the caller's stdin.
   local show verdict screen
   show="$(orca_json terminal show --terminal "$1" 2>/dev/null </dev/null)" || return 1
@@ -578,7 +575,7 @@ orca_pane_dialog() {
   verdict="$(jq -rs '(if length == 0 then null else .[-1] end) as $d
     | ($d.result.terminal.agentWait) as $w
     | if $w == null then "clear"
-      elif (($w | type) == "object" and $w.source == "prompt-text") then "prompt-text"
+      elif (($w | type) == "object" and $w.source == "prompt-text" and $w.reason == "agent-trust-workspace") then "prompt-text"
       else "dialog" end' <<<"$show" 2>/dev/null)" || return 1
   case "$verdict" in
     clear) return 1 ;;
@@ -593,24 +590,27 @@ backend_submit_verified_orca() { orca_submit_verified_pane "$(orca_pane "$1")" "
 
 orca_focus_pane() { orca_json terminal switch --terminal "$1" >/dev/null 2>&1; }
 
-# orca_composer_pending's own check, widened for agy's own paste-collapse: a
-# bracket-pasted kick shows as "[Pasted text #<n> <bytes> chars]", not the
-# literal text (LIVE evidence, Part 6: the combined send's own --text half
-# already lands even when agent_prompt_blocked refuses the trailing Enter),
-# so the literal-substring match alone never sees it.
-orca_kick_pending() {
-  # orca_composer_pending widened for agy's own paste-collapse (LIVE
-  # evidence, Part 6: the combined send's own --text half already lands
-  # even when agent_prompt_blocked refuses the trailing Enter - the
-  # composer shows this, not the literal kick text) - one read, still
-  # scoped to the composer region, never the whole screen.
-  local pane="$1" text="$2" region want
-  region="$(orca_composer_region "$pane")" || return 1
+# region_has_kick <region> <text> - orca_composer_pending's own match,
+# widened for agy's own paste-collapse: a bracket-pasted kick shows as
+# "[Pasted text #<n> <bytes> chars]", not the literal text, so the
+# literal-substring match alone never sees it. Shared by the decision
+# point and the confirm loop below so both read the SAME evidence the
+# SAME way.
+region_has_kick() {
+  local region="$1" text="$2" want
   case "$region" in *"[Pasted text #"*"chars]"*) return 0 ;; esac
   want="$(printf '%s' "$text" | tr '\n' ' ' | tr -s ' ' | cut -c1-60)"
   [ -n "$want" ] || return 1
   case "$region" in *"$want"*) return 0 ;; esac
   return 1
+}
+
+orca_kick_pending() {
+  # region_has_kick, one read, still scoped to the composer region, never
+  # the whole screen.
+  local pane="$1" text="$2" region
+  region="$(orca_composer_region "$pane")" || return 1
+  region_has_kick "$region" "$text"
 }
 
 orca_prompt_send_pane() {
@@ -619,19 +619,15 @@ orca_prompt_send_pane() {
   # whether Orca OBSERVED the submit; anything else gets the text and Enter
   # raw. 0 sent, 1 stranded, 2 no receipt (never resent - a resend could
   # deliver twice), 3 a dialog owns the pane.
-  # The agentWait guard stays ahead of Orca's own agent_prompt_blocked
-  # refusal: that refusal was measured on a trust prompt only, and an Enter
-  # into any other dialog answers it. A "blocked" verdict is the SEND call's
-  # own gate, not a show - confirmed against the CURRENT screen first
-  # (orca_dialog_live above): a phrase genuinely showing, or an unreadable
-  # screen, is the SAME refusal as before. Otherwise - Orca's own
-  # agent_prompt_blocked message names the route: "a person answers it with
-  # separate --text and --enter sends" - the combined call's --text half
-  # already landed (orca_kick_pending above); finish the submit with the
-  # matching recovery (a bare --enter, or --text then --enter if neither
-  # shows), then confirm the same way, bounded to two retries - still
-  # pending after both, 1, exactly like the ordinary blind path below. Every
-  # non-blocked send path is untouched, byte-identical for every harness.
+  # A "blocked" verdict (orca's own agent_prompt_blocked, the SEND call's
+  # own gate, not a show) is recovered ONLY when the evidence already
+  # proves safe: the CURRENT screen shows no trust phrase, the composer
+  # region already holds the kick (region_has_kick above), and a fresh
+  # orca_pane_dialog read agrees - never some OTHER real dialog that
+  # slipped in. Only then: one bare Enter - never a retype, which this
+  # evidence never supports - confirmed the same bounded two-retry way the
+  # blind path below already is. Any other condition is the SAME refusal
+  # as before, nothing typed or pressed.
   local pane="$1" text="$2" out verdict retries=0 screen region
   orca_pane_dialog "$pane" && return 3
   out="$(orca terminal send --terminal "$pane" --text "$text" --enter --wait-submit 3 --json 2>/dev/null)" || true
@@ -643,12 +639,9 @@ orca_prompt_send_pane() {
       screen="$(backend_capture_pane_orca "$pane" 15 2>/dev/null </dev/null)" || return 3
       orca_dialog_live "$screen" && return 3
       region="$(composer_region_of "$screen")" || region=""
-      case "$region" in
-        *"[Pasted text #"*"chars]"*) orca_json terminal send --terminal "$pane" --enter >/dev/null 2>&1 ;;
-        *)
-          orca_json terminal send --terminal "$pane" --text "$text" >/dev/null 2>&1
-          orca_json terminal send --terminal "$pane" --enter >/dev/null 2>&1 ;;
-      esac
+      region_has_kick "$region" "$text" || return 3
+      orca_pane_dialog "$pane" && return 3
+      orca_json terminal send --terminal "$pane" --enter >/dev/null 2>&1
       sleep "${AC_SEND_SETTLE:-0.4}"
       while orca_kick_pending "$pane" "$text"; do
         [ "$retries" -lt 2 ] || return 1

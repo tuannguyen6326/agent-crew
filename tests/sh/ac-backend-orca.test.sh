@@ -168,25 +168,33 @@ assert_eq "$(sends)" "3" "the prompt send plus two retry Enters, no more"
 rm -f "$FAKE_ORCA/terminals/term1.drop-enters"
 : >"$FAKE_ORCA/terminals/term1.in"
 
-# agent_prompt_blocked is the SEND call's own gate (Part 5/6's cited
-# mechanism (2), distinct from agentWait's show-sourced one): confirmed
-# against the CURRENT screen first, then recovered - Orca's own refusal
-# message names the route ("a person answers it with separate --text and
-# --enter sends"), and a SEPARATE --text or --enter call is never refused by
-# .prompt-blocked (it only gates a COMBINED --text+--enter call). A screen
-# with neither a dialog phrase nor agy's own paste-collapse marker is the
-# text-absent branch: --text then a separate --enter.
+# agent_prompt_blocked is the SEND call's own gate, distinct from
+# agentWait's show-sourced one: confirmed against the CURRENT screen
+# first, recovered ONLY when the composer already holds the kick
+# (region_has_kick). A screen with no dialog phrase but an EMPTY composer
+# is NO evidence to recover on - the SAME refusal as before, nothing
+# typed (never a retype - that evidence was never there).
 printf 'ordinary idle composer\n' >"$FAKE_ORCA/terminals/term1.screen"
 touch "$FAKE_ORCA/terminals/term1.prompt-blocked-once"
 : >"$FAKE_ORCA/log"
 : >"$FAKE_ORCA/terminals/term1.in"
-run_backend orca 'backend_send_line o1 "past a transient block"' >/dev/null \
-  || fail "no dialog phrase, no paste marker: the text-absent recovery must land the send"
-assert_contains "$(cat "$FAKE_ORCA/terminals/term1.buf")" "past a transient block" \
-  "the recovered text reaches the transcript"
-assert_no_file "$FAKE_ORCA/terminals/term1.prompt-blocked-once" "the one-shot knob is consumed"
-rm -f "$FAKE_ORCA/terminals/term1.screen"
+rc=0; err="$(run_backend orca 'backend_send_line o1 "no evidence here"' 2>&1 1>/dev/null)" || rc=$?
+assert_eq "$rc" "1" "no dialog phrase but an empty composer is still refused"
+assert_contains "$err" "DIALOG" "the refusal names the dialog"
+assert_eq "$(cat "$FAKE_ORCA/terminals/term1.in")" "" "nothing was typed - no recovery was attempted"
+rm -f "$FAKE_ORCA/terminals/term1.screen" "$FAKE_ORCA/terminals/term1.prompt-blocked-once"
 : >"$FAKE_ORCA/terminals/term1.in"
+
+# A "prompt-text" agentWait for a DIFFERENT reason (an update prompt, not
+# agent-trust-workspace) is NOT screen-confirmed - it stays a dialog
+# exactly as any other agentWait, before any send is even attempted.
+printf 'codex-update-prompt\n' >"$FAKE_ORCA/terminals/term1.dialog"
+: >"$FAKE_ORCA/log"
+rc=0; err="$(run_backend orca 'backend_send_line o1 "into an update prompt"' 2>&1 1>/dev/null)" || rc=$?
+assert_eq "$rc" "1" "a prompt-text agentWait for a different reason stays a dialog"
+assert_contains "$err" "DIALOG" "the refusal names the dialog"
+assert_eq "$(sends)" "0" "nothing is pressed - the guard refuses before any send"
+rm -f "$FAKE_ORCA/terminals/term1.dialog"
 
 # agy's own paste-collapse marker already on screen: the combined send's
 # --text half already landed before its --enter was refused - one recovery
@@ -207,6 +215,20 @@ assert_contains "$(cat "$FAKE_ORCA/terminals/term1.buf")" "Pasted text #1 1021 c
   "the recovery Enter committed the already-pasted marker"
 : >"$FAKE_ORCA/terminals/term1.in"
 
+# The LITERAL kick text already in the composer (no agy-style paste
+# marker) earns the same bare-Enter recovery, via region_has_kick's other
+# branch - never a retype either.
+printf 'whatever is already literally typed' >"$FAKE_ORCA/terminals/term1.in"
+touch "$FAKE_ORCA/terminals/term1.prompt-blocked-once"
+: >"$FAKE_ORCA/log"
+run_backend orca 'backend_send_line o1 "whatever is already literally typed"' >/dev/null \
+  || fail "the literal kick text already in the composer must earn a bare recovery Enter, not a retype"
+assert_eq "$(grep -c -- '--text' "$FAKE_ORCA/log")" "1" \
+  "only the original combined send carries --text - the recovery is a bare Enter"
+assert_contains "$(cat "$FAKE_ORCA/terminals/term1.buf")" "whatever is already literally typed" \
+  "the recovery Enter committed the already-typed text"
+: >"$FAKE_ORCA/terminals/term1.in"
+
 # Still genuinely blocked: the CURRENT screen itself shows the trust phrase
 # - no recovery attempted, the exact same refusal as before. A PERSISTENT
 # block here (not the one-shot knob): this probes TWO separate calls, and a
@@ -221,17 +243,6 @@ assert_contains "$err" "DIALOG" "the refusal names the dialog"
 assert_eq "$(cat "$FAKE_ORCA/terminals/term1.in")" "" "nothing was typed - no recovery was attempted"
 rc=0; run_backend orca 'backend_send_line_pane term1 "raw into a trust prompt"' 2>/dev/null || rc=$?
 assert_eq "$rc" "1" "the raw-pane send answers the same dialog verdict"
-rm -f "$FAKE_ORCA/terminals/term1.screen" "$FAKE_ORCA/terminals/term1.prompt-blocked"
-
-# A PERSISTENT block (never clears) is still refused in the end: the screen
-# check and the recovery each run once, then the SAME dialog verdict - never
-# an open-ended loop.
-printf 'Do you trust the contents of this project?\n' >"$FAKE_ORCA/terminals/term1.screen"
-touch "$FAKE_ORCA/terminals/term1.prompt-blocked"
-: >"$FAKE_ORCA/log"
-rc=0; err="$(run_backend orca 'backend_send_line o1 "into a trust prompt"' 2>&1 1>/dev/null)" || rc=$?
-assert_eq "$rc" "1" "a refused prompt is the dialog verdict"
-assert_contains "$err" "DIALOG" "the refusal names the dialog"
 rm -f "$FAKE_ORCA/terminals/term1.screen" "$FAKE_ORCA/terminals/term1.prompt-blocked"
 
 # The paste marker never clears (agy itself stuck): the SAME bounded

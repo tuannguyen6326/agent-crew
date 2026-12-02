@@ -2699,25 +2699,17 @@ export function orcaVerb(fn: BackendFn, args: string[], io: VerbIo, say: (b: Buf
 const PROMPT_VERDICT =
   'if .ok == true then (if .result.send.prompt.observation == "supported" then "seen" else "blind" end) elif .error.code == "agent_prompt_blocked" then "blocked" else "failed" end';
 
-// Orca's own agent-trust-workspace/agent-interactive-prompt match (cited:
-// out/main/chunks/blocked-text-layer-BNX6NuH2.js's $e(), reached off
-// readTailBlockedReason in terminal-delivery-refusal-a8A_0uiw.js) scans the
-// pane's ACCUMULATED tailBuffer windowed to its last 12 non-blank lines, not
-// the live screen; Orca's own cross-check against the rendered screen
-// (main-runtime.js's itn()/rtn()) only runs once the pane has gone
-// output-quiet for quiescenceMs=3e3 - a pane a concurrent judge pane keeps
-// busy can starve that check indefinitely, so a "source":"prompt-text"
-// agentWait (on a show, OR on a terminal send's own agent_prompt_blocked
-// refusal below - the identical staleness, a separate gate) can keep naming
-// a dialog long after it was answered and scrolled off. A "hook" or "title"
-// sourced agentWait is Orca's own direct read of the agent's own signal,
-// trusted as-is, unchanged.
+// Orca's own agentWait{source:"prompt-text",reason:"agent-trust-workspace"}
+// can keep naming an already-answered, no-longer-rendered trust dialog: a
+// stale match against the pane's own accumulated output that Orca's own
+// live-screen cross-check can be starved of by a concurrent pane (full
+// citation in harness-facts.md). Scoped to EXACTLY that reason - every
+// other prompt-text reason (an update/approval/hooks-review prompt, etc.)
+// is trusted as Orca reported it, unchanged.
 const DIALOG_LIVE = /do you trust|trust this|trusted workspace/;
-// agy's TUI collapses a bracket-pasted prompt into this placeholder (LIVE
-// evidence, Part 6: the combined --text --enter send's own --text half
-// already lands even when agent_prompt_blocked refuses the trailing Enter -
-// the composer shows this, not the literal kick text, so orcaPending's own
-// literal-substring match never sees it).
+// agy's TUI collapses a bracket-pasted prompt into this placeholder - the
+// composer shows this, not the literal kick text, once a combined send's
+// own --text half has already landed.
 const PASTED_TEXT = /\[Pasted text #\d+ \d+ chars\]/;
 
 // orca_prompt_send_pane's twin: the dialog guard (3), then ONE `terminal send
@@ -2726,17 +2718,15 @@ const PASTED_TEXT = /\[Pasted text #\d+ \d+ chars\]/;
 // the text sits pending, up to two retry Enters, each behind the dialog
 // guard and followed by a settle; still pending after both, 1. A "blocked"
 // verdict (orca's own agent_prompt_blocked, the SEND call's own gate, not a
-// show) is confirmed against the CURRENT screen first (DIALOG_LIVE above):
-// a phrase genuinely showing, or an unreadable screen, is the SAME refusal
-// as before. Otherwise - Orca's own agent_prompt_blocked message names the
-// route: "a person answers it with separate --text and --enter sends" - the
-// combined call's --text half already landed (PASTED_TEXT, or a literal
-// orcaPending match); finish the submit with the matching recovery (a bare
-// --enter, or --text then --enter if neither shows), then confirm the same
-// way orcaPending already does, bounded to two retries - still pending
-// after both, 1, exactly like the ordinary blind path below. Every
-// non-blocked send path (seen/blind and their own retry loop) is untouched,
-// byte-identical for every harness.
+// show) is recovered ONLY when the evidence already proves safe: the
+// CURRENT screen shows no trust phrase, the composer region already holds
+// the kick (PASTED_TEXT, or a literal orcaPending match), and a fresh
+// orcaDialog read agrees - never some OTHER real dialog that slipped in.
+// Only then: one bare Enter - never a retype, which this evidence never
+// supports - confirmed the same bounded two-retry way the blind path below
+// already is. Any other condition is the SAME refusal as before, nothing
+// typed or pressed. Every non-blocked send path (seen/blind and their own
+// retry loop) is untouched, byte-identical for every harness.
 export function orcaPromptSend(h: string, text: string, stdin: "inherit" | "ignore", stderr: "inherit" | "ignore"): number {
   if (orcaDialog(h)) return 3;
   const out = capturedText(stage(["orca", "terminal", "send", "--terminal", h, "--text", text, "--enter", "--wait-submit", "3", "--json"], stdin, "pipe", "ignore").out);
@@ -2746,11 +2736,9 @@ export function orcaPromptSend(h: string, text: string, stdin: "inherit" | "igno
     const screen = orcaScreen(h);
     if (screen === null || DIALOG_LIVE.test(screen.toLowerCase())) return 3;
     const region = composerRegion(screen);
-    if (region !== null && PASTED_TEXT.test(region)) orcaJson(["terminal", "send", "--terminal", h, "--enter"], stdin);
-    else {
-      orcaJson(["terminal", "send", "--terminal", h, "--text", text], stdin);
-      orcaJson(["terminal", "send", "--terminal", h, "--enter"], stdin);
-    }
+    if (region === null || !kickInRegion(region, text)) return 3;
+    if (orcaDialog(h)) return 3;
+    orcaJson(["terminal", "send", "--terminal", h, "--enter"], stdin);
     settle(stderr);
     for (let retries = 0; orcaKickPending(h, text); retries++) {
       if (retries >= 2) return 1;
@@ -2788,13 +2776,15 @@ function orcaScreen(h: string): string | null {
 // ".ok == true" check already reads it (PROMPT_VERDICT's own comment above);
 // an un-slurped `-r` here would print one line per document instead.
 const AGENT_WAIT_VERDICT =
-  '(if length == 0 then null else .[-1] end) as $d | ($d.result.terminal.agentWait) as $w | if $w == null then "clear" elif (($w | type) == "object" and $w.source == "prompt-text") then "prompt-text" else "dialog" end';
+  '(if length == 0 then null else .[-1] end) as $d | ($d.result.terminal.agentWait) as $w | if $w == null then "clear" elif (($w | type) == "object" and $w.source == "prompt-text" and $w.reason == "agent-trust-workspace") then "prompt-text" else "dialog" end';
 
 // orca_pane_dialog's twin: a show the runtime answered whose agentWait is
-// not null - except a "prompt-text"-sourced one is also confirmed against
-// the CURRENT screen first (DIALOG_LIVE above): still visible, still a
-// dialog; an unreadable screen still counts as a dialog too, never a blind
-// Enter. A read, so "ignore" (orcaScreen's note above).
+// not null - except agent-trust-workspace specifically is also confirmed
+// against the CURRENT screen first (DIALOG_LIVE above): still visible,
+// still a dialog; an unreadable screen still counts as a dialog too, never
+// a blind Enter. Every OTHER prompt-text reason (an update/approval/
+// hooks-review prompt, etc.) is trusted as Orca reported it, unchanged. A
+// read, so "ignore" (orcaScreen's note above).
 function orcaDialog(h: string): boolean {
   const show = orcaJson(["terminal", "show", "--terminal", h], "ignore");
   if (show === null) return false;
@@ -2843,17 +2833,22 @@ function orcaPending(h: string, text: string): boolean {
   return want !== "" && region.includes(want);
 }
 
-// orca_kick_pending's twin: orcaPending widened for agy's own
-// paste-collapse (PASTED_TEXT above) - one read, still scoped to the
+// orcaPending's own match, widened for agy's own paste-collapse
+// (PASTED_TEXT above) - shared by the decision point and the confirm loop
+// below so both read the SAME evidence the SAME way.
+function kickInRegion(region: string, text: string): boolean {
+  if (PASTED_TEXT.test(region)) return true;
+  const want = wantHead(text);
+  return want !== "" && region.includes(want);
+}
+
+// orca_kick_pending's twin: kickInRegion, one read, still scoped to the
 // composer region, never the whole screen.
 function orcaKickPending(h: string, text: string): boolean {
   const cap = orcaScreen(h);
   if (cap === null) return false;
   const region = composerRegion(cap);
-  if (region === null) return false;
-  if (PASTED_TEXT.test(region)) return true;
-  const want = wantHead(text);
-  return want !== "" && region.includes(want);
+  return region !== null && kickInRegion(region, text);
 }
 
 // orca_submit_verified_pane's twin: a dialog refuses (3) before any Enter;

@@ -702,7 +702,6 @@ const L1 = (t: string): string => Buffer.from(t).toString("latin1");
 const OSHOW = (h = "h1"): string => `orca terminal show --terminal ${h} --json\n`;
 const OREAD = (h = "h1"): string => `orca terminal read --terminal ${h} --limit 15 --screen --json\n`;
 const OENTER = (h = "h1"): string => `orca terminal send --terminal ${h} --enter --json\n`;
-const OTEXTONLY = (t = TEXT, h = "h1"): string => `orca terminal send --terminal ${h} --text ${t} --json\n`;
 // The dialog guard, then the one prompt send.
 const OSENT = (t = TEXT, h = "h1"): string => OSHOW(h) + `orca terminal send --terminal ${h} --text ${t} --enter --wait-submit 3 --json\n`;
 // A pending check's read that finds the text still in the composer, then the
@@ -737,21 +736,32 @@ test("23. send_line orca: one prompt send behind the dialog guard - an observed 
   const lost = OSL("unobserved, every Enter dropped: two retry Enters, then NOT confirmed", 1, { err: OSAYS.stranded, log: OSENT() + PENDING().repeat(2) + OREAD() }, { seed: and(OUI, (s) => sent(s, "drop-enters", "99")) });
   expect({ cmp: lost.ocmp, ui: lost.oui }).toEqual({ cmp: "hello world", ui: "> earlier turn\n" });
   OSL("the stranded line, the caller's stderr dropped: silent", 1, { err: "" }, { seed: and(OUI, (s) => sent(s, "drop-enters", "99")), io: { stdout: "inherit", stderr: "ignore" } });
-  // agent_prompt_blocked is the SEND call's own gate (Part 5/6's cited
-  // mechanism (2)): confirmed against the CURRENT screen, then recovered -
-  // Orca's own refusal message names the route ("a person answers it with
-  // separate --text and --enter sends"). OUI's own screen shows neither a
-  // dialog phrase nor a paste marker, so the text-absent branch fires here.
+  // agent_prompt_blocked is the SEND call's own gate: confirmed against the
+  // CURRENT screen, recovered ONLY when the composer already holds the
+  // kick. OUI's own screen shows no dialog phrase but an EMPTY composer -
+  // no evidence to recover on, so this is the SAME refusal as before,
+  // nothing typed.
   const refused = OSL(
-    "agent_prompt_blocked: no dialog phrase, no paste marker on screen - recovered via a separate --text then --enter, sent",
-    0,
-    { err: "", log: OSENT() + OREAD() + OTEXTONLY() + OENTER() + SLEPT() + OREAD() },
+    "agent_prompt_blocked: no dialog phrase, but an EMPTY composer - no evidence to recover on, refused, nothing typed",
+    1,
+    { err: OSAYS.dialog, log: OSENT() + OREAD() },
     { seed: and(OUI, (s) => sent(s, "prompt-blocked")) },
   );
-  expect({ cmp: refused.ocmp, ui: refused.oui }).toEqual({ cmp: "", ui: "> earlier turn\n> hello world\n" });
+  expect({ cmp: refused.ocmp, ui: refused.oui }).toEqual({ cmp: "", ui: "> earlier turn\n" });
   const guarded = OSL("a dialog at the guard: refused before the send", 1, { err: OSAYS.dialog, log: OSHOW() }, { seed: and(OUI, (s) => sent(s, "show", WAITING)) });
   expect(guarded.ocmp).toBe("");
   OSL("the dialog, the caller's stderr dropped: silent", 1, { err: "" }, { seed: and(OUI, (s) => sent(s, "show", WAITING)), io: { stdout: "inherit", stderr: "ignore" } });
+  // A "source":"prompt-text" agentWait for a DIFFERENT reason (an update
+  // prompt here, not agent-trust-workspace) is NOT screen-confirmed - it
+  // stays a dialog exactly as any other agentWait, even though the screen
+  // shows no trust phrase at all.
+  const otherReason = OSL(
+    'a "prompt-text" agentWait for a different reason (codex-update-prompt): still a dialog, nothing typed',
+    1,
+    { err: OSAYS.dialog, log: OSHOW() },
+    { seed: and(OUI, (s) => sent(s, "show", '{"ok":true,"result":{"terminal":{"connected":true,"agentWait":{"source":"prompt-text","reason":"codex-update-prompt"}}}}\n')) },
+  );
+  expect(otherReason.ocmp).toBe("");
   for (const [label, seed] of [
     ["the send fails silently", (s: string) => sent(s, "send-fails")],
     ["the text refused", (s: string) => sent(s, "text-fails")],
@@ -766,12 +776,13 @@ test("23. send_line orca: one prompt send behind the dialog guard - an observed 
   expect(draft.oui).toBe("> earlier turn\n> old drafthello world\n");
 }, 120000);
 
-// agent_prompt_blocked's own recovery (Part 5/6's cited mechanism (2)):
-// confirmed against the CURRENT screen before it refuses, then finished
-// with the matching recovery - a bare Enter when agy's own paste-collapse
-// marker already shows the kick, --text then Enter when neither does.
-// Genuinely blocked (the screen still shows a dialog phrase) or unreadable
-// keeps the exact same refusal as before.
+// agent_prompt_blocked's own recovery: confirmed against the CURRENT screen
+// before it refuses, then recovered with a bare Enter ONLY when the
+// composer region already evidences the kick (agy's own paste-collapse
+// marker, or a literal match) AND a fresh dialog re-check still agrees.
+// Any other condition - a genuine dialog phrase, an unreadable screen, or
+// no kick evidence at all - keeps the exact same refusal as before,
+// nothing typed or pressed.
 // A composer region needs two rule lines (orcaPending's own requirement) -
 // a bare one-line tail has none, so these are full ruled screens, the same
 // shape OUI's own template renders. L1(RULE): the rule glyph is multi-byte
@@ -797,10 +808,20 @@ test('23. send_line orca: agent_prompt_blocked, the SEND call\'s own gate - conf
   const pasted = OSL(
     "the paste marker already on screen, no dialog phrase: one recovery Enter, confirmed sent",
     0,
-    { err: "", log: OSENT() + OREAD() + OENTER() + SLEPT() + OREAD() },
+    { err: "", log: OSENT() + OREAD() + OSHOW() + OENTER() + SLEPT() + OREAD() },
     { seed: blockedSeed("prompt-blocked-once", (s) => sent(s, "oread", MARKER_PRESENT), (s) => sent(s, "oread-next", MARKER_GONE)) },
   );
   expect({ cmp: pasted.ocmp, ui: pasted.oui }).toEqual({ cmp: "", ui: "" });
+  // The LITERAL kick text already in the composer region (no agy-style
+  // paste marker) earns the same bare-Enter recovery, via kickInRegion's
+  // other branch (orcaPending's own match) - never a retype either.
+  const literal = OSL(
+    "the literal kick text already on screen (no paste marker): one recovery Enter, confirmed sent",
+    0,
+    { err: "", log: OSENT() + OREAD() + OSHOW() + OENTER() + SLEPT() + OREAD() },
+    { seed: blockedSeed("prompt-blocked-once", (s) => sent(s, "oread", RULED(`> ${TEXT}`)), (s) => sent(s, "oread-next", MARKER_GONE)) },
+  );
+  expect({ cmp: literal.ocmp, ui: literal.oui }).toEqual({ cmp: "", ui: "" });
   // Still genuinely blocked: the CURRENT screen itself shows the trust
   // phrase - no recovery attempted, the exact same refusal as before.
   OSL(
@@ -823,7 +844,7 @@ test('23. send_line orca: agent_prompt_blocked, the SEND call\'s own gate - conf
   const stuck = OSL(
     "the paste marker never clears: stranded after the bounded retries, not an open-ended loop",
     1,
-    { err: OSAYS.stranded, log: OSENT() + OREAD() + OENTER() + SLEPT() + PENDING().repeat(2) + OREAD() },
+    { err: OSAYS.stranded, log: OSENT() + OREAD() + OSHOW() + OENTER() + SLEPT() + PENDING().repeat(2) + OREAD() },
     { seed: blockedSeed("prompt-blocked-once", (s) => sent(s, "oread", MARKER_PRESENT)) },
   );
   expect({ cmp: stuck.ocmp, ui: stuck.oui }).toEqual({ cmp: "", ui: "" });
