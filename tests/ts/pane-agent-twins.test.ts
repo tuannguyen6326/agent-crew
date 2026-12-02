@@ -269,11 +269,15 @@ test("backendSendLinePane sends one prompt to a raw pane as the drivers did", ()
   }).t.out]);
   rcs.push([1, same("orca: unobserved, pending for good: 1", { ...line, args: ["h1", "hi"], env: ORCA_, seed: (s) => put(s, "stub/terminal-read.out", screen(`["${R}","❯ hi","${R}"]`)) }).t.out]);
   rcs.push([1, same("orca: a dialog owns the pane: 1, nothing sent", { ...line, args: ["h1", "hi"], env: ORCA_, seed: (s) => put(s, "stub/terminal-show.out", OSHOW('{"agentWait":{"reason":"x"}}')) }).t.out]);
-  rcs.push([1, same("orca: agent_prompt_blocked: 1", {
+  rcs.push([1, same("orca: agent_prompt_blocked, the screen itself still shows a trust phrase: 1", {
     ...line,
     args: ["h1", "hi"],
     env: ORCA_,
-    seed: (s) => (put(s, "stub/terminal-send.out", '{"ok":false,"error":{"code":"agent_prompt_blocked"}}\n'), put(s, "stub/terminal-send.rc", "1\n")),
+    seed: (s) => (
+      put(s, "stub/terminal-send.out", '{"ok":false,"error":{"code":"agent_prompt_blocked"}}\n'),
+      put(s, "stub/terminal-send.rc", "1\n"),
+      put(s, "stub/terminal-read.out", screen('["Do you trust the contents of this project?"]'))
+    ),
   }).t.out]);
   rcs.push([2, same("orca: no receipt: 2", { ...line, args: ["h1", "hi"], env: ORCA_, seed: (s) => put(s, "stub/terminal-send.rc", "1\n") }).t.out]);
   same("orca: no pane", { ...line, args: ["", "hi"], env: ORCA_ });

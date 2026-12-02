@@ -168,18 +168,86 @@ assert_eq "$(sends)" "3" "the prompt send plus two retry Enters, no more"
 rm -f "$FAKE_ORCA/terminals/term1.drop-enters"
 : >"$FAKE_ORCA/terminals/term1.in"
 
-# Orca refuses a prompt into a permission/trust prompt (agent_prompt_blocked,
-# nothing typed - probe 2026-11-17): the dialog verdict, nothing else pressed.
+# agent_prompt_blocked is the SEND call's own gate (Part 5/6's cited
+# mechanism (2), distinct from agentWait's show-sourced one): confirmed
+# against the CURRENT screen first, then recovered - Orca's own refusal
+# message names the route ("a person answers it with separate --text and
+# --enter sends"), and a SEPARATE --text or --enter call is never refused by
+# .prompt-blocked (it only gates a COMBINED --text+--enter call). A screen
+# with neither a dialog phrase nor agy's own paste-collapse marker is the
+# text-absent branch: --text then a separate --enter.
+printf 'ordinary idle composer\n' >"$FAKE_ORCA/terminals/term1.screen"
+touch "$FAKE_ORCA/terminals/term1.prompt-blocked-once"
+: >"$FAKE_ORCA/log"
+: >"$FAKE_ORCA/terminals/term1.in"
+run_backend orca 'backend_send_line o1 "past a transient block"' >/dev/null \
+  || fail "no dialog phrase, no paste marker: the text-absent recovery must land the send"
+assert_contains "$(cat "$FAKE_ORCA/terminals/term1.buf")" "past a transient block" \
+  "the recovered text reaches the transcript"
+assert_no_file "$FAKE_ORCA/terminals/term1.prompt-blocked-once" "the one-shot knob is consumed"
+rm -f "$FAKE_ORCA/terminals/term1.screen"
+: >"$FAKE_ORCA/terminals/term1.in"
+
+# agy's own paste-collapse marker already on screen: the combined send's
+# --text half already landed before its --enter was refused - one recovery
+# Enter finishes it, never a retype. The marker lives in the composer
+# (.in), not a static .screen override, so a real Enter can actually commit
+# it - the same render path orca_composer_pending's own rule-row reading
+# already renders .in through on every read (the LAST TWO rules the region
+# check needs come from the fixed transcript+status rule rows, same as the
+# "ready for input" capture test above).
+printf '[Pasted text #1 1021 chars]' >"$FAKE_ORCA/terminals/term1.in"
+touch "$FAKE_ORCA/terminals/term1.prompt-blocked-once"
+: >"$FAKE_ORCA/log"
+run_backend orca 'backend_send_line o1 "whatever is already pasted"' >/dev/null \
+  || fail "the paste marker already in the composer must earn a bare recovery Enter, not a retype"
+assert_eq "$(grep -c -- '--text' "$FAKE_ORCA/log")" "1" \
+  "only the original combined send carries --text - the recovery is a bare Enter"
+assert_contains "$(cat "$FAKE_ORCA/terminals/term1.buf")" "Pasted text #1 1021 chars" \
+  "the recovery Enter committed the already-pasted marker"
+: >"$FAKE_ORCA/terminals/term1.in"
+
+# Still genuinely blocked: the CURRENT screen itself shows the trust phrase
+# - no recovery attempted, the exact same refusal as before. A PERSISTENT
+# block here (not the one-shot knob): this probes TWO separate calls, and a
+# one-shot would leave the second one unblocked, proving nothing about it.
+printf 'Do you trust the contents of this project?\n' >"$FAKE_ORCA/terminals/term1.screen"
+touch "$FAKE_ORCA/terminals/term1.prompt-blocked"
+: >"$FAKE_ORCA/log"
+: >"$FAKE_ORCA/terminals/term1.in"
+rc=0; err="$(run_backend orca 'backend_send_line o1 "into a trust prompt"' 2>&1 1>/dev/null)" || rc=$?
+assert_eq "$rc" "1" "a trust phrase still showing is refused outright"
+assert_contains "$err" "DIALOG" "the refusal names the dialog"
+assert_eq "$(cat "$FAKE_ORCA/terminals/term1.in")" "" "nothing was typed - no recovery was attempted"
+rc=0; run_backend orca 'backend_send_line_pane term1 "raw into a trust prompt"' 2>/dev/null || rc=$?
+assert_eq "$rc" "1" "the raw-pane send answers the same dialog verdict"
+rm -f "$FAKE_ORCA/terminals/term1.screen" "$FAKE_ORCA/terminals/term1.prompt-blocked"
+
+# A PERSISTENT block (never clears) is still refused in the end: the screen
+# check and the recovery each run once, then the SAME dialog verdict - never
+# an open-ended loop.
+printf 'Do you trust the contents of this project?\n' >"$FAKE_ORCA/terminals/term1.screen"
 touch "$FAKE_ORCA/terminals/term1.prompt-blocked"
 : >"$FAKE_ORCA/log"
 rc=0; err="$(run_backend orca 'backend_send_line o1 "into a trust prompt"' 2>&1 1>/dev/null)" || rc=$?
 assert_eq "$rc" "1" "a refused prompt is the dialog verdict"
 assert_contains "$err" "DIALOG" "the refusal names the dialog"
-assert_eq "$(sends)" "1" "nothing is pressed after the refusal"
-assert_eq "$(cat "$FAKE_ORCA/terminals/term1.in")" "" "nothing was typed"
-rc=0; run_backend orca 'backend_send_line_pane term1 "raw into a trust prompt"' 2>/dev/null || rc=$?
-assert_eq "$rc" "1" "the raw-pane send answers the same dialog verdict"
-rm -f "$FAKE_ORCA/terminals/term1.prompt-blocked"
+rm -f "$FAKE_ORCA/terminals/term1.screen" "$FAKE_ORCA/terminals/term1.prompt-blocked"
+
+# The paste marker never clears (agy itself stuck): the SAME bounded
+# two-retry budget as the ordinary blind path, then STRANDED - never an
+# open-ended loop. A STATIC .screen override (unlike .in) never gets
+# orca_composer_pending's own rule-row auto-wrap, so the region's own two
+# rules are written here by hand.
+printf '> earlier turn\n────────────────────────\n> [Pasted text #1 1021 chars]\n────────────────────────\n? for shortcuts\n' >"$FAKE_ORCA/terminals/term1.screen"
+touch "$FAKE_ORCA/terminals/term1.prompt-blocked-once"
+: >"$FAKE_ORCA/log"
+rc=0; err="$(run_backend orca 'backend_send_line o1 "stuck pasted text"' 2>&1 1>/dev/null)" || rc=$?
+assert_eq "$rc" "1" "a paste marker that never clears is STRANDED, not sent"
+assert_contains "$err" "not acknowledged" "the strand says so"
+assert_eq "$(grep -c -- 'terminal send --terminal term1 --enter --json' "$FAKE_ORCA/log")" "3" \
+  "the recovery Enter plus two retry Enters, no more (the original blocked combined send carries its own --enter too, counted separately)"
+rm -f "$FAKE_ORCA/terminals/term1.screen" "$FAKE_ORCA/terminals/term1.in"
 
 # No parseable envelope: a transport failure is UNVERIFIED and never resent.
 printf 'garbage\n' >"$FAKE_ORCA/terminals/term1.receipt"

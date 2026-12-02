@@ -54,7 +54,10 @@ writeFileSync(join(SLEEPS, "sleep"), `#!/bin/sh\nprintf 'sleep %s\\n' "$*" >>"$S
 // rules, a status row - as JSON the host's jq builds. `send --text` appends
 // the text to the composer (keep-head bytes of it at most; text-fails
 // refuses it; prompt-blocked refuses a `--text --enter` send untyped, as
-// agent_prompt_blocked); an `--enter`, alone or after the text, submits it
+// agent_prompt_blocked, every time; prompt-blocked-once the same but ONE
+// TIME ONLY, self-clearing - a separate `--text` or `--enter` alone is
+// never refused by either, the exact shape orca_prompt_send_pane's own
+// recovery uses); an `--enter`, alone or after the text, submits it
 // into the transcript unless the pane
 // is unfocused (`terminal switch` focuses it), drop-enters still counts, or a
 // popup eats it (the render changes, the text stays); late, norules, onerule,
@@ -106,6 +109,7 @@ case "$1 $2" in
   "terminal send")
     [ ! -e "$d/send-fails" ] || exit 1
     if [ -e "$d/prompt-blocked" ] && [ "$5 $7" = "--text --enter" ]; then printf '{"ok":false,"error":{"code":"agent_prompt_blocked"}}\\n'; exit 1; fi
+    if [ -e "$d/prompt-blocked-once" ] && [ "$5 $7" = "--text --enter" ]; then rm -f "$d/prompt-blocked-once"; printf '{"ok":false,"error":{"code":"agent_prompt_blocked"}}\\n'; exit 1; fi
     if [ -e "$d/oui-$4" ]; then
       if [ "$5" = --text ]; then
         [ ! -e "$d/text-fails" ] || exit 1
@@ -698,6 +702,7 @@ const L1 = (t: string): string => Buffer.from(t).toString("latin1");
 const OSHOW = (h = "h1"): string => `orca terminal show --terminal ${h} --json\n`;
 const OREAD = (h = "h1"): string => `orca terminal read --terminal ${h} --limit 15 --screen --json\n`;
 const OENTER = (h = "h1"): string => `orca terminal send --terminal ${h} --enter --json\n`;
+const OTEXTONLY = (t = TEXT, h = "h1"): string => `orca terminal send --terminal ${h} --text ${t} --json\n`;
 // The dialog guard, then the one prompt send.
 const OSENT = (t = TEXT, h = "h1"): string => OSHOW(h) + `orca terminal send --terminal ${h} --text ${t} --enter --wait-submit 3 --json\n`;
 // A pending check's read that finds the text still in the composer, then the
@@ -732,8 +737,18 @@ test("23. send_line orca: one prompt send behind the dialog guard - an observed 
   const lost = OSL("unobserved, every Enter dropped: two retry Enters, then NOT confirmed", 1, { err: OSAYS.stranded, log: OSENT() + PENDING().repeat(2) + OREAD() }, { seed: and(OUI, (s) => sent(s, "drop-enters", "99")) });
   expect({ cmp: lost.ocmp, ui: lost.oui }).toEqual({ cmp: "hello world", ui: "> earlier turn\n" });
   OSL("the stranded line, the caller's stderr dropped: silent", 1, { err: "" }, { seed: and(OUI, (s) => sent(s, "drop-enters", "99")), io: { stdout: "inherit", stderr: "ignore" } });
-  const refused = OSL("agent_prompt_blocked: the dialog's verdict, nothing typed or pressed", 1, { err: OSAYS.dialog, log: OSENT() }, { seed: and(OUI, (s) => sent(s, "prompt-blocked")) });
-  expect({ cmp: refused.ocmp, ui: refused.oui }).toEqual({ cmp: "", ui: "> earlier turn\n" });
+  // agent_prompt_blocked is the SEND call's own gate (Part 5/6's cited
+  // mechanism (2)): confirmed against the CURRENT screen, then recovered -
+  // Orca's own refusal message names the route ("a person answers it with
+  // separate --text and --enter sends"). OUI's own screen shows neither a
+  // dialog phrase nor a paste marker, so the text-absent branch fires here.
+  const refused = OSL(
+    "agent_prompt_blocked: no dialog phrase, no paste marker on screen - recovered via a separate --text then --enter, sent",
+    0,
+    { err: "", log: OSENT() + OREAD() + OTEXTONLY() + OENTER() + SLEPT() + OREAD() },
+    { seed: and(OUI, (s) => sent(s, "prompt-blocked")) },
+  );
+  expect({ cmp: refused.ocmp, ui: refused.oui }).toEqual({ cmp: "", ui: "> earlier turn\n> hello world\n" });
   const guarded = OSL("a dialog at the guard: refused before the send", 1, { err: OSAYS.dialog, log: OSHOW() }, { seed: and(OUI, (s) => sent(s, "show", WAITING)) });
   expect(guarded.ocmp).toBe("");
   OSL("the dialog, the caller's stderr dropped: silent", 1, { err: "" }, { seed: and(OUI, (s) => sent(s, "show", WAITING)), io: { stdout: "inherit", stderr: "ignore" } });
@@ -750,6 +765,69 @@ test("23. send_line orca: one prompt send behind the dialog guard - an observed 
   const draft = OSL("a claude meta and a draft: the text lands after the draft", 0, { log: OSENT() + OREAD() }, { seed: and(OUI, CLAUDE, (s) => sent(s, "ocmp-h1", "old draft")) });
   expect(draft.oui).toBe("> earlier turn\n> old drafthello world\n");
 }, 120000);
+
+// agent_prompt_blocked's own recovery (Part 5/6's cited mechanism (2)):
+// confirmed against the CURRENT screen before it refuses, then finished
+// with the matching recovery - a bare Enter when agy's own paste-collapse
+// marker already shows the kick, --text then Enter when neither does.
+// Genuinely blocked (the screen still shows a dialog phrase) or unreadable
+// keeps the exact same refusal as before.
+// A composer region needs two rule lines (orcaPending's own requirement) -
+// a bare one-line tail has none, so these are full ruled screens, the same
+// shape OUI's own template renders. L1(RULE): the rule glyph is multi-byte
+// UTF-8 and `sent()` writes its body latin1 - byte-as-char first, exactly
+// like the file's own existing ${R} usage below.
+const RULED_R = L1(RULE);
+const RULED = (composer: string): string => `{"ok":true,"result":{"terminal":{"tail":["> earlier turn","${RULED_R}","${composer}","${RULED_R}","? for shortcuts"]}}}\n`;
+const MARKER_PRESENT = RULED("> [Pasted text #1 1021 chars]");
+const MARKER_GONE = RULED("> ");
+const DIALOG_SCREEN = RULED("Do you trust the contents of this project?");
+const blockedSeed =
+  (show = "prompt-blocked-once", ...more: ((s: string) => void)[]) =>
+  (s: string): void => {
+    pane(s, "x", "h1 tab1\n");
+    sent(s, show);
+    for (const f of more) f(s);
+  };
+
+test('23. send_line orca: agent_prompt_blocked, the SEND call\'s own gate - confirmed against the CURRENT screen, then recovered ("a person answers it with separate --text and --enter sends")', () => {
+  // agy's own paste-collapse marker already on screen: the combined send's
+  // --text half landed before its --enter was refused - one recovery Enter
+  // finishes it.
+  const pasted = OSL(
+    "the paste marker already on screen, no dialog phrase: one recovery Enter, confirmed sent",
+    0,
+    { err: "", log: OSENT() + OREAD() + OENTER() + SLEPT() + OREAD() },
+    { seed: blockedSeed("prompt-blocked-once", (s) => sent(s, "oread", MARKER_PRESENT), (s) => sent(s, "oread-next", MARKER_GONE)) },
+  );
+  expect({ cmp: pasted.ocmp, ui: pasted.oui }).toEqual({ cmp: "", ui: "" });
+  // Still genuinely blocked: the CURRENT screen itself shows the trust
+  // phrase - no recovery attempted, the exact same refusal as before.
+  OSL(
+    "the screen still shows a trust phrase: refused outright, no recovery attempted",
+    1,
+    { err: OSAYS.dialog, log: OSENT() + OREAD() },
+    { seed: blockedSeed("prompt-blocked-once", (s) => sent(s, "oread", DIALOG_SCREEN)) },
+  );
+  // The confirming screen read itself fails: still unconfirmed, still
+  // refused - never a blind recovery Enter.
+  OSL(
+    "the screen read itself fails: still refused, never a blind recovery Enter",
+    1,
+    { err: OSAYS.dialog, log: OSENT() + OREAD() },
+    { seed: blockedSeed("prompt-blocked-once") },
+  );
+  // The paste marker never clears (agy itself stuck): the SAME bounded
+  // two-retry budget as the ordinary blind path, then STRANDED - never an
+  // open-ended loop.
+  const stuck = OSL(
+    "the paste marker never clears: stranded after the bounded retries, not an open-ended loop",
+    1,
+    { err: OSAYS.stranded, log: OSENT() + OREAD() + OENTER() + SLEPT() + PENDING().repeat(2) + OREAD() },
+    { seed: blockedSeed("prompt-blocked-once", (s) => sent(s, "oread", MARKER_PRESENT)) },
+  );
+  expect({ cmp: stuck.ocmp, ui: stuck.oui }).toEqual({ cmp: "", ui: "" });
+}, 60000);
 
 test("24. send_line orca: an unobserved text is checked pending between the composer's rules - up to two retry Enters, each behind the dialog guard; a dialog refuses, 1", () => {
   const popups = (n: string) => and(OUI, (s) => sent(s, "popups", n));

@@ -2699,17 +2699,67 @@ export function orcaVerb(fn: BackendFn, args: string[], io: VerbIo, say: (b: Buf
 const PROMPT_VERDICT =
   'if .ok == true then (if .result.send.prompt.observation == "supported" then "seen" else "blind" end) elif .error.code == "agent_prompt_blocked" then "blocked" else "failed" end';
 
+// Orca's own agent-trust-workspace/agent-interactive-prompt match (cited:
+// out/main/chunks/blocked-text-layer-BNX6NuH2.js's $e(), reached off
+// readTailBlockedReason in terminal-delivery-refusal-a8A_0uiw.js) scans the
+// pane's ACCUMULATED tailBuffer windowed to its last 12 non-blank lines, not
+// the live screen; Orca's own cross-check against the rendered screen
+// (main-runtime.js's itn()/rtn()) only runs once the pane has gone
+// output-quiet for quiescenceMs=3e3 - a pane a concurrent judge pane keeps
+// busy can starve that check indefinitely, so a "source":"prompt-text"
+// agentWait (on a show, OR on a terminal send's own agent_prompt_blocked
+// refusal below - the identical staleness, a separate gate) can keep naming
+// a dialog long after it was answered and scrolled off. A "hook" or "title"
+// sourced agentWait is Orca's own direct read of the agent's own signal,
+// trusted as-is, unchanged.
+const DIALOG_LIVE = /do you trust|trust this|trusted workspace/;
+// agy's TUI collapses a bracket-pasted prompt into this placeholder (LIVE
+// evidence, Part 6: the combined --text --enter send's own --text half
+// already lands even when agent_prompt_blocked refuses the trailing Enter -
+// the composer shows this, not the literal kick text, so orcaPending's own
+// literal-substring match never sees it).
+const PASTED_TEXT = /\[Pasted text #\d+ \d+ chars\]/;
+
 // orca_prompt_send_pane's twin: the dialog guard (3), then ONE `terminal send
 // --text --enter --wait-submit 3` whose envelope is read whatever orca's
-// status - seen 0, blocked 3, anything but blind 2 - and for blind, while the
-// text sits pending, up to two retry Enters, each behind the dialog guard and
-// followed by a settle; still pending after both, 1.
+// status - seen 0, anything but blind or blocked 2 - and for blind, while
+// the text sits pending, up to two retry Enters, each behind the dialog
+// guard and followed by a settle; still pending after both, 1. A "blocked"
+// verdict (orca's own agent_prompt_blocked, the SEND call's own gate, not a
+// show) is confirmed against the CURRENT screen first (DIALOG_LIVE above):
+// a phrase genuinely showing, or an unreadable screen, is the SAME refusal
+// as before. Otherwise - Orca's own agent_prompt_blocked message names the
+// route: "a person answers it with separate --text and --enter sends" - the
+// combined call's --text half already landed (PASTED_TEXT, or a literal
+// orcaPending match); finish the submit with the matching recovery (a bare
+// --enter, or --text then --enter if neither shows), then confirm the same
+// way orcaPending already does, bounded to two retries - still pending
+// after both, 1, exactly like the ordinary blind path below. Every
+// non-blocked send path (seen/blind and their own retry loop) is untouched,
+// byte-identical for every harness.
 export function orcaPromptSend(h: string, text: string, stdin: "inherit" | "ignore", stderr: "inherit" | "ignore"): number {
   if (orcaDialog(h)) return 3;
   const out = capturedText(stage(["orca", "terminal", "send", "--terminal", h, "--text", text, "--enter", "--wait-submit", "3", "--json"], stdin, "pipe", "ignore").out);
   const verdict = capturedText(jqOver(["-r", PROMPT_VERDICT], out, "pipe", "ignore").out);
   if (verdict === "seen") return 0;
-  if (verdict === "blocked") return 3;
+  if (verdict === "blocked") {
+    const screen = orcaScreen(h);
+    if (screen === null || DIALOG_LIVE.test(screen.toLowerCase())) return 3;
+    const region = composerRegion(screen);
+    if (region !== null && PASTED_TEXT.test(region)) orcaJson(["terminal", "send", "--terminal", h, "--enter"], stdin);
+    else {
+      orcaJson(["terminal", "send", "--terminal", h, "--text", text], stdin);
+      orcaJson(["terminal", "send", "--terminal", h, "--enter"], stdin);
+    }
+    settle(stderr);
+    for (let retries = 0; orcaKickPending(h, text); retries++) {
+      if (retries >= 2) return 1;
+      if (orcaDialog(h)) return 3;
+      orcaJson(["terminal", "send", "--terminal", h, "--enter"], stdin);
+      settle(stderr);
+    }
+    return 0;
+  }
   if (verdict !== "blind") return 2;
   for (let retries = 0; orcaPending(h, text); retries++) {
     if (retries >= 2) return 1;
@@ -2733,32 +2783,76 @@ function orcaScreen(h: string): string | null {
   return r.status === 0 ? capturedText(r.out) : null;
 }
 
+// -rs (slurp): orcaJson's own capture can hold several concatenated JSON
+// documents (one per orca write) whose LAST one decides, as orcaJson's own
+// ".ok == true" check already reads it (PROMPT_VERDICT's own comment above);
+// an un-slurped `-r` here would print one line per document instead.
+const AGENT_WAIT_VERDICT =
+  '(if length == 0 then null else .[-1] end) as $d | ($d.result.terminal.agentWait) as $w | if $w == null then "clear" elif (($w | type) == "object" and $w.source == "prompt-text") then "prompt-text" else "dialog" end';
+
 // orca_pane_dialog's twin: a show the runtime answered whose agentWait is
-// not null. A read, so "ignore" (orcaScreen's note above).
+// not null - except a "prompt-text"-sourced one is also confirmed against
+// the CURRENT screen first (DIALOG_LIVE above): still visible, still a
+// dialog; an unreadable screen still counts as a dialog too, never a blind
+// Enter. A read, so "ignore" (orcaScreen's note above).
 function orcaDialog(h: string): boolean {
   const show = orcaJson(["terminal", "show", "--terminal", h], "ignore");
-  return show !== null && jqOver(["-e", ".result.terminal.agentWait != null"], show, "ignore", "ignore").status === 0;
+  if (show === null) return false;
+  const verdict = capturedText(jqOver(["-rs", AGENT_WAIT_VERDICT], show, "pipe", "ignore").out);
+  if (verdict !== "prompt-text") return verdict === "dialog";
+  const screen = orcaScreen(h);
+  return screen === null || DIALOG_LIVE.test(screen.toLowerCase());
 }
 
-// orca_composer_pending's twin: the screen's region between its last two
-// rules (C-locale grep; adjacent rules give sed's reversed range, the second
-// rule) with LFs as spaces and space runs squeezed holds the text's 60-unit
-// head, squeezed alike - cut by characters under a UTF-8 locale, bytes
-// otherwise. The bash ran tr and cut under the caller's locale, where an
-// invalid byte cuts tr's output short; none reaches them - jq writes U+FFFD
-// for one (probed) and the text is a decoded argv - so the twin joins and
-// squeezes the bytes itself.
-function orcaPending(h: string, text: string): boolean {
-  const cap = orcaScreen(h);
-  if (cap === null) return false;
+// The screen's region between its last two rules (adjacent rules give
+// sed's reversed range, the second rule) with LFs as spaces and space runs
+// squeezed - null when no two-rule region exists at all (a screen with no
+// rule structure, an unreadable pane). Any check scoped to "what the
+// composer currently holds" reads THIS, never the raw screen: the
+// committed transcript above the rules can hold the exact same bytes
+// forever after (a submitted line, or - PASTED_TEXT below - its own
+// collapsed placeholder), which a whole-screen check would keep matching
+// long after the text actually left the composer.
+function composerRegion(cap: string): string | null {
   const lines = cap.split("\n");
   const ruled = lines.flatMap((l, i) => (RULE_RUN.test(l) ? [i] : []));
   const r2 = ruled.at(-1);
   const r1 = ruled.at(-2) ?? r2;
-  if (r1 === undefined || r2 === undefined || r1 >= r2) return false;
-  const region = (r2 - r1 > 1 ? lines.slice(r1 + 1, r2) : [lines[r2]!]).map((l) => `${l} `).join("").replace(/ +/g, " ");
+  if (r1 === undefined || r2 === undefined || r1 >= r2) return null;
+  return (r2 - r1 > 1 ? lines.slice(r1 + 1, r2) : [lines[r2]!]).map((l) => `${l} `).join("").replace(/ +/g, " ");
+}
+// orca_composer_pending's twin own squeeze: the text's 60-unit head,
+// squeezed alike - cut by characters under a UTF-8 locale, bytes
+// otherwise. The bash ran tr and cut under the caller's locale, where an
+// invalid byte cuts tr's output short; none reaches them - jq writes
+// U+FFFD for one (probed) and the text is a decoded argv - so the twin
+// joins and squeezes the bytes itself.
+const wantHead = (text: string): string => {
   const flat = text.replace(/\n/g, " ").replace(/ +/g, " ");
-  const want = utf8Locale() ? lat([...flat].slice(0, 60).join("")) : lat(flat).slice(0, 60);
+  return utf8Locale() ? lat([...flat].slice(0, 60).join("")) : lat(flat).slice(0, 60);
+};
+
+// orca_composer_pending's twin: the composer region above holding <text>'s
+// own head.
+function orcaPending(h: string, text: string): boolean {
+  const cap = orcaScreen(h);
+  if (cap === null) return false;
+  const region = composerRegion(cap);
+  if (region === null) return false;
+  const want = wantHead(text);
+  return want !== "" && region.includes(want);
+}
+
+// orca_kick_pending's twin: orcaPending widened for agy's own
+// paste-collapse (PASTED_TEXT above) - one read, still scoped to the
+// composer region, never the whole screen.
+function orcaKickPending(h: string, text: string): boolean {
+  const cap = orcaScreen(h);
+  if (cap === null) return false;
+  const region = composerRegion(cap);
+  if (region === null) return false;
+  if (PASTED_TEXT.test(region)) return true;
+  const want = wantHead(text);
   return want !== "" && region.includes(want);
 }
 

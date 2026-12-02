@@ -457,19 +457,22 @@ backend_capture_orca() { backend_capture_pane_orca "$(orca_pane "$1")" "${2:-40}
 
 orca_submit_pane() { orca_json terminal send --terminal "$1" --enter >/dev/null 2>&1; }
 
-orca_composer_pending() {
-  # orca_composer_pending <pane> <text> - is <text> still sitting UNSUBMITTED
-  # in the pane's composer? The composer is the region between the LAST TWO
-  # horizontal rules of the rendered screen (measured live on a claude TUI:
-  # the transcript echoes a submitted line with the SAME glyph the composer
-  # uses, so text-anywhere is no verdict - only the between-rules region
-  # tells pending from submitted). 0 = pending PROVEN; 1 = not proven - a
-  # screen with no rule structure (another harness's shape, an unreadable
-  # pane) never claims pending, so the caller keeps today's verdict.
-  local pane="$1" text="$2" cap r1 r2 region want
-  # </dev/null: a read never needs the caller's stdin, whatever the caller's
-  # own send calls were asked to inherit.
-  cap="$(backend_capture_pane_orca "$pane" 15 2>/dev/null </dev/null)" || return 1
+# composer_region_of <cap> - echoes <cap>'s region between its LAST TWO
+# horizontal rules (measured live on a claude TUI: the transcript echoes a
+# submitted line with the SAME glyph the composer uses, so text-anywhere is
+# no verdict - only the between-rules region tells pending from submitted);
+# fails (1, nothing echoed) when no such region exists - a screen with no
+# rule structure (another harness's shape, an unreadable pane) never
+# claims one. Any check scoped to "what the composer currently holds" reads
+# THIS, never the whole screen: the committed transcript above the rules
+# can hold the exact same bytes forever after (a submitted line, or -
+# orca_kick_pending below - its own collapsed placeholder), which a
+# whole-screen check would keep matching long after the text actually left
+# the composer. Takes an already-captured screen so a caller needing it for
+# something else too (orca_prompt_send_pane's own dialog-phrase check) pays
+# for only ONE read.
+composer_region_of() {
+  local cap="$1" r1 r2
   # LC_ALL=C + a GROUPED repeat: an interval over the bare 3-byte glyph binds
   # to its LAST byte under a C locale and never matches (measured on this
   # host) - a watcher or hook running with a minimal env would silently
@@ -478,9 +481,26 @@ orca_composer_pending() {
   r2="$(printf '%s\n' "$cap" | LC_ALL=C grep -n '\(─\)\{8,\}' | tail -1 | cut -d: -f1)"
   r1="$(printf '%s\n' "$cap" | LC_ALL=C grep -n '\(─\)\{8,\}' | tail -2 | head -1 | cut -d: -f1)"
   [ -n "$r1" ] && [ -n "$r2" ] && [ "$r1" -lt "$r2" ] || return 1
+  printf '%s\n' "$cap" | sed -n "$((r1 + 1)),$((r2 - 1))p" | tr '\n' ' ' | tr -s ' '
+}
+
+# orca_composer_region <pane> - composer_region_of, reading the pane itself.
+# </dev/null: a read never needs the caller's stdin, whatever the caller's
+# own send calls were asked to inherit.
+orca_composer_region() {
+  local cap
+  cap="$(backend_capture_pane_orca "$1" 15 2>/dev/null </dev/null)" || return 1
+  composer_region_of "$cap"
+}
+
+orca_composer_pending() {
+  # orca_composer_pending <pane> <text> - is <text> still sitting UNSUBMITTED
+  # in the pane's composer (orca_composer_region above)? 0 = pending
+  # PROVEN; 1 = not proven - the caller keeps today's verdict.
+  local pane="$1" text="$2" region want
+  region="$(orca_composer_region "$pane")" || return 1
   # Normalize both sides (the composer soft-wraps long text) and compare a
   # bounded head - enough to identify the steer, immune to wrap points.
-  region="$(printf '%s\n' "$cap" | sed -n "$((r1 + 1)),$((r2 - 1))p" | tr '\n' ' ' | tr -s ' ')"
   want="$(printf '%s' "$text" | tr '\n' ' ' | tr -s ' ' | cut -c1-60)"
   [ -n "$want" ] || return 1
   case "$region" in *"$want"*) return 0 ;; esac
@@ -525,17 +545,73 @@ orca_submit_verified_pane() {
   return 0
 }
 
+# Orca's own agent-trust-workspace/agent-interactive-prompt match (cited:
+# out/main/chunks/blocked-text-layer-BNX6NuH2.js's $e(), reached off
+# readTailBlockedReason in terminal-delivery-refusal-a8A_0uiw.js) scans the
+# pane's ACCUMULATED tailBuffer windowed to its last 12 non-blank lines, not
+# the live screen; Orca's own cross-check against the rendered screen
+# (main-runtime.js's itn()/rtn()) only runs once the pane has gone
+# output-quiet for quiescenceMs=3e3 - a pane a concurrent judge pane keeps
+# busy can starve that check indefinitely. A phrase from this set, found on
+# the CURRENT screen, is the only thing either guard below trusts as a
+# genuinely-showing dialog.
+orca_dialog_live() {
+  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+    *"do you trust"*|*"trust this"*|*"trusted workspace"*) return 0 ;;
+  esac
+  return 1
+}
+
 orca_pane_dialog() {
   # 0 when the runtime reports the pane parked on a human-only prompt
-  # (agentWait non-null); any unreadable answer is NOT a dialog verdict.
-  # </dev/null: a read never needs the caller's stdin.
-  orca_json terminal show --terminal "$1" 2>/dev/null </dev/null \
-    | jq -e '.result.terminal.agentWait != null' >/dev/null 2>&1
+  # (agentWait non-null) - except a "prompt-text"-sourced one is also
+  # confirmed against the CURRENT screen first (orca_dialog_live above):
+  # still visible, still a dialog; an unreadable screen still counts as a
+  # dialog too, never a blind Enter. Any unreadable show is NOT a dialog
+  # verdict. </dev/null: a read never needs the caller's stdin.
+  local show verdict screen
+  show="$(orca_json terminal show --terminal "$1" 2>/dev/null </dev/null)" || return 1
+  # -s (slurp): orca_json's own capture can hold several concatenated JSON
+  # documents whose LAST one decides, as orca_json's own "ok == true" check
+  # already reads it - an un-slurped read here would print one line per
+  # document instead.
+  verdict="$(jq -rs '(if length == 0 then null else .[-1] end) as $d
+    | ($d.result.terminal.agentWait) as $w
+    | if $w == null then "clear"
+      elif (($w | type) == "object" and $w.source == "prompt-text") then "prompt-text"
+      else "dialog" end' <<<"$show" 2>/dev/null)" || return 1
+  case "$verdict" in
+    clear) return 1 ;;
+    dialog) return 0 ;;
+  esac
+  screen="$(backend_capture_pane_orca "$1" 15 2>/dev/null </dev/null)" || return 0
+  orca_dialog_live "$screen" && return 0
+  return 1
 }
 
 backend_submit_verified_orca() { orca_submit_verified_pane "$(orca_pane "$1")" "${2:-}"; }
 
 orca_focus_pane() { orca_json terminal switch --terminal "$1" >/dev/null 2>&1; }
+
+# orca_composer_pending's own check, widened for agy's own paste-collapse: a
+# bracket-pasted kick shows as "[Pasted text #<n> <bytes> chars]", not the
+# literal text (LIVE evidence, Part 6: the combined send's own --text half
+# already lands even when agent_prompt_blocked refuses the trailing Enter),
+# so the literal-substring match alone never sees it.
+orca_kick_pending() {
+  # orca_composer_pending widened for agy's own paste-collapse (LIVE
+  # evidence, Part 6: the combined send's own --text half already lands
+  # even when agent_prompt_blocked refuses the trailing Enter - the
+  # composer shows this, not the literal kick text) - one read, still
+  # scoped to the composer region, never the whole screen.
+  local pane="$1" text="$2" region want
+  region="$(orca_composer_region "$pane")" || return 1
+  case "$region" in *"[Pasted text #"*"chars]"*) return 0 ;; esac
+  want="$(printf '%s' "$text" | tr '\n' ' ' | tr -s ' ' | cut -c1-60)"
+  [ -n "$want" ] || return 1
+  case "$region" in *"$want"*) return 0 ;; esac
+  return 1
+}
 
 orca_prompt_send_pane() {
   # One Orca prompt delivery (probe on Orca 1.4.259): a recognized
@@ -545,15 +621,43 @@ orca_prompt_send_pane() {
   # deliver twice), 3 a dialog owns the pane.
   # The agentWait guard stays ahead of Orca's own agent_prompt_blocked
   # refusal: that refusal was measured on a trust prompt only, and an Enter
-  # into any other dialog answers it.
-  local pane="$1" text="$2" out verdict retries=0
+  # into any other dialog answers it. A "blocked" verdict is the SEND call's
+  # own gate, not a show - confirmed against the CURRENT screen first
+  # (orca_dialog_live above): a phrase genuinely showing, or an unreadable
+  # screen, is the SAME refusal as before. Otherwise - Orca's own
+  # agent_prompt_blocked message names the route: "a person answers it with
+  # separate --text and --enter sends" - the combined call's --text half
+  # already landed (orca_kick_pending above); finish the submit with the
+  # matching recovery (a bare --enter, or --text then --enter if neither
+  # shows), then confirm the same way, bounded to two retries - still
+  # pending after both, 1, exactly like the ordinary blind path below. Every
+  # non-blocked send path is untouched, byte-identical for every harness.
+  local pane="$1" text="$2" out verdict retries=0 screen region
   orca_pane_dialog "$pane" && return 3
   out="$(orca terminal send --terminal "$pane" --text "$text" --enter --wait-submit 3 --json 2>/dev/null)" || true
   verdict="$(jq -r 'if .ok == true then (if .result.send.prompt.observation == "supported" then "seen" else "blind" end)
     elif .error.code == "agent_prompt_blocked" then "blocked" else "failed" end' <<<"$out" 2>/dev/null)" || true
   case "$verdict" in
     seen) return 0 ;;
-    blocked) return 3 ;;
+    blocked)
+      screen="$(backend_capture_pane_orca "$pane" 15 2>/dev/null </dev/null)" || return 3
+      orca_dialog_live "$screen" && return 3
+      region="$(composer_region_of "$screen")" || region=""
+      case "$region" in
+        *"[Pasted text #"*"chars]"*) orca_json terminal send --terminal "$pane" --enter >/dev/null 2>&1 ;;
+        *)
+          orca_json terminal send --terminal "$pane" --text "$text" >/dev/null 2>&1
+          orca_json terminal send --terminal "$pane" --enter >/dev/null 2>&1 ;;
+      esac
+      sleep "${AC_SEND_SETTLE:-0.4}"
+      while orca_kick_pending "$pane" "$text"; do
+        [ "$retries" -lt 2 ] || return 1
+        orca_pane_dialog "$pane" && return 3
+        orca_submit_pane "$pane" || true
+        sleep "${AC_SEND_SETTLE:-0.4}"
+        retries=$((retries + 1))
+      done
+      return 0 ;;
     blind) ;;
     *) return 2 ;;
   esac
