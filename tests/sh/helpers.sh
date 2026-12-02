@@ -523,9 +523,15 @@ make_fake_orca() {
   #                   answers; absent = Orca's measured receipt (probe
   #                   2026-11-17): observation "supported" for a claude/codex
   #                   <h>.agent, "unsupported" for anything else
-  #   <h>.prompt-blocked  present = a `--text --enter` send is refused with
-  #                   error.code agent_prompt_blocked and types nothing (probe
-  #                   2026-11-17: an agent parked on a trust prompt)
+  #   <h>.prompt-blocked  present = a `--text --enter` COMBINED send is
+  #                   refused with error.code agent_prompt_blocked and types
+  #                   nothing (probe 2026-11-17: an agent parked on a trust
+  #                   prompt), EVERY such send while present - a separate
+  #                   `--text` or `--enter` alone is never refused by this
+  #                   knob, the exact shape orca_prompt_send_pane's own
+  #                   recovery uses
+  #   <h>.prompt-blocked-once  the same ONE TIME ONLY, self-clearing - the
+  #                   live, transient shape (Part 5/6's harness-facts.md)
   #   <h>.agentrow    content = one `worktree ps` agent row (JSON object);
   #                   its paneKey defaults to the "pk-<h>" `show` reports as
   #                   recordedPaneKey (probe 2026-11-17); absent = no row
@@ -833,6 +839,10 @@ case "${2:-}" in
         rm -f "$d/terminals/$term.dialog"
       fi
       printf '{"ok":true,"result":{}}\n'; exit 0
+    fi
+    if [ "$has_text" = 1 ] && [ "$enter" = 1 ] && [ -e "$d/terminals/$term.prompt-blocked-once" ]; then
+      rm -f "$d/terminals/$term.prompt-blocked-once"
+      printf '{"ok":false,"error":{"code":"agent_prompt_blocked","message":"The agent is showing a permission or trust prompt"}}\n'; exit 1
     fi
     if [ "$has_text" = 1 ] && [ "$enter" = 1 ] && [ -e "$d/terminals/$term.prompt-blocked" ]; then
       printf '{"ok":false,"error":{"code":"agent_prompt_blocked","message":"The agent is showing a permission or trust prompt"}}\n'; exit 1
