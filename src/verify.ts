@@ -1800,11 +1800,10 @@ async function main(argv: string[]): Promise<void> {
   S.dataDir = dataDir;
   must(["mkdir", "-p", dataDir, stateDirP]);
 
-  // SCOUT TIMEOUT KNOB: AC_VERIFY_SCOUT_TIMEOUT (validated above when set) >
-  // config/verify-scout-timeout > 900. Only this one AC_VERIFY_* knob gets a
-  // fleet-wide file fallback - a scout lane can be genuinely slow on a large
-  // repo rather than hung, which a single env var cannot fix per fleet; every
-  // other verify timeout stays env-only.
+  // Only this one AC_VERIFY_* knob gets a fleet-wide file fallback - a scout
+  // lane can be genuinely slow on a large repo rather than hung, which a
+  // single env var cannot fix per fleet; every other verify timeout stays
+  // env-only.
   let scoutTimeout = process.env.AC_VERIFY_SCOUT_TIMEOUT || "";
   if (scoutTimeout === "") {
     const savedHome = process.env.AC_HOME;
