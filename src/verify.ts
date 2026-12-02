@@ -14,7 +14,10 @@
 // Every flag refuses an absent or empty value (`<flag> needs a value`), and
 // AC_VERIFY_TIMEOUT, AC_VERIFY_START_TIMEOUT, AC_VERIFY_CORRECTION_TIMEOUT and
 // AC_VERIFY_SCOUT_TIMEOUT must be non-negative integers without leading zeros,
-// both refused before anything is leased.
+// both refused before anything is leased. AC_VERIFY_SCOUT_TIMEOUT alone also
+// falls back to config/verify-scout-timeout when unset (env > file > 900,
+// the same validation, naming the file on a bad value) - every other knob
+// above stays env-only.
 //
 // --profile (qa only): `<bundle>/profile.json` from the immutable runtime bundle
 // the caller compiled before this facade ran. The facade validates and copies
@@ -179,7 +182,8 @@
 // when the provider usage limit stops it (the backstop for what the
 // pre-check could not see; USAGE-LIMIT FALLBACK in the src/pane-agent.ts
 // header) - polls
-// until each lane's ndjson carries a done line or AC_VERIFY_SCOUT_TIMEOUT+60
+// until each lane's ndjson carries a done line or the resolved scout timeout
+// (AC_VERIFY_SCOUT_TIMEOUT, else config/verify-scout-timeout, else 900) + 60
 // runs out, harvests each lane's observations into scouts/<n>.json, writes
 // scouts/lanes.tsv atomically (the pane agent's --await-file, so the
 // reviewer's turn cannot end for good before it) and reaps the lane panes.
@@ -323,6 +327,7 @@ import {
   backendName,
   backendRoute,
   chiefBusyPath,
+  configRead,
   crewBranch,
   die,
   enterCaller,
@@ -1795,6 +1800,28 @@ async function main(argv: string[]): Promise<void> {
   S.dataDir = dataDir;
   must(["mkdir", "-p", dataDir, stateDirP]);
 
+  // SCOUT TIMEOUT KNOB: AC_VERIFY_SCOUT_TIMEOUT (validated above when set) >
+  // config/verify-scout-timeout > 900. Only this one AC_VERIFY_* knob gets a
+  // fleet-wide file fallback - a scout lane can be genuinely slow on a large
+  // repo rather than hung, which a single env var cannot fix per fleet; every
+  // other verify timeout stays env-only.
+  let scoutTimeout = process.env.AC_VERIFY_SCOUT_TIMEOUT || "";
+  if (scoutTimeout === "") {
+    const savedHome = process.env.AC_HOME;
+    process.env.AC_HOME = u8(fleetHome);
+    try {
+      scoutTimeout = configRead("verify-scout-timeout", "");
+    } finally {
+      if (savedHome === undefined) delete process.env.AC_HOME;
+      else process.env.AC_HOME = savedHome;
+    }
+    if (scoutTimeout !== "") {
+      const val = b8(scoutTimeout);
+      if (/[^0-9]/.test(val) || /^0[0-9]/.test(val)) fail(`config/verify-scout-timeout must be a non-negative integer without leading zeros: ${val}`);
+    }
+  }
+  if (scoutTimeout === "") scoutTimeout = "900";
+
   id = `${caller}-verify-${kind}`;
   S.meta = `${stateDirP}/${id}.meta`;
   S.statusFile = `${stateDirP}/${id}.status`;
@@ -2120,7 +2147,7 @@ fix delta touches.`;
             `${scoutDir}/${scoutCount}.ndjson`,
             `${JSON.stringify({ event: "warning", reason: "usage-limit-precheck", message: `${u8(h)} quota pre-check (${quota}) chose the fallback up front - starting ${pane ? "as a pane turn" : "one-shot"} on ${fh}` })}\n`,
           );
-        const cmd = `GIT_OPTIONAL_LOCKS=0 ${paneBin()} ${arm}${fallback} --kind codereview-scout --cwd ${lease} --prompt-file ${scoutPromptFile} --timeout ${b8(process.env.AC_VERIFY_SCOUT_TIMEOUT || "900")} ${preCheck ? ">>" : ">"} ${scoutDir}/${scoutCount}.ndjson 2>&1`;
+        const cmd = `GIT_OPTIONAL_LOCKS=0 ${paneBin()} ${arm}${fallback} --kind codereview-scout --cwd ${lease} --prompt-file ${scoutPromptFile} --timeout ${b8(scoutTimeout)} ${preCheck ? ">>" : ">"} ${scoutDir}/${scoutCount}.ndjson 2>&1`;
         writeOrExit(`${scoutDir}/commands.txt`, `LANE ${scoutCount} (${label}):\n  ${cmd}\n`, "a");
         writeOrExit(`${scoutDir}/run-lanes.sh`, `${cmd} &\necho $! >${scoutDir}/${scoutCount}.pid\n`, "a");
       }
@@ -2214,7 +2241,7 @@ fix delta touches.`;
   // leaves the round's evidence under the name every message gives.
   const child = paneAgent(paneArgs, paneResult);
   if (scoutCount > 0) {
-    S.scout = scoutAwaitThenHarvest(scoutDir, scoutCount, arithValue(b8(process.env.AC_VERIFY_SCOUT_TIMEOUT || "900")) + 60n);
+    S.scout = scoutAwaitThenHarvest(scoutDir, scoutCount, arithValue(b8(scoutTimeout)) + 60n);
   }
 
   await awaitHandle(S.paneEarly, child);

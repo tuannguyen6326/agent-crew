@@ -757,6 +757,15 @@ rc=0; args_err="$(AC_VERIFY_START_TIMEOUT=08 "$BIN/ac-verify.sh" codereview --re
   --family "$family" --caller "$caller" --intent "$intent" --output "$args_out" 2>&1 >/dev/null)" || rc=$?
 assert_eq "$rc" "1" "a knob with a leading zero exits 1 - \$(( )) reads it as octal, and 08 is no octal number"
 assert_contains "$args_err" "ERROR: AC_VERIFY_START_TIMEOUT must be a non-negative integer without leading zeros: 08" "...naming the knob"
+# config/verify-scout-timeout is AC_VERIFY_SCOUT_TIMEOUT's fleet-wide fallback
+# (env > file > 900) and gets the same validation, naming the file instead of
+# the env var so the refusal points at what to fix.
+printf 'abc\n' >"$AC_HOME/config/verify-scout-timeout"
+rc=0; args_err="$(AC_VERIFY_SCOUT_TIMEOUT= "$BIN/ac-verify.sh" codereview --repo "$repo" --ref "$target" --base "$base" \
+  --family "$family" --caller "$caller" --intent "$intent" --output "$args_out" 2>&1 >/dev/null)" || rc=$?
+assert_eq "$rc" "1" "a non-numeric scout-timeout config value exits 1"
+assert_contains "$args_err" "ERROR: config/verify-scout-timeout must be a non-negative integer without leading zeros: abc" "...naming the file"
+rm -f "$AC_HOME/config/verify-scout-timeout"
 assert_no_file "$tree_log" "a refused flag or knob takes no lease"
 assert_no_file "$args_out" "...and publishes nothing"
 
@@ -2946,6 +2955,49 @@ assert_contains "$(cat "$jp")" "Named artifact: $AC_HOME/data/sib-req/plan/repor
 # ends the others' turns mid-pass.
 assert_contains "$(cat "$(dirname "$jp")/scouts/commands.txt")" "run --exec --harness claude" \
   "a claude lane runs one-shot, never as a pane session"
+rm -f "$AC_HOME/config/crew-dispatch.json"
+
+# --- PER-FLEET SCOUT TIMEOUT: config/verify-scout-timeout (env > file > 900) -
+# same "no AC_HOME" production shape as the block just above: a crewmate pane
+# carries no AC_HOME, so the config file must resolve against the fleet home
+# the facade derives from AC_FLEET_STATE alone.
+timeout_family="$scout_family-knob"
+timeout_caller="$timeout_family-implement"
+mkdir -p "$AC_HOME/data/$timeout_caller"
+printf '# Brief\n\n## Inputs\n- Accepted plan: %s/data/sib-req/plan/report.md\n' "$AC_HOME" \
+  >"$AC_HOME/data/$timeout_caller/brief.md"
+cat >"$AC_HOME/config/crew-dispatch.json" <<'EOF'
+{"rules": [{"when": "anything", "use": {"harness": "claude"}}],
+ "panes": {"codereview-scout": {"lanes": [{"harness": "codex", "model": "m"}]}}}
+EOF
+
+printf '1800\n' >"$AC_HOME/config/verify-scout-timeout"
+env -u AC_HOME -u AC_VERIFY_SCOUT_TIMEOUT AC_FLEET_STATE="$AC_HOME/state" \
+  VERIFY_EXPECT_ID="$timeout_caller-verify-codereview" "$BIN/ac-verify.sh" codereview --repo "$repo" --ref "$target" \
+  --family "$timeout_family" --caller "$timeout_caller" --base "$base" --intent "$intent" \
+  --output "$TMP/knob-file.json" >/dev/null 2>&1 || fail "a fleet config scout timeout still produces the reviewer's verdict"
+ksd="$(ls -d "$AC_HOME/data/$timeout_family/verify/codereview"/*/ | newest_round_dir)scouts"
+assert_contains "$(cat "$ksd/commands.txt")" "--timeout 1800" \
+  "config/verify-scout-timeout feeds the lane timeout when the env knob is unset"
+rm -rf "$AC_HOME/data/$timeout_family"
+
+env -u AC_HOME AC_VERIFY_SCOUT_TIMEOUT=5 AC_FLEET_STATE="$AC_HOME/state" \
+  VERIFY_EXPECT_ID="$timeout_caller-verify-codereview" "$BIN/ac-verify.sh" codereview --repo "$repo" --ref "$target" \
+  --family "$timeout_family" --caller "$timeout_caller" --base "$base" --intent "$intent" \
+  --output "$TMP/knob-env.json" >/dev/null 2>&1 || fail "the env-knob round still produces the reviewer's verdict"
+ksd="$(ls -d "$AC_HOME/data/$timeout_family/verify/codereview"/*/ | newest_round_dir)scouts"
+assert_contains "$(cat "$ksd/commands.txt")" "--timeout 5" \
+  "AC_VERIFY_SCOUT_TIMEOUT still wins over config/verify-scout-timeout when both are set"
+rm -rf "$AC_HOME/data/$timeout_family"
+
+rm -f "$AC_HOME/config/verify-scout-timeout"
+env -u AC_HOME -u AC_VERIFY_SCOUT_TIMEOUT AC_FLEET_STATE="$AC_HOME/state" \
+  VERIFY_EXPECT_ID="$timeout_caller-verify-codereview" "$BIN/ac-verify.sh" codereview --repo "$repo" --ref "$target" \
+  --family "$timeout_family" --caller "$timeout_caller" --base "$base" --intent "$intent" \
+  --output "$TMP/knob-default.json" >/dev/null 2>&1 || fail "the default scout timeout round still produces the reviewer's verdict"
+ksd="$(ls -d "$AC_HOME/data/$timeout_family/verify/codereview"/*/ | newest_round_dir)scouts"
+assert_contains "$(cat "$ksd/commands.txt")" "--timeout 900" "absent env and config file keep the 900s default"
+rm -rf "$AC_HOME/data/$timeout_family"
 rm -f "$AC_HOME/config/crew-dispatch.json"
 
 # --- QUOTA PRE-CHECK: a lane's own quota chooses the fallback up front -----

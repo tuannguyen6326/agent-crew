@@ -43,6 +43,7 @@ A dispatched `panes.<kind>` profile in `config/crew-dispatch.json` supersedes th
 | `config/qa-agent` | Harness for an unrouted qa pane; absent = `claude`. Same shape as `codereview-agent` (`AC_FLEET_AGENT_QA`). |
 | `config/qa-model` | Model for an unrouted qa pane; absent = `opus`. A routed `panes.qa.rules[]` selection is passed explicitly by the caller and never combined with this file. |
 | `config/qa-effort` | Effort for an unrouted qa pane; same shape as `codereview-effort` (`AC_FLEET_EFFORT_QA`). |
+| `config/verify-scout-timeout` | Seconds one codereview scout lane may take, for a fleet whose scout lane is genuinely slow rather than hung; absent = 900. Precedence: `AC_VERIFY_SCOUT_TIMEOUT` > this file > 900, same non-negative-integer-without-leading-zeros validation as the env knob, refused by the file's own name before anything is leased. Every other `AC_VERIFY_*` knob stays env-only. Owner: SCOUT TIMEOUT KNOB in the `src/verify.ts` header. |
 | `config/gate-agent` | Second-chief engine for a report routed `second-chief`: a registry harness (default `codex`) or `off`. `off` is read from this file alone and disables the gate (exit 4, never approval). One engine, no fallback. Owner: the `src/gate.ts` header. |
 | `config/gate-model` | Model for the gate judge; absent = the engine default. `AC_GATE_MODEL` overrides per call. |
 | `config/gate-effort` | Effort for the gate judge; absent = the engine default. `AC_GATE_EFFORT` overrides per call. |
@@ -341,7 +342,7 @@ Variables marked "launch line" are set by `ac-spawn.sh` on a crewmate's launch l
 | `AC_VERIFY_TIMEOUT` | 7200 | `ac-verify.sh` pane turn timeout; also sizes the chief busy declaration. |
 | `AC_VERIFY_START_TIMEOUT` | 30 | `ac-verify.sh` pane start deadline. |
 | `AC_VERIFY_LOCK_TIMEOUT` | 10 | `ac-verify.sh` family/kind serialization lock wait. |
-| `AC_VERIFY_SCOUT_TIMEOUT` | 900 | Seconds one code-review scout lane may take; a lane past it is recorded as dropped. |
+| `AC_VERIFY_SCOUT_TIMEOUT` | `config/verify-scout-timeout`, else 900 | Seconds one code-review scout lane may take; a lane past it is recorded as dropped. |
 | `AC_VERIFY_CORRECTION_TIMEOUT` | 900 | Seconds the one correction turn may take when a verdict fails an envelope check. Owner: ONE CORRECTION TURN in the `src/verify.ts` header. |
 | `AC_LEARN_TIMEOUT` | 7200 | `learning` scout pane turn timeout (`ac-learn.sh run`). |
 | `AC_LEARN_START_TIMEOUT` | 30 | `learning` scout pane start deadline. |
