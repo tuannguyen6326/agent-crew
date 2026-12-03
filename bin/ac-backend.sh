@@ -25,8 +25,17 @@
 #                                     would ANSWER it, never submit the
 #                                     text), exit 2 Orca gave no delivery
 #                                     receipt, so whether the text was
-#                                     submitted is unknown; the CALLER
-#                                     decides what each one means
+#                                     submitted is unknown, exit 3 DEFERRED: a
+#                                     FOREIGN draft - composer text that is
+#                                     not this send's own - occupied the
+#                                     composer past config/send-draft-wait's
+#                                     bound; nothing was typed, the text is
+#                                     durably queued (state/.send-queue.<h>,
+#                                     orca_prompt_send_pane's own header in
+#                                     ac-backend-orca.sh) for redelivery on
+#                                     the next send to this id or by the
+#                                     watcher; the CALLER decides what each
+#                                     one means
 #   backend_submit_verified <id>      press Enter, ack by capture-change; the
 #                                     resubmit primitive for callers retrying
 #                                     a stranded line (re-TYPING would append
@@ -52,12 +61,17 @@
 #                                     send_line in that same raw-pane
 #                                     addressing, with the SAME verified-submit
 #                                     semantics and the same status (1
-#                                     stranded or a dialog, 2 no receipt).
-#                                     It prints nothing: the
+#                                     stranded or a dialog, 2 no receipt, 4
+#                                     DEFERRED - unlike backend_send_line's
+#                                     own 3, this one is UNREMAPPED straight
+#                                     off orca_prompt_send_pane's own rc,
+#                                     since this raw-pane surface has no
+#                                     separate "a dialog owns it" status to
+#                                     collide with at 3). It prints nothing: the
 #                                     caller owns the message, because only the
 #                                     caller knows what to call the pane
 #                                     (ac-pane-agent.sh steer names the handle),
-#                                     and the status is how it tells the two
+#                                     and the status is how it tells the
 #                                     failures apart. Fails closed on an empty
 #                                     pane id.
 #   backend_send_key_pane <pane-id> <Enter|Escape|Down|C-c>

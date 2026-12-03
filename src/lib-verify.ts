@@ -163,7 +163,9 @@ export function backendCapturePane(pane: string, lines: string, io: { stdin?: "i
 }
 
 // backend_send_line_pane's twin, routed per call over a raw pane id, silent:
-// no pane 1; one orcaPromptSend of <text>, a dialog (3) answering 1.
+// no pane 1; one orcaPromptSend of <text>, a dialog (3) answering 1, a
+// DEFERRED draft (4) passed through UNCHANGED - this surface has no
+// separate "dialog" status at 4 to collide with.
 export function backendSendLinePane(pane: string, text: string, io: SpawnIo): Ended {
   const b = backendRoute(io.stderr);
   if (b === null) return { status: 1, exited: true };

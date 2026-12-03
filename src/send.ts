@@ -160,6 +160,26 @@
 // 13. backendCall("send_line") - --force (step 9) skips only the
 //     BLOCKED/bare-shell refusals above, never the arrival proof below. A
 //     route refusal is its line, exit 1 (V12); 0 goes on;
+//     3 is DEFERRED: a foreign
+//     draft - composer text that is NOT this send's own - occupied the
+//     target's composer past orcaPromptSend's bounded wait
+//     (config/send-draft-wait, docs/configuration.md); nothing was typed,
+//     and the text is durably queued (state/.send-queue.<handle>/, src/lib.ts
+//     orcaPromptSend's header) for redelivery on the next send to this id or
+//     by the watcher (src/watch.ts's sendQueueFlushAll, once per poll). This
+//     is a DISTINCT outcome, never folded into a refusal: stdout is
+//     `deferred (<record>) to <target>` (takeLastDeferredRecord's name,
+//     omitted only if the queue itself could not be written - the same rare
+//     corner orcaPromptSend's own header documents), exit 3 - never the
+//     ARRIVAL proof below (nothing was submitted to arrive) and never the
+//     status-ledger record either (step 14's own write below never runs for
+//     this call; the record it would have written exists only once the text
+//     actually lands, which a deferring call never witnesses - a kickoff
+//     caller (src/spawn.ts) that gets this must not report its kickoff
+//     delivered, and does not: a bare `sendLine()`/`ee()` call site already
+//     fails on any non-zero status, and `kickoffAcked`'s own "deferred"
+//     outcome (checked before its retry Enter, which would otherwise submit
+//     the draft) never calls the arrival check either.
 //     2 is `ERROR: delivery UNVERIFIED for <id> - the backend gave no delivery
 //     receipt, so the submit was neither confirmed nor refuted (see stderr
 //     above)`;
@@ -228,9 +248,10 @@
 // STDIN BY POSITION (backendCall's comment): the guard and every orca call
 // read the caller's stdin.
 //
-// EXIT: 0 delivered; 1 for every refusal and a route refusal; send_key's own
-// status on the key path; awk's for a deputy lookup that failed; date's for a
-// stamp that failed; 141, silently, when the reader has closed stdout.
+// EXIT: 0 delivered; 1 for every refusal and a route refusal; 3 DEFERRED
+// (step 13) - a distinct, non-error outcome, never folded into 1; send_key's
+// own status on the key path; awk's for a deputy lookup that failed; date's
+// for a stamp that failed; 141, silently, when the reader has closed stdout.
 //
 // ALSO:
 // - BUN ABSENT from PATH: the shim prints `ERROR: required tool not found:
@@ -270,6 +291,7 @@ import {
   STARTED_BIN,
   stateDir,
   statusAppend,
+  takeLastDeferredRecord,
   taskBackend,
   taskMeta,
 } from "./lib.ts";
@@ -332,7 +354,10 @@ function refuted(id: string, sent: string, got: string): never {
   refuse(`arrival REFUTED for ${lat(id)} - sent ${chars(body)} chars, arrived ${chars(got)}: ${shape}`);
 }
 
-function say(line: string): never {
+// code: 0 for every ordinary delivered line (every existing caller); 3 for
+// the one new `deferred to <target>` line - still the one line on stdout,
+// still EPIPE-silent at 141.
+function say(line: string, code = 0): never {
   const b = Buffer.from(`${line}\n`, "latin1");
   try {
     for (let off = 0; off < b.length; ) off += writeSync(1, b, off, b.length - off);
@@ -340,7 +365,7 @@ function say(line: string): never {
     if ((e as { code?: string }).code === "EPIPE") process.exit(141);
     throw e;
   }
-  process.exit(0);
+  process.exit(code);
 }
 
 const { args } = enterCaller(process.argv.slice(2));
@@ -425,6 +450,18 @@ if (rest[0] === "--key") {
   const arrivalStart = Date.now();
   const sent = backendCall("send_line", [id, text], IO);
   if (sent.exited) process.exit(sent.status);
+  if (sent.status === 3) {
+    // DEFERRED: a foreign draft occupied the composer past the bound,
+    // nothing was typed, and the text is durably queued (orcaPromptSend's
+    // own record, named on the ac-backend stderr line above) - redelivered
+    // on the next send to this id or by the watcher. Never the arrival
+    // proof below (nothing was submitted to arrive), never the status-
+    // ledger record either (the record exists for when it DOES land, which
+    // this call does not witness).
+    const rec = takeLastDeferredRecord();
+    const target = subst(backendCall("target", [id], { stdin: "inherit", stdout: "pipe", stderr: "inherit", subshell: true }).out);
+    say(`deferred${rec ? ` (${rec})` : ""} to ${target}`, 3);
+  }
   if (sent.status === 2) die(`delivery UNVERIFIED for ${id} - the backend gave no delivery receipt, so the submit was neither confirmed nor refuted (see stderr above)`);
   if (sent.status !== 0) die(`delivery NOT confirmed for ${id} - the text likely sits stranded in the composer (see stderr above)`);
   verb = "delivered (arrival unverified) to";

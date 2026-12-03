@@ -490,7 +490,11 @@ make_fake_orca() {
   # File-backed fake `orca` CLI - the orca driver's test double. Terminals
   # are files under $FAKE_ORCA/terminals:
   #   <h>.buf         transcript; `terminal read` serves its tail as lines
-  #   <h>.in          composer - `send --text` appends, only `--enter` submits
+  #   <h>.in          composer - `send --text` appends, only `--enter` submits;
+  #                   non-empty, it is ALSO `terminal read`'s own
+  #                   .result.terminal.draft (Orca's real composer draft
+  #                   field) - so a pre-seeded .in before a send_line call is
+  #                   a FOREIGN draft to that gate, deferring it (ac-send.test.sh)
   #   <h>.tab         the tabId minted with the terminal
   #   <h>.title       what `terminal show` reports (the real CLI's title
   #                   tracks the foreground process - a bare shell reports
@@ -824,10 +828,16 @@ case "${2:-}" in
     # orca CLI 1.4.188 - its own help calls the default unsuitable for
     # verifying rendered output). <h>.screen models the rendered surface.
     if [ "$screen" = 1 ] && [ -f "$d/terminals/$term.screen" ]; then src="$term.screen"; fi
+    # Orca's own composer draft field (measured): present with the literal
+    # unsubmitted text whenever <h>.in (the SAME composer `send --text`
+    # writes and `--enter` clears) is non-empty - absent otherwise, exactly
+    # the shape orcaDraft/orca_draft read.
+    draft_field=""
+    [ -s "$d/terminals/$term.in" ] && draft_field=",\"draft\":$(jq -Rs '.' <"$d/terminals/$term.in")"
     if [ "$screen" != 1 ] && [ -f "$d/terminals/$term.screen" ] && [ ! -s "$d/terminals/$term.buf" ]; then
-      printf '{"ok":true,"result":{"terminal":{"status":"%s","tail":[]}}}\n' "$st"; exit 0
+      printf '{"ok":true,"result":{"terminal":{"status":"%s","tail":[]%s}}}\n' "$st" "$draft_field"; exit 0
     fi
-    printf '{"ok":true,"result":{"terminal":{"status":"%s","tail":%s}}}\n' "$st" "$(tail_json "$src" "$limit")"; exit 0 ;;
+    printf '{"ok":true,"result":{"terminal":{"status":"%s","tail":%s%s}}}\n' "$st" "$(tail_json "$src" "$limit")" "$draft_field"; exit 0 ;;
   send)
     [ -f "$d/terminals/$term.buf" ] || { printf '{"ok":false,"error":{"message":"terminal_not_found"}}\n'; exit 1; }
     [ -e "$d/terminals/$term.exited" ] && { printf '{"ok":false,"error":{"message":"terminal_not_writable"}}\n'; exit 1; }
@@ -842,6 +852,18 @@ case "${2:-}" in
     fi
     if [ "$has_text" = 1 ] && [ "$enter" = 1 ] && [ -e "$d/terminals/$term.prompt-blocked-once" ]; then
       rm -f "$d/terminals/$term.prompt-blocked-once"
+      # Whether the --text half lands before the refusal is variable
+      # (orca_prompt_send_pane's own header: it PROBES the screen afterward
+      # rather than assuming either way) - .prompt-blocked-paste names its
+      # own paste-collapse placeholder (agy's measured shape), .prompt-
+      # blocked-landed means the literal text landed, neither (the
+      # default) means nothing did. This is a SIDE EFFECT of THIS send,
+      # never pre-seeded: the draft gate's own leading read runs before any
+      # send is even attempted, so it must see the composer exactly as
+      # empty as it really was at that moment.
+      if [ -s "$d/terminals/$term.prompt-blocked-paste" ]; then cat "$d/terminals/$term.prompt-blocked-paste" >>"$d/terminals/$term.in"
+      elif [ -e "$d/terminals/$term.prompt-blocked-landed" ]; then printf '%s' "$text" >>"$d/terminals/$term.in"
+      fi
       printf '{"ok":false,"error":{"code":"agent_prompt_blocked","message":"The agent is showing a permission or trust prompt"}}\n'; exit 1
     fi
     if [ "$has_text" = 1 ] && [ "$enter" = 1 ] && [ -e "$d/terminals/$term.prompt-blocked" ]; then
