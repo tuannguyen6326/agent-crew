@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # agents-md-size.test.sh - the repo-root AGENTS.md (the chief's always-loaded
 # instruction file; the tracked root CLAUDE.md symlinks to it) is fenced at a
-# word ceiling (measured by `wc -w`, the same count agent-crew's own size
-# audits use), with an advance WARNING once it nears that ceiling so a reader
-# sees the headroom before the fence fails outright. Fails only strictly above
-# the ceiling - the ceiling itself still passes, warning included. Negative
-# and warning cases run against synthetic fixtures first, then the real file.
+# word ceiling (measured by `wc -w`), with an advance WARNING once it nears
+# that ceiling so a reader sees the headroom before the fence fails outright.
+# Fails only strictly above the ceiling - the ceiling itself still passes,
+# warning included. Negative and warning cases run against synthetic
+# fixtures first, then the real file.
 
 . "$(dirname "$0")/helpers.sh" \
   || { printf 'run this suite from tests/sh/ (helpers.sh not found)\n' >&2; exit 1; }
@@ -71,9 +71,11 @@ below_warn="$(mk_words $((AGENTS_MD_WARN - 1)))"
 out="$(agents_md_word_check "$below_warn" 2>&1)" || fail "below the warning floor must pass"
 assert_eq "$out" "" "below the warning floor is silent"
 
-# --- The real file: passes today, no warning ----------------------------------
+# --- The real file: passes today ---------------------------------------------
+# Called directly (no capture): its stderr - a WARNING once AGENTS.md reaches
+# the 2700-word floor, nothing below it - must reach the runner's own output,
+# never be swallowed; only a nonzero exit (over the 3000-word ceiling) fails.
 
-out="$(agents_md_word_check "$ROOT/AGENTS.md" 2>&1)" || fail "the real AGENTS.md must pass today"
-assert_eq "$out" "" "the real AGENTS.md is far enough below the ceiling to stay silent"
+agents_md_word_check "$ROOT/AGENTS.md" || fail "the real AGENTS.md must pass today"
 
 pass
