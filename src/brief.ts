@@ -1162,10 +1162,27 @@ Captain: ${captain}
 ## Deliverable
 
 You owe exactly one artifact next to this brief: ${taskDir}/report.md, a
-handback note whose only required section is \`## Lessons\` - one line per
-durable lesson in your own words, or \`none\` when there genuinely are none.
-This obligation is UNCONDITIONAL: it fires at every ending - \`done:\`,
-\`blocked:\`, \`needs-decision:\`, or \`failed:\` - never only a landed one.
+handback note in this skeleton, in order:
+
+- \`## Intent\` - what the task set out to do, one or two lines.
+- \`## What changed\` - the delivered change (files/behaviour), concise.
+- \`## Verified\` - which tests/checks ran, and why you chose them.
+- \`## Risk\` - what could break, or \`none\`.
+- \`## Not done\` - anything in scope that was NOT delivered, or \`none\`.
+- An after-merge line, exactly \`After merging, the captain must: <actions>\`;
+  with nothing for the captain to do, that line reads exactly
+  \`After merging, the captain must: none\` - the explicit \`none\` is the
+  point, so absence reads as checked, never as forgotten.
+- \`## Lessons\` - one line per durable lesson in your own words, or
+  \`none\` when there genuinely are none.
+
+\`## Lessons\` is the only section of this skeleton that is UNCONDITIONAL:
+it fires at every ending - \`done:\`, \`blocked:\`, \`needs-decision:\`, or
+\`failed:\` - never only a landed one. At a non-\`done:\` ending the sections
+above it report honestly what is known so far - what changed before you
+stopped, what you verified, what could break, what is left, and \`none\` on
+the after-merge line when there is nothing to land yet - never invented
+content to fill a shape you have not earned.
 
 ## Working rules
 
