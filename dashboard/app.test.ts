@@ -3108,6 +3108,29 @@ test("mermaidPass: fence/foreign-block selectors and the data-mmd/data-processed
   expect(src).toContain("data-processed");
 });
 
+// Both CDN loaders used to import a bare `mermaid@11` major-range specifier
+// with no integrity check, so jsdelivr could serve any later 11.x build
+// unverified. Source-text checks only, same reason as mermaidPass above - a
+// script-injecting loader has no pure input/output surface a bun test can
+// drive without a browser.
+test("page.ts's mermaid CDN loader pins an exact version and carries an integrity hash", () => {
+  const src = readFileSync(new URL("./page.ts", import.meta.url), "utf8");
+  const fn = src.slice(src.indexOf("function loadMermaid("), src.indexOf("function postFrames("));
+  expect(fn).not.toMatch(/mermaid@11[/'"]/);
+  expect(fn).toMatch(/mermaid@\d+\.\d+\.\d+\/dist\/mermaid\.min\.js/);
+  expect(fn).toMatch(/integrity\s*=\s*['"]sha384-[A-Za-z0-9+/]+=*['"]/);
+  expect(fn).toContain("crossOrigin");
+});
+
+test("app.ts's /review mermaid CDN loader pins an exact version and carries an integrity hash", () => {
+  const src = readFileSync(new URL("./app.ts", import.meta.url), "utf8");
+  const fn = src.slice(src.indexOf("function loadMermaid("), src.indexOf('addEventListener("DOMContentLoaded", boot)'));
+  expect(fn).not.toMatch(/mermaid@11[/'"]/);
+  expect(fn).toMatch(/mermaid@\d+\.\d+\.\d+\/dist\/mermaid\.min\.js/);
+  expect(fn).toMatch(/integrity\s*=\s*['"]sha384-[A-Za-z0-9+/]+=*['"]/);
+  expect(fn).toContain("crossOrigin");
+});
+
 // Paint guard predicate (dash-review-polish-paint) - artifactPainted only
 // touches document.body: .innerText, .querySelectorAll, and each result's
 // .getBoundingClientRect(). None of that requires a real DOM (bun has no

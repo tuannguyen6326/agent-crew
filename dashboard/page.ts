@@ -3981,13 +3981,31 @@ function dlgKeydown(e){
 // re-rendered or lost, and a fresh selection's un-rendered fences get caught
 // on the same tick that mounts them.
 ${mermaidPass.toString()}
+var mermaidLoad=null;
+function loadMermaid(){
+  // Pinned to one exact release, with an integrity hash over the single-file
+  // bundle (no further chunk fetches an entry-only hash would miss) - bump
+  // the version and this hash together, never one without the other.
+  // A failed load is cached too (never reset to null): postMermaid runs on
+  // every poll tick, so retrying would re-inject a fresh <script> forever.
+  if(mermaidLoad) return mermaidLoad;
+  mermaidLoad=new Promise(function(resolve,reject){
+    var s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js';
+    s.integrity='sha384-EOXBFmc3gx5mb+vn0vPvvGqACToJD24hhacX5Yx+8NUUQrHIle/Qi5Bg9o3zKwW2';
+    s.crossOrigin='anonymous';
+    s.onload=function(){ resolve(window.mermaid); };
+    s.onerror=function(e){ reject(e); };
+    document.head.appendChild(s);
+  });
+  return mermaidLoad;
+}
 function postMermaid(){
   // theme:'dark' + a --surface paper (not /review's hardcoded white) - this
   // reader lives inside the dashboard's own live-themeable chrome, unlike the
   // review iframe's standalone document, so the diagram follows suit instead
   // of sitting as a fixed white card in a dark UI.
-  mermaidPass(function(){ return import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs').then(function(m){ return m.default; }); },
-    'dark', 'background:var(--surface);border:1px solid var(--border);border-radius:8px;margin:12px 0;padding:10px;overflow-x:auto');
+  mermaidPass(loadMermaid, 'dark', 'background:var(--surface);border:1px solid var(--border);border-radius:8px;margin:12px 0;padding:10px;overflow-x:auto');
 }
 
 function postFrames(){
