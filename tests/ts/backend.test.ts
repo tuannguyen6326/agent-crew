@@ -1201,3 +1201,44 @@ test("28. send_line orca: the draft gate excludes the message's OWN text - a pri
   expect(p.o.out).toBe("|rc=0");
   expect(p.t.out).toBe("|rc=0");
 }, 30000);
+
+test("28. send_line orca: a SHORT message is never excluded by a longer foreign draft that merely CONTAINS it (round-2 review finding 2)", () => {
+  // Without the fix (a substring match of the message's own 60-char head
+  // against the draft) sending "yes" while the captain's real draft is
+  // "yes I think we should wait" would match - typing over and SUBMITTING
+  // that draft. Equality of both sides' own head is required instead, so
+  // this must still DEFER, exactly like any other foreign draft.
+  const p = pair(
+    { fn: "send_line", args: ["x", "yes"], env: { ...OQUICK, AC_SEND_DRAFT_WAIT: "0" }, seed: and(OUI, (s) => sent(s, "draft", "yes I think we should wait")) },
+    "a short send text must not match a longer draft that merely contains it",
+  );
+  expect(p.o.out).toBe("|rc=3");
+  expect(p.t.out).toBe("|rc=3");
+}, 30000);
+
+test("28. send_line orca: a .failed record or a stale claiming-<pid> left by a dead claimant never blocks a later send forever (round-2 review finding 1)", () => {
+  // sendQueueHasAny must count only CLAIMABLE records: a .failed record
+  // (a prior flush that may already have typed something) and a stale
+  // <name>.claiming-<pid> (a claimant that died mid-send) can never be
+  // claimed again. Without the fix, either one alone makes the post-wait
+  // "anything still queued" re-check see "still queued" forever, so a
+  // later send with an EMPTY composer gets queued behind them instead of
+  // sent - the captain's new text is deferred for no reason.
+  const { ro, rt } = sharedRoot();
+  for (const [oracle, s] of [[true, ro], [false, rt]] as const) {
+    pane(s, "x", "h1 tab1\n");
+    sent(s, "oui-h1", "> earlier turn\n");
+    sent(s, "ocmp-h1");
+    // no draft file at all - the composer is genuinely empty
+    const qdir = join(s, "home", "state", ".send-queue.h1");
+    mkdirSync(qdir, { recursive: true });
+    writeFileSync(join(qdir, "0000000001.1.000001.claiming-99999.failed"), "an earlier failed record");
+    writeFileSync(join(qdir, "0000000002.1.000002.claiming-88888"), "an orphaned stale claim");
+    const r = step(oracle, s, "send_line", ["x", "third message"]);
+    expect(r.out).toBe("|rc=0");
+    expect(read(join(s, "stub", "oui-h1"))).toBe("> earlier turn\n> third message\n");
+    // both unclaimable leftovers are untouched - never retried, never lost
+    expect(read(join(qdir, "0000000001.1.000001.claiming-99999.failed"))).toBe("an earlier failed record");
+    expect(read(join(qdir, "0000000002.1.000002.claiming-88888"))).toBe("an orphaned stale claim");
+  }
+}, 60000);

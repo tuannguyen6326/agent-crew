@@ -1282,6 +1282,7 @@ async function deliverKickoff(id: string, h: string, prompt: string): Promise<vo
     const ack = await kickoffAcked(id, "/effort ultracode");
     if (ack === "deferred") {
       tell(`WARNING: '/effort ultracode' DEFERRED for ${target(id)} - a foreign draft occupies the composer; nothing was typed, it is durably queued and will be redelivered once the composer clears (the next send to ${id}, or the watcher) - kickoff prompt WITHHELD until then, never --key Enter (that would submit the draft)\n`);
+      kickoffUnverified(id, "ultracode effort deferred (a foreign draft occupies the composer)", "wait for it to redeliver on its own (the next send, or the watcher) - never --key Enter, which would submit the draft");
       return;
     }
     if (ack !== "delivered") {

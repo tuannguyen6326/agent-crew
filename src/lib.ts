@@ -2755,21 +2755,25 @@ function orcaDraft(h: string): string | null {
 
 // Polls orcaDraft up to boundSecs: a foreign draft still there at the bound
 // answers true (the caller defers); no draft, an unreadable one, or one
-// that IS ownText's own head (orcaPending's own wantHead match - the
+// whose OWN head (wantHead, squeeze-normalized) EQUALS ownText's head (the
 // brief's own definition: "a draft is ... text that is NOT the message
 // being sent", never a prior attempt's own kick already sitting there)
 // answers false the FIRST time it is seen, paying no sleep at all - the
 // common case (nothing typed in the composer) is exactly as fast as
-// before this gate existed. boundSecs 0 (a redelivery's own re-check,
-// never a second wait on top of the bound its record already paid once)
-// answers on the one read. ownText "" (flushSendQueue's own pre-check,
-// before it has claimed a record to compare against) never matches.
+// before this gate existed. EQUALITY, never a substring match: round-2
+// review finding 2 - a SHORT ownText (e.g. "yes") would otherwise match
+// any longer captain draft that merely CONTAINS that word anywhere, typing
+// over and submitting a real draft, exactly the harm this gate exists to
+// prevent. boundSecs 0 (a redelivery's own re-check, never a second wait on
+// top of the bound its record already paid once) answers on the one read.
+// ownText "" (flushSendQueue's own pre-check, before it has claimed a
+// record to compare against) never matches.
 function foreignDraftBlocks(h: string, boundSecs: number, stderr: "inherit" | "ignore", ownText = ""): boolean {
   const own = ownText === "" ? "" : wantHead(ownText);
   const deadline = Date.now() + boundSecs * 1000;
   for (;;) {
     const draft = orcaDraft(h);
-    if (!draft || (own !== "" && draft.includes(own))) return false;
+    if (!draft || (own !== "" && wantHead(draft) === own)) return false;
     if (Date.now() >= deadline) return true;
     stage(["sleep", "1"], "ignore", "ignore", stderr);
   }
@@ -2792,10 +2796,15 @@ const sendQueueDir = (sd: string, h: string): string => `${sd}/.send-queue.${h}`
 // A pure filesystem check (never an orca call) so the steady state - nothing
 // ever deferred for this handle - pays NOTHING extra to look: orcaPromptSend
 // below only calls flushSendQueue when this says there is something to
-// flush.
+// flush. Counts only CLAIMABLE records (sendQueueClaimOldest's own filter) -
+// a `.failed` record or a stale `<name>.claiming-<pid>` left by a dead
+// claimant can never be claimed again, so counting it here would make
+// orcaPromptSend's post-wait re-check (below) see "still queued" forever
+// and defer every later send to this handle even once the composer is
+// genuinely empty (round-2 review finding 1).
 function sendQueueHasAny(sd: string, h: string): boolean {
   try {
-    return readdirSync(sendQueueDir(sd, h)).length > 0;
+    return readdirSync(sendQueueDir(sd, h)).some((n) => !n.startsWith(".") && !n.includes(".claiming-") && !n.endsWith(".failed"));
   } catch {
     return false;
   }

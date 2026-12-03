@@ -640,22 +640,29 @@ orca_draft() {
 }
 
 # foreignDraftBlocks's twin: polls orca_draft up to <bound> seconds (0 = one
-# read, no sleep) - "" or a match of <own-text>'s own head (orca_composer_
-# pending's own match - the brief's own definition: a draft is text that is
-# NOT the message being sent, never a prior attempt's own kick already
-# sitting there) the FIRST time it is seen, 1 (not blocking); still a
-# FOREIGN non-empty draft at the bound, 0 (blocking, the caller defers).
-# <own-text> "" (orca_send_queue_flush's own pre-check, before it has
-# claimed a record to compare against) never matches.
+# read, no sleep) - "" or a draft whose OWN head EQUALS <own-text>'s own
+# head (both squeezed the same way - the brief's own definition: a draft is
+# text that is NOT the message being sent, never a prior attempt's own kick
+# already sitting there) the FIRST time it is seen, 1 (not blocking); still
+# a FOREIGN non-empty draft at the bound, 0 (blocking, the caller defers).
+# EQUALITY, never a substring match: round-2 review finding 2 - a SHORT
+# <own-text> (e.g. "yes") would otherwise match any longer captain draft
+# that merely CONTAINS that word anywhere, typing over and submitting a
+# real draft, exactly the harm this gate exists to prevent. <own-text> ""
+# (orca_send_queue_flush's own pre-check, before it has claimed a record to
+# compare against) never matches.
 orca_foreign_draft_blocks() {
-  local pane="$1" bound="$2" own_text="${3:-}" start now draft own
+  local pane="$1" bound="$2" own_text="${3:-}" start now draft own draft_head
   own=""
   [ -z "$own_text" ] || own="$(printf '%s' "$own_text" | tr '\n' ' ' | tr -s ' ' | cut -c1-60)"
   start="$(date +%s)" || start=0
   while :; do
     draft="$(orca_draft "$pane")"
     if [ -z "$draft" ]; then return 1; fi
-    if [ -n "$own" ]; then case "$draft" in *"$own"*) return 1 ;; esac; fi
+    if [ -n "$own" ]; then
+      draft_head="$(printf '%s' "$draft" | tr '\n' ' ' | tr -s ' ' | cut -c1-60)"
+      [ "$draft_head" != "$own" ] || return 1
+    fi
     now="$(date +%s)" || now=$((start + bound))
     [ "$((now - start))" -lt "$bound" ] || return 0
     sleep 1
@@ -690,12 +697,18 @@ ac_send_queue_enqueue() {
 AC_SEND_QUEUE_SEQ=0
 
 # sendQueueHasAny's twin: a pure filesystem check, no orca call - the steady
-# state (nothing ever deferred for this pane) pays nothing to look.
+# state (nothing ever deferred for this pane) pays nothing to look. Counts
+# only CLAIMABLE records (ac_send_queue_claim_oldest's own filter) - a
+# `.failed` record or a stale `<name>.claiming-$$` left by a dead claimant
+# can never be claimed again, so counting it here would make
+# orca_prompt_send_pane's post-wait re-check see "still queued" forever and
+# defer every later send to this pane even once the composer is genuinely
+# empty (round-2 review finding 1).
 ac_send_queue_has_any() {
   local dir
   dir="$(ac_send_queue_dir "$1" "$2")"
   [ -d "$dir" ] || return 1
-  find "$dir" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null | grep -q .
+  find "$dir" -mindepth 1 -maxdepth 1 -type f ! -name '.*' ! -name '*.claiming-*' ! -name '*.failed' -print -quit 2>/dev/null | grep -q .
 }
 
 # sendQueueClaimOldest's twin: the oldest unclaimed record, renamed to its
