@@ -19,4 +19,4 @@ main_plan: <main repository>:<the main plan's repository-relative path>
 
 ## Departures from plan
 
-<Empty at first commit. Every later departure is a dated line added in the same commit as the code that departs.>
+<Empty at first commit. Every later departure is a dated line - what changed and why - added in the same commit as the code that departs, which also updates the sections above to match.>

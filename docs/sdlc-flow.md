@@ -195,7 +195,7 @@ It is committed on the record branch by the record story's execution crewmate be
 
 One execution crewmate per participating repository, briefed as the staged execution stage is.
 Its first commit is that repository's `plan.md`, so the plan is in the branch before any code.
-When implementation departs from the plan, the same commit updates `plan.md`; a plan the diff contradicts is a review finding.
+When implementation departs from the plan, the same commit updates the plan sections it departs from and adds a dated line under `## Departures from plan` naming what changed and why; a plan the diff contradicts, or a plan update with no such line, is a review finding.
 The review round reads `intent.md`, `spec.md` and the repository's `plan.md` as the expected behavior, so a compliance finding cites them.
 Delivery follows the mode the row pins, crew-ship included.
 
@@ -221,7 +221,7 @@ The record PR carries the snapshot and the live document updates together.
 
 - The owning chief writes the accepted `intent.md` beside the family room; the chief itself never writes a project repository.
 - The design crewmate writes each artifact beside its stage report in the family dir and lists it, with its digest, in the report's `## Artifacts` section: the gate hashes only the report, so that list is what binds the artifact to the acceptance. The digest covers every byte but the `status:` line (`grep -v '^status:' <file> | shasum -a 256`), because that line is the one a later owner moves. It commits nothing, because its worktree is pooled and the family branch belongs to the execution crewmate.
-- The execution crewmate of the record branch verifies each artifact against the digest its accepted report lists and runs the local-fact check on the snapshot, sets `status: accepted`, then commits the accepted chain, one commit per artifact in chain order, before any code: the chain is in git before the first line of implementation, and each commit names the stage whose gate accepted its artifact, never the receipt's text. A digest mismatch is a `needs-decision:`, never a commit. After acceptance the only authorized edits are the `status:` line and, on `plan.md`, the `## Departures from plan` section.
+- The execution crewmate of the record branch verifies each artifact against the digest its accepted report lists and runs the local-fact check on the snapshot, sets `status: accepted`, then commits the accepted chain, one commit per artifact in chain order, before any code: the chain is in git before the first line of implementation, and each commit names the stage whose gate accepted its artifact, never the receipt's text. A digest mismatch is a `needs-decision:`, never a commit. After acceptance the only authorized edits are the `status:` line and, on `plan.md`, a departure commit's plan update together with its `## Departures from plan` line.
 - Each execution crewmate of another participating repository commits that repository's `plan.md` first, then its code and tests, on its own crew branch.
 - The QA verifier's report and the release notes are committed by the record story's execution crewmate.
 - Every push and PR follows the row's mode; the captain merges.
@@ -245,7 +245,7 @@ No `intent.md` exists for a change whose room carries no `DECIDED:` naming the m
 
 ### SDLC-AC-03: Accepted before committed
 
-Every artifact on the record branch has a gate receipt or a `DECIDED:` acceptance older than its commit, and its digest with the `status:` line excluded equals the one listed in the accepted report that produced it; the later `## Departures from plan` lines of `plan.md` are the one authorized addition.
+Every artifact on the record branch has a gate receipt or a `DECIDED:` acceptance older than its commit, and its digest with the `status:` line excluded, as first committed, equals the one listed in the accepted report that produced it; the later departure commits of `plan.md`, each updating the plan with a dated `## Departures from plan` line, are the one authorized change.
 
 ### SDLC-AC-04: Chain before code
 
@@ -253,7 +253,7 @@ In every participating repository, every commit of the accepted chain precedes t
 
 ### SDLC-AC-05: Plan sync
 
-A merged diff that departs from `plan.md` carries the plan update in the same commit, or the review round reported the departure.
+A merged diff that departs from `plan.md` carries the plan update and its dated `## Departures from plan` line in the same commit, or the review round reported the departure.
 
 ### SDLC-AC-06: Test plan before build, report after
 

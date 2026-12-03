@@ -751,8 +751,9 @@ the snapshot directory of THIS repository and commit the chain in order on
 \`${branch}\`, one commit per artifact - in a repository that is not the main
 repository, only its own plan at the layout's repository-plan path. Every path
 and file name follows ${sdlcLayout}. A departure from the plan updates the plan
-in the same commit. The review round reads the intent, the spec and this
-repository's plan as the expected behavior.`
+and adds a dated \`## Departures from plan\` line in the same commit. The review
+round reads the intent, the spec and this repository's plan as the expected
+behavior.`
       : "";
 
   // An unwritable data dir is reported by mkdir below in its own words, as the

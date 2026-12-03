@@ -79,10 +79,10 @@ On that branch in YOUR repository, before any code:
    In a participating repository that is not the main repository, the chain is only that repository's `plan.md`.
    Commit message shape: `sdlc(<change>): <artifact> accepted at the <stage> gate` - the stage, never the receipt's or the captain's words.
    In a multi-repo change the record story's execution crewmate commits the chain first and then prints `paused: sdlc chain committed @<sha> - resumes when every code story has landed` and pushes it with `ac-done.sh`: that line is the release checkpoint the chief spawns the code stories on, so no code commit anywhere precedes the committed chain; the chief steers it back (`ac-send`) once the code has landed, for the QA report and the live-document sync.
-   A code story names that chain sha in its first commit message (`sdlc(<change>): plan.md accepted at the plan gate - chain @<sha>`), never inside the accepted plan, whose bytes stay as accepted.
+   A code story names that chain sha in its first commit message (`sdlc(<change>): plan.md accepted at the plan gate - chain @<sha>`), never inside the plan, whose first commit carries the accepted bytes.
 3. Only then IMPLEMENT with TDD, as the brief's working rules say.
 
-Plan sync: when the implementation departs from `plan.md`, the same commit that departs adds a dated line under `## Departures from plan`; a diff that contradicts the plan with no such line is a review finding.
+Plan sync: when the implementation departs from `plan.md`, the same commit that departs updates the plan sections it departs from and adds a dated line under `## Departures from plan` naming what changed and why, so the plan always matches the branch; a diff that contradicts the plan, or a plan update with no such line, is a review finding.
 The review round reads `intent.md`, `spec.md` and your repository's `plan.md` as the expected behavior.
 `status: implemented` is set on `plan.md` in the commit that raises the PR.
 
@@ -96,7 +96,7 @@ The `document` step then syncs the live documents under the layout's `live` dire
 
 ## Never
 
-- Never commit code before the chain in your repository is committed, and never commit an artifact whose digest (status line excluded) differs from the one its accepted report lists; after acceptance the only authorized edits are the `status:` line and, on `plan.md` after its first commit, the `## Departures from plan` section.
+- Never commit code before the chain in your repository is committed, and never commit an artifact whose digest (status line excluded) differs from the one its accepted report lists; after acceptance the only authorized edits are the `status:` line and, on `plan.md` after its first commit, a departure commit's plan update together with its `## Departures from plan` line.
 - Never edit a snapshot that has landed: a landed change directory is never rewritten; a correction is a new change with `based_on`.
 - Never move `status:` on an artifact you do not own at that step.
 - Never infer the main repository or the participating repositories; they come from `intent.md`, which came from the captain.

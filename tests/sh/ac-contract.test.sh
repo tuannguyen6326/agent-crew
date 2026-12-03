@@ -189,6 +189,7 @@ assert_contains "$sdlci" "## SDLC artifact chain" "G4b: the execution brief carr
 assert_contains "$sdlci" "one commit per artifact" "G4b: ... binding the chain-before-code commit order"
 assert_contains "$sdlci" "\`sdlc\` skill seeded in this worktree" "G4b: ... pointing at the seeded skill by name, never by a harness path"
 assert_contains "$sdlci" "sha256" "G4b: ... and binding each artifact to its accepted report's digest"
+assert_contains "$sdlci" "adds a dated \`## Departures from plan\` line in the same commit" "G4b: ... and a departure both updates the plan and logs itself"
 assert_contains "$sdlcd" "## Artifacts" "G4b: the design brief asks for the artifact digest list the gate binds"
 for b in "$sdlcd" "$sdlci"; do
   assert_contains "$b" "references/layout.md" "G4b: every sdlc brief resolves its paths through the skill's layout reference"
