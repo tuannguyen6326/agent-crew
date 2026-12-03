@@ -1,6 +1,6 @@
 ---
 name: task-lifecycle
-description: Chief task mechanics, backlog row to teardown: brief, spawn, supervision, diff review, landing per mode, fail-closed teardown, landing-time learning. Load before briefing, spawning, handling a wake, landing, tearing down or recording learnings.
+description: Chief task mechanics: brief, spawn, supervision, diff review, landing per mode, teardown, landing-time learning. Load before briefing, spawning, handling a wake, landing, tearing down or recording learnings.
 ---
 
 # task-lifecycle
