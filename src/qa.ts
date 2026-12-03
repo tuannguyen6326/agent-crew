@@ -576,7 +576,7 @@
 // defect the pane classed, and store-calibration turns the pairs into a
 // kappa beside the store - the honest measure of how far the pane's defect
 // calls can be trusted, computed from decisions the chief already makes.
-// KNOWLEDGE STORE (qa-knowledge-reuse): per-project, durable, OUTSIDE the
+// KNOWLEDGE STORE: per-project, durable, OUTSIDE the
 // repo clone - $AC_HOME/data/qa-store/<project>/ (project = the repo scope,
 // same key infra containment uses). Layout, owned here:
 //   guide.md      the project TEST GUIDE: how to boot its infra, run its e2e

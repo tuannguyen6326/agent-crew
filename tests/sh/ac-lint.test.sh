@@ -24,7 +24,7 @@ lint() { (cd "$repo" && ./bin/ac-lint.sh "$@"); }
 
 # --- arg handling ---
 grep -q 'Usage: ac-lint.sh' < <(lint -h) || fail "-h prints usage"
-# marker-bounded (repo-deep-review F38): -h must reach the end of its own
+# marker-bounded (F38): -h must reach the end of its own
 # header, not stop mid-list on a stale line-range pin.
 grep -q 'AC_LINT_ALLOW_MISSING' < <(lint -h) || fail "-h must print the full header, not a stale line-pinned prefix"
 rc=0; lint bogus >/dev/null 2>&1 || rc=$?

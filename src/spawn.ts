@@ -243,7 +243,7 @@
 // reads the block first-hand. Emitted only when a profile resolves, so a fleet
 // with no `panes` block leaves this launch line byte-identical.
 // codereview's rung has ONE extra knob, --codereview-rule <number|default>
-// (routed-pane-rules-for-gate-codereview-roomchief,
+// (
 // second round): a routed panes.codereview's rules[] is otherwise unreachable
 // forever - an execution crewmate never gets AC_HOME (see the AC_HOME pin
 // below) and every codereview call chain (ac-verify.sh, ac-ship.sh's
@@ -387,7 +387,7 @@
 // same fail-closed way (status `failed:`, die, trap reaps the window) and
 // warning-only on an UNOBSERVABLE 2. It exists because a spawn once reported
 // SUCCESS - and ac-crew-state.sh said `working: spawned` - over a codex that was
-// already dead at a zsh prompt (live incident, the codex-crewmate
+// already dead at a zsh prompt (live incident, the
 // probe): the pre-kickoff gate saw a healthy pane because the death came after
 // it, and backend_send_line's render-change probe read the kickoff as ACCEPTED
 // because the render changed - by the app DYING. A render-change probe cannot
@@ -467,7 +467,7 @@
 // the id-scoped twin of ac-pane-agent.sh's crewmate_wait_input_ready (that
 // function's COMPOSER-READY OBSERVATION comment is the sibling contract this
 // one mirrors). It requires the SAME two signals together - agent_status=idle
-// (arrives too early alone: repo-knowledge by spawn-cameup-render-readiness
+// (arrives too early alone: repo-knowledge
 // measured claude reading idle at ~340ms while the pane still showed the
 // pre-launch shell frame) AND a non-empty render that stays byte-identical
 // across three one-second reads (a render alone false-greens on codex's trust
@@ -476,8 +476,7 @@
 // backend_capture, never the _pane variants: this arm holds a
 // state/.pane-<id> handle throughout, unlike ac-pane-agent.sh's raw-pane
 // callers. The spawn arm carries no EXITMARK/CRCF (cross-arm warning,
-// repo-knowledge by codereview-verifier-pane-dies-mid-turn-and-never-returns-
-// a-verdict: those belong only to the crewmate ARM ac-pane-agent.sh runs, and
+// repo-knowledge: those belong only to the crewmate ARM ac-pane-agent.sh runs, and
 // this module never touches that file) - its own death signal is
 // backend_harness_up, so the loop re-polls it every tick and fails the SAME
 // way the came-up gate above does (status failed, die, the EXIT trap reaps
@@ -493,7 +492,7 @@
 // budget) bounds the wait and is validated up-front like $settle, so a bad
 // value fails fast before any window is opened.
 // This gate REPLACES only the first of the blind sleep's two jobs (repo-
-// knowledge trap, by spawn-cameup-render-readiness: composer readiness AND
+// knowledge trap, by composer readiness AND
 // letting a launch-time death settle before the came-up gate reads the pane).
 // The existing `sleep "$settle"` calls above are UNCHANGED and still do their
 // own job of letting a death settle before the came-up gate probes the pane -

@@ -216,7 +216,7 @@ fi
 #     below passes. Same shape as F2's PATH shim, keyed on a different path.
 #
 # HOST SAFETY, each measured rather than argued
-# (data/e2-sigkill-regression-test/spec/probes, plus the implement-stage runs):
+# (data//spec/probes, plus the implement-stage runs):
 #   - racer A is signalled ONLY through the job NUMBER captured at its launch.
 #     A bare pid is unsafe even for a process this case forked - the pid of an
 #     exited unwaited child IS reallocated here (96,765 forks, one wrap) - and
@@ -233,7 +233,7 @@ fi
 #     runtime and is FAIL-CLOSED by construction: cannot read it, or it does not
 #     match, means the case does NOT signal and fails loudly instead. Two
 #     measured `ps` facts the gate depends on, and one open question, are
-#     recorded in data/e2-sigkill-regression-test/implement/ (report section 6 +
+#     recorded in data//implement/ (report section 6 +
 #     probes/) rather than asserted here: `-p` is IGNORED when combined with
 #     -e/-A, so `ps -eww -p <pid>` does not filter - it dumps every process, and
 #     nothing may rely on it to select one; and `ps -Eww -p` shows no
@@ -634,8 +634,8 @@ bite() {
   || fail "AC-8 guard is noisy: the script's own usage string is documentation"
 
 # ==== the ledger shape gate in front of the promote ===========================
-# TWO consecutive DISTILL windows died on the same class (learning-1785257205,
-# 2026-07-28, 7/7 revise; learning-1785752132, 2026-08-03, 5/5 revise): a
+# TWO consecutive DISTILL windows died on the same class (
+# 2026-07-28, 7/7 revise; 2026-08-03, 5/5 revise): a
 # records/learnings.md shape learn_ledger_stage cannot reproduce byte-for-byte
 # outside a candidate's own edit, so EVERY per-candidate plan bundled a
 # ledger-wide repair and the maintenance gate correctly refused it as
@@ -692,8 +692,7 @@ assert_eq "$(suite_tasks | wc -l | tr -d ' ')" "0" \
   "the shape gate holds BEFORE the (expensive) suite task is ever started"
 
 # -- (a) NO FALSE POSITIVE: the awkward-but-fine accreted frames -------------
-# repo-knowledge (ac-learn-ledger-transaction-accretes-blank-lines-and-
-# publishes-archives-it-never-creates): these spacings cannot round-trip
+# repo-knowledge: these spacings cannot round-trip
 # through learn_ledger_stage and are canonicalized, not defects - a check
 # that flags them gets switched off, same as the privacy-scrub test this
 # order warns against repeating.

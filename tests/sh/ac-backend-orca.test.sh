@@ -876,7 +876,7 @@ assert_contains "$out" "HOMELESS-ORCA-BUF" \
 rm -f "$AC_HOME/config/backend" "$FAKE_ORCA/terminals/hless.buf" "$FAKE_ORCA/terminals/hless.tab"
 
 # --- orca_worktree_lease: branch source + freshest tip ---------------------------
-# orca-lease-cuts-from-wrong-branch: the lease must cut from the repo's LIVE
+# the lease must cut from the repo's LIVE
 # CHECKOUT branch (never ac_default_branch, which answers a different
 # question) and resolve that branch's FRESHEST tip via ac_freshest_ref (local
 # vs origin, origin wins on true divergence); an explicit override wins over

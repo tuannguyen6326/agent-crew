@@ -159,8 +159,7 @@ grep -q -- "--session-id $sidu" "$(fake_orca_buf t2u)" || fail "the launch line 
 # Per-role pane-agent knobs thread onto the crewmate launch line so its homeless
 # codereview/qa panes can read config/<role>-<knob> (which config/ cannot resolve
 # in a crewmate). Only emitted when the fleet pins them. All THREE knobs per role
-# ride together (captain ruling, routed-pane-rules-for-gate-codereview-
-# roomchief TASK 2): an agent pin whose model/effort stayed behind would let the
+# ride together (captain ruling, TASK 2): an agent pin whose model/effort stayed behind would let the
 # pane compose a model onto a harness the knob did not choose.
 printf 'codex\n' >"$AC_HOME/config/codereview-agent"
 printf 'sonnet\n' >"$AC_HOME/config/codereview-model"
@@ -228,8 +227,7 @@ case "$ppbuf" in *AC_FLEET_PROFILE_LEARNING*) fail "a homed kind needs no thread
 rm -f "$AC_HOME/config/crew-dispatch.json"
 
 # --codereview-rule pins a ROUTED panes.codereview deliberately at spawn time
-# (routed-pane-rules-for-gate-codereview-
-# roomchief: the chief is the only actor ever in a position to judge a `when`
+# (the chief is the only actor ever in a position to judge a `when`
 # clause here, since an execution crewmate never gets AC_HOME). Read back
 # from the REAL launch line, not inferred.
 cat >"$AC_HOME/config/crew-dispatch.json" <<'EOF'
@@ -292,8 +290,7 @@ assert_no_file "$AC_HOME/state/tcr5.meta" "--codereview-rule against an absent p
 assert_fails "$BIN/ac-spawn.sh" --roomchief tcr6 --codereview-rule 1
 assert_no_file "$AC_HOME/state/tcr6-chief.meta" "--codereview-rule on a roomchief promote must die before any meta is written"
 
-# --base-branch requires a plain crew spawn too (orca-lease-cuts-from-wrong-
-# branch): the roomchief/crewdeputy paths both exit before the orca lease
+# --base-branch requires a plain crew spawn too: the roomchief/crewdeputy paths both exit before the orca lease
 # call site, so passing it there would otherwise silently do nothing.
 assert_fails "$BIN/ac-spawn.sh" --roomchief tbb1 --base-branch release
 assert_no_file "$AC_HOME/state/tbb1-chief.meta" "--base-branch on a roomchief promote must die before any meta is written"
@@ -1351,7 +1348,7 @@ assert_no_file "$AC_HOME/state/.pane-t15" "no orphan pane handle survives"
 "$BIN/ac-room.sh" post dem crewchief "spawned dem-review" >/dev/null
 printf 'kind=roomchief\nbackend=orca\n' >"$AC_HOME/state/dem-chief.meta"
 # ac_family_of_id trusts a stage suffix only once its nested brief dir exists
-# (family-of-id-suffix-collision) - a real dem-spec task always has one, since
+# - a real dem-spec task always has one, since
 # ac-brief.sh mkdirs it before any crewmate can commit.
 mkdir -p "$AC_HOME/data/dem/spec"
 printf 'kind=ship\nbackend=orca\n' >"$AC_HOME/state/dem-spec.meta"
@@ -1977,7 +1974,7 @@ rm -f "$AC_HOME/state/ow7.meta"
 git -C "$repo" worktree remove --force "$TMP/ow7-holder"
 git -C "$repo" branch -D crew/ow7 >/dev/null 2>&1
 
-# --base-branch (orca-lease-cuts-from-wrong-branch): an explicit override
+# --base-branch: an explicit override
 # threads from ac-spawn.sh all the way to the orca lease and wins over the
 # repo's live checkout branch (main here).
 git -C "$repo" checkout -qb release
@@ -2193,7 +2190,7 @@ if [ "$(id -u)" != 0 ]; then
   rm -rf "$AC_HOME/data/oep"
 fi
 
-# teardown-keeps-empty-crew-branch-on-orca-base-branch, cause 1: the branch
+# cause 1: the branch
 # drop reads git's own worktree registration, which can still hold a stale
 # entry for a directory that is already gone - whether orca's release raced
 # git's deregistration, or simply never called `git worktree remove` for it.

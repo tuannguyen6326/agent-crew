@@ -526,7 +526,7 @@ touch -t 202601010000 "$INBOX/old-un.json" "$INBOX/old-ln.json"
 out="$("$BIN/ac-remote.sh" gc --days 400 2>"$TMP/gc.err")"
 assert_eq "$out" "" "wider --days window prunes nothing"
 # The "unwoken" advisory that used to live here is GONE (family
-# remote-order-strands-silently-with-no-live-watcher, design decision 3): its
+# design decision 3): its
 # own sign ("no wake in spool + unlinked") could never tell a genuine drain
 # apart from a lost publish, and a pruning verb nobody runs routinely is not a
 # signal anyway. The detector moved to bin/ac-wake-drain.sh's annotate_wakes
@@ -578,7 +578,7 @@ assert_eq "$(jq -r .thread "$INBOX/$orid.json")" "local" "the stash names the lo
 assert_eq "$(jq -r .author "$INBOX/$orid.json")" "captain" "the order is the captain's word"
 assert_eq "$(jq -r .text "$INBOX/$orid.json")" "please harden the widget lock in repo demo" "the text is stashed verbatim"
 assert_contains "$(fleet_wakes)" "remote-order $orid" "order queues the chief's durable wake"
-# A2 (family remote-order-strands-silently-with-no-live-watcher): with no live
+# A2: with no live
 # fleet watcher armed (the ordinary state in this suite), order must not let
 # the solo session read a bare "remote-order <rid>" as proof anything is
 # watching for it - decision 1 keeps publish itself unchanged (still stashed,

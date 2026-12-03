@@ -494,7 +494,7 @@ assert_contains "$out" "no queued wakes" "a non-pid-suffixed claim dir leaves th
 assert_file "$state/.wake-spool-draining.notapid/1.1.000000" "a non-pid-suffixed dir is left alone entirely"
 rm -rf "$state/.wake-spool-draining.notapid"
 
-# F6 (repo-deep-review): a drainer killed between claim (the mv above) and
+# F6: a drainer killed between claim (the mv above) and
 # emit strands its records forever - the enumerators deliberately exclude
 # claim dirs, so no later drain ever revisits one and the dedup marker has
 # already advanced (the wake never re-fires). A drain-start sweep must
@@ -568,7 +568,7 @@ rm -rf "$state/.wake-spool-draining.$BLINDPID"
 reset_state
 sh -c 'exit 0' & DEADPID2=$!; wait "$DEADPID2" 2>/dev/null || true
 # ac_family_of_id trusts a stage suffix only once its nested brief dir exists
-# (family-of-id-suffix-collision) - a real fam1-review task always has one,
+# - a real fam1-review task always has one,
 # since ac-brief.sh mkdirs it before any crewmate can commit.
 mkdir -p "$AC_HOME/data/fam1/review"
 mkdir -p "$state/.wake-spool-draining.$DEADPID2"
@@ -845,7 +845,7 @@ esac
 # membership sources.
 rm -f "$state/scq-t1.meta" "$state/.mock-win-scq-t1"
 # ac_family_of_id trusts a stage suffix only once its nested brief dir exists
-# (family-of-id-suffix-collision) - a real scq-spec task always has one, since
+# - a real scq-spec task always has one, since
 # ac-brief.sh mkdirs it before any crewmate can commit.
 mkdir -p "$AC_HOME/data/scq/spec"
 task_meta scq-spec; : >"$state/.mock-win-scq-spec"

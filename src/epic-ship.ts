@@ -1,5 +1,5 @@
 // epic-ship.ts - the EPIC GATE + 2-PR exit of a branch-recorded epic
-// (epic-branch-mech proposal v2 sections 3.5/3.6):
+// (proposal v2 sections 3.5/3.6):
 // review/QA run per EPIC, and the ask-captain rules are unchanged inside one.
 // The entry is bin/ac-epic-ship.sh (a shim that starts this file through
 // bin/ac-bun.sh); THIS header is the authoritative spec, and
@@ -98,7 +98,7 @@
 //    separating dot never counts, nor does the in-flight dot-prefixed
 //    temp), every match handed to a spawned `ls` whose
 //    success is the answer (an unreadable directory is none):
-//      the epic row pins qa:yes and no crew-qa pass attestation exists for the tip <tip> - run one behavioral round against the BUILT epic branch (crew-qa skill / bin/ac-qa.sh agent --target <tip> ...). Note: a ut coverage row qualifies only against a ship TEST RECEIPT minted at this tip - no story run's SHA can stand in (epic-branch-mech M7)
+//      the epic row pins qa:yes and no crew-qa pass attestation exists for the tip <tip> - run one behavioral round against the BUILT epic branch (crew-qa skill / bin/ac-qa.sh agent --target <tip> ...). Note: a ut coverage row qualifies only against a ship TEST RECEIPT minted at this tip - no story run's SHA can stand in (M7)
 //
 // THE 2-PR EXIT (merged-proof corrected per red-team B1: this fleet's own
 // default merge is SQUASH, under which no epic commit is ever an ancestor of

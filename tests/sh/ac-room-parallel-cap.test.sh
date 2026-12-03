@@ -285,7 +285,7 @@ set -e
 assert_eq "$rc" "0" "both stdout AND stderr closed: an already-durable promote still exits 0 (the tail is truly total)"
 assert_file "$AC_HOME/state/c-n-chief.meta" "both channels closed: the meta is durable and no failure is reported"
 
-# 13b. F22 (repo-deep-review): the cap must count an IN-FLIGHT promote that
+# 13b. F22: the cap must count an IN-FLIGHT promote that
 #      has claimed its id (state/.meta-claims/<fam>-chief/) but has not yet
 #      written its meta - the gap a slow deliver_kickoff (AC_SPAWN_SETTLE)
 #      opens between two concurrent promotes. Deterministically simulated by

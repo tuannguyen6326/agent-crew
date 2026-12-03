@@ -106,7 +106,7 @@ ${UX_BASE}
   .sys .w{ color:var(--warning); } .sys .e{ color:var(--error); }
   .collapse{ background:var(--elev); border:1px solid var(--border); border-radius:4px; padding:6px; color:var(--fg2); display:flex; align-items:center; gap:8px; justify-content:center; }
   .collapse:hover{ border-color:var(--border-strong); }
-  /* Nav drawer trigger + scrim (dash-responsive): hidden at desktop widths,
+ /* Nav drawer trigger + scrim: hidden at desktop widths,
      shown only under the phone breakpoint below - the sidebar itself stays a
      sticky flex item until then. */
   .navtoggle{ display:none; background:var(--elev); border:1px solid var(--border); border-radius:4px; padding:5px 9px; color:var(--fg); font-size:16px; line-height:1; flex:0 0 auto; }
@@ -383,7 +383,7 @@ ${UX_BASE}
     .grid{ grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); }
   }
 
-  /* Phone breakpoint (dash-responsive), the same mark the task-detail rules
+ /* Phone breakpoint, the same mark the task-detail rules
      below already use: the sidebar's fixed 224px rail is what overflows a
      phone viewport, so it leaves flex flow and becomes a drawer instead. */
   @media (max-width:720px){
@@ -475,7 +475,7 @@ ${UX_BASE}
   .bprog i{ display:block; height:100%; background:var(--good); }
   .bprog i.err{ background:var(--error); } .bprog i.stale{ background:var(--stale); }
   .broll{ font-size:11px; color:var(--muted); margin-top:5px; }
-  /* Epic story sub-list (board-epic-story-legibility-v2): a wrapping grid of
+ /* Epic story sub-list: a wrapping grid of
      small state-colored chips - id + icon only, no description/blocked-by text
      - so 9 near-identical rows become one scannable block instead of a column
      that runs off the card. Reuses the EXISTING .badge tokens (the .badge rules above):
@@ -1127,7 +1127,7 @@ function isBlockedStatus(s){ return (s||'').toLowerCase().indexOf('blocked')>=0;
 function isWaitStatus(s){ s=(s||'').toLowerCase(); return s.indexOf('wait')>=0 || s.indexOf('paused')>=0 || s.indexOf('needs-decision')>=0; }
 
 // ===========================================================================
-// DOM morph (dash-poll-scroll primitive, generalized to any container). Writes
+// DOM morph (primitive, generalized to any container). Writes
 // only where the rendered HTML actually changed; a byte-identical subtree is left
 // untouched, so the reader's scroll, selection, focus and iframe identity survive.
 // ===========================================================================
@@ -1565,9 +1565,8 @@ function renderHead(){
   el('page-meta').innerHTML=headMeta(r);
 }
 // "done" means real done, not Done-SECTION membership - a [failed]/
-// [abandoned] row is terminal but not done (same-done-miscount-in-three-more-
-// surfaces). Reuses the bun-tested storyState (board-rollup-and-overlay-
-// count-failed-as-done's fix for the epic rollup) instead of a second marker
+// [abandoned] row is terminal but not done. Reuses the bun-tested storyState
+// instead of a second marker
 // parser; section is fixed 'done' since every line here already comes from
 // the backlog's Done section.
 function realDoneCount(lines){ var n=0; for(var i=0;i<lines.length;i++){ if(storyState(lines[i],'done')==='done') n++; } return n; }
@@ -2156,7 +2155,7 @@ function boardCard(f, line, sectionKey, arts, bd, liveStatus, liveMode, inboxIt)
   var d=composeFamily({ family:f.id, line:line, section:sectionKey, project:'', artifacts:arts, roomEntries:[], children:(bd.childrenOf[f.id]||[]), knowledgeRepos:[], learningsCiteFamily:false });
   // A standalone (non-epic) family's own card carried no state marker at all,
   // so a [failed]/[abandoned] row was indistinguishable from a real success
-  // at the board's top level (same-done-miscount-in-three-more-surfaces). An
+  // at the board's top level. An
   // epic's own line never matches (its head token is [EPIC], not [failed]/
   // [abandoned]) and already has honest rollup+chips, so this reuses the same
   // STORY_ICON/STORY_BADGE vocabulary for free rather than inventing a shape.
@@ -2168,7 +2167,7 @@ function boardCard(f, line, sectionKey, arts, bd, liveStatus, liveMode, inboxIt)
   var chips=''; for(var i=0;i<d.stages.length;i++){ var st=d.stages[i]; chips+='<span class="chipm '+(st.report?'g':'a')+'">'+(st.report?'✓ ':'')+esc(st.stage)+'</span>'; }
   // The bar's FILL is a visual claim too, same as the badge above it: a full
   // green fill for a failed/abandoned family asserts success just as loudly
-  // as the old "done" label did (same-done-miscount-in-three-more-surfaces).
+  // as the old "done" label did.
   // Same d.state, same err/stale vocabulary as the badge - never re-derived.
   var barCls=d.state==='failed'?'err':(d.state==='abandoned'?'stale':'');
   var prog=d.progress.pct>0?'<div class="bprog"><i class="'+barCls+'" style="width:'+d.progress.pct+'%"></i></div>':'';
@@ -3308,7 +3307,7 @@ function pageRecords(){
   return '<div class="md-layout"><div class="md-list" data-listscroll>'+list+'</div>'+viewerHtml()+'</div>';
 }
 
-// ---- Domains (dash-domain-records: crewdomain registry + package panels) ----
+// ---- Domains (crewdomain registry + package panels) ----
 function domainMemberBadge(present){ return present?'<span class="badge ok">present</span>':'<span class="badge warn">missing</span>'; }
 function pageDomains(){
   if(!S.page){ return S.pageFail?stateBox('Domains unavailable','Could not load the crewdomain registry. Retrying.','err'):skeleton(); }
@@ -3964,7 +3963,7 @@ function dlgKeydown(e){
 // ===========================================================================
 // Post-render passes: iframe identity, input value/caret, scroll restore.
 // ===========================================================================
-// Mermaid render pass, shared with /review's iframe overlay - reports-mermaid:
+// Mermaid render pass, shared with /review's iframe overlay -
 // extracted top-level (mermaidPass, lib.ts, alongside readerCss) and
 // interpolated here verbatim, the same toString() sharing readerCss itself
 // established, so a report's mermaid fence renders here the identical way
@@ -3981,13 +3980,31 @@ function dlgKeydown(e){
 // re-rendered or lost, and a fresh selection's un-rendered fences get caught
 // on the same tick that mounts them.
 ${mermaidPass.toString()}
+var mermaidLoad=null;
+function loadMermaid(){
+  // Pinned to one exact release, with an integrity hash over the single-file
+  // bundle (no further chunk fetches an entry-only hash would miss) - bump
+  // the version and this hash together, never one without the other.
+  // A failed load is cached too (never reset to null): postMermaid runs on
+  // every poll tick, so retrying would re-inject a fresh <script> forever.
+  if(mermaidLoad) return mermaidLoad;
+  mermaidLoad=new Promise(function(resolve,reject){
+    var s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js';
+    s.integrity='sha384-EOXBFmc3gx5mb+vn0vPvvGqACToJD24hhacX5Yx+8NUUQrHIle/Qi5Bg9o3zKwW2';
+    s.crossOrigin='anonymous';
+    s.onload=function(){ resolve(window.mermaid); };
+    s.onerror=function(e){ reject(e); };
+    document.head.appendChild(s);
+  });
+  return mermaidLoad;
+}
 function postMermaid(){
   // theme:'dark' + a --surface paper (not /review's hardcoded white) - this
   // reader lives inside the dashboard's own live-themeable chrome, unlike the
   // review iframe's standalone document, so the diagram follows suit instead
   // of sitting as a fixed white card in a dark UI.
-  mermaidPass(function(){ return import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs').then(function(m){ return m.default; }); },
-    'dark', 'background:var(--surface);border:1px solid var(--border);border-radius:8px;margin:12px 0;padding:10px;overflow-x:auto');
+  mermaidPass(loadMermaid, 'dark', 'background:var(--surface);border:1px solid var(--border);border-radius:8px;margin:12px 0;padding:10px;overflow-x:auto');
 }
 
 function postFrames(){
@@ -4281,7 +4298,7 @@ boot();
 </body>
 </html>`;
 
-// "guide" (§4/§8/§9/§12/§13 cited above): the dash-uiux guide is a real
+// "guide" (§4/§8/§9/§12/§13 cited above): the guide is a real
 // external UI/UX guide, not shipped with this repo - verified by matching
 // every cited section number against that document's own headings, not
 // invented.

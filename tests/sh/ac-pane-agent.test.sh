@@ -264,8 +264,7 @@ PATH="$stub:$PATH" HOME="$FAKEHOME" "$BIN/ac-pane-agent.sh" run --cwd "$repo" --
 assert_contains "$(cat "$HDLOG")" "--model sonnet" "--model flag wins over the per-role opus default"
 
 # --- per-role verification AGENT (codereview / qa): default claude -------------
-# The design (routed-pane-rules-for-gate-codereview-
-# roomchief, TASK 2): the SAME rung the model knob occupies, so the harness
+# The design (TASK 2): the SAME rung the model knob occupies, so the harness
 # and its model/effort travel together - never a knob composing a model onto
 # a harness the knob itself did not also choose.
 for k in codereview qa; do
@@ -394,8 +393,8 @@ case "$(cat "$HDLOG")" in *"--model haiku"*) fail "config/codereview-model must 
 rm -f "$AC_HOME/config/codereview-model"
 
 # A ROUTED panes.codereview resolves its MANDATORY default when the caller
-# (this pane agent) passes no selector - captain ruling,
-# routed-pane-rules-for-gate-codereview-roomchief. Before this fix a routed
+# (this pane agent) passes no selector - captain ruling.
+# Before this fix a routed
 # panes.codereview died at emit ("dispatch profile has no harness") because
 # the routed form was gated behind `[ "$k" = qa ]`. Restores the previous
 # config verbatim afterwards - later cases in this file depend on the
@@ -1045,7 +1044,7 @@ assert_contains "$(cat "$XLOG")" "codex exec -s read-only --skip-git-repo-check"
 # ac-pane-agent composes and runs the form from such a cwd without erroring on
 # its own account - the stub does not run codex's real trust-check, so that
 # it also PASSES codex itself is proven separately, by a real gate run
-# (data/gate-codex-rung-broken-by-cwd/spec/).
+# (data//spec/).
 nongit="$TMP/nongit-cwd"; mkdir -p "$nongit"
 : >"$HDLOG"; : >"$HDLOG.cmd"; : >"$XLOG"
 out="$(PATH="$xstub:$PATH" HOME="$FAKEHOME" "$BIN/ac-pane-agent.sh" run --cwd "$nongit" --prompt-file "$pf" --exec --harness codex --kind gate --label g1b)"
@@ -1407,7 +1406,7 @@ assert_contains "$buf" "/pane-agent-tmp-agy/" "agy's own marker dir is a non-hid
 # USAGE-LIMIT FALLBACK on the pane arm: the limit line counts on an ENDED turn
 # (the pane idle, the harness still up) and on a harness that exited with it on
 # screen; either way the lane (itself a pane turn, no --exec) reruns as a PANE
-# turn too on a fallback with the crewmate arm (agy, post crew/agy-pane-arm) -
+# turn too on a fallback with the crewmate arm (agy, post crew/) -
 # never the one-shot form it used to always take. Nothing outside this run
 # tracks the fallback's own pane, so it reaps it too; the stopped PRIMARY pane
 # (term1) is left for the caller, exactly as before.
@@ -1446,7 +1445,7 @@ assert_contains "$(cat "$HDLOG.cmd")" "opencode" "opencode launches through the 
 
 # The per-role AGENT knob resolves a NON-claude harness with NO --harness flag -
 # codereview-agent resolves codex (the design of
-# routed-pane-rules-for-gate-codereview-roomchief TASK 2). Asserted HERE rather
+# TASK 2). Asserted HERE rather
 # than beside its model/effort siblings because only this stub implements the
 # crewmate arm a non-claude harness lands on. Read back off the REAL composed
 # launch line, not the resolver's own reasoning.

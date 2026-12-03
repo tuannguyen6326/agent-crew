@@ -146,7 +146,7 @@
 //   state/*.meta (byte order) whose id's family (familyOfId) or fleet_scope=
 //   is <fam> - membership is authoritative, never an id prefix: an open
 //   `<fam>-*` glob made the distro's own `learning` room wait on an
-//   unrelated `learning-curate-automation` epic, and the stuck demote cost a
+//   unrelated epic, and the stuck demote cost a
 //   --force on a family with nothing unlanded; fleet_scope still catches an
 //   epic story whose id matches no suffix rule.
 // - crewdeputy: `crewdeputy home still has crew in flight:

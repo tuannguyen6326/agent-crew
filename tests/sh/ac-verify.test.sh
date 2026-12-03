@@ -1783,8 +1783,8 @@ assert_no_file "$AC_HOME/state/$VERIFY_EXPECT_ID.meta" "invalid ask-user reaps: 
 assert_eq "$(grep -c '^return ' "$tree_log" || true)" "$((before_returns + 1))" "invalid ask-user reaps: lease returned"
 assert_eq "$(grep -c '^reap-pane ' "$pane_log" || true)" "$((before_reaps + 1))" "invalid ask-user reaps: pane reaped"
 
-# The confirmed cleanup-asymmetry leak (family
-# verify-leaks-pane-tab-lease-on-every-ac_die-path): a plain ac_die reachable
+# The confirmed cleanup-asymmetry leak:
+# a plain ac_die reachable
 # once the pane exists - pane_rc!=0, or a non-ok terminal status
 # (pane_closed/timeout/error) - used to leave the pane, its tab, and the
 # leased worktree orphaned, reclaimed only as a side effect of the NEXT

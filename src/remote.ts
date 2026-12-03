@@ -707,7 +707,7 @@ const metaValue = (file: string, key: string): string => metaGet(file, key).repl
 // winning. STRING equality, never awk's numeric coercion - families "07"
 // and "7" are different keys, each with its own stamp, never reading or
 // deduping against the other's (W37; strict numeric parsing for a knob
-// value, not a key, belongs to bug-rows-numeric-knob-parsing).
+// value, not a key, belongs to).
 export function metaValueAwk(file: string, key: string): string {
   if (!isFile(file)) return "";
   let text: string;

@@ -613,7 +613,7 @@ run_poll >/dev/null 2>&1
 assert_contains "$(cat "$CURL_LOG")" "conversations.history" "expired backoff: polling resumes"
 rm -f "$STATE/.slack-backoff" "$STATE/remote-threads"/*.thread
 
-# --- cwd-independent ac-lib.sh resolution (remote-reply-cwd-resolution) --------
+# --- cwd-independent ac-lib.sh resolution --------
 # Every call above conveniently runs with cwd=$ROOT (run_poll cd's there, and
 # the direct-invocation cases up top do too) - exactly the coincidence that
 # hid this bug: a home hook has no fixed relative path back to the distro and

@@ -53,7 +53,7 @@ out="$(printf '{}' | "$BIN/ac-turnend-guard.sh")" || fail "the reminder must nev
 assert_contains "$out" "/debrief" "RC-5: a drained crewdomain parks exactly as today"
 
 # --- HANDBACK BACKSTOP: a busy turn end must not mask a pending hand-back ----
-# handback-backstop-unreachable: HANDBACK is PERSISTENT while queued wakes, the
+# HANDBACK is PERSISTENT while queued wakes, the
 # standing-coverage remote-poll gap, and a stale watcher beacon are TRANSIENT -
 # so each of those earlier exit-2 sites must carry the HANDBACK line too, or a
 # busy fleet (a wake queued at nearly every turn end, or a beacon continuously
@@ -129,7 +129,7 @@ assert_contains "$out" "nothing is polling" "the standing-coverage reason still 
 assert_contains "$out" "hbsfam" "the HANDBACK line rides alongside standing-coverage too"
 rm -f "$hook" "$state/.session-lock"; rm -rf "$AC_HOME/data/hbsfam"
 
-# --- TRACE: state/.stop-hooks.log (stop-hooks-had-zero-effect-and-leave-no-trace) ---
+# --- TRACE: state/.stop-hooks.log ---
 # Every reachable verdict leaves ONE durable, file-only line: A1-A5 and R1-R4
 # from the row that added this.
 
@@ -176,7 +176,7 @@ rm -rf "$state/.wake-spool"
 
 # R3: the handback field distinguishes NOT OBSERVED (n/a) from OBSERVED EMPTY
 # (none) from OBSERVED NON-EMPTY (the family list) - the exact lesson
-# kickoff-ack-verifies-submission-not-arrival landed (6d3a029): "not observed"
+# landed (6d3a029): "not observed"
 # must never look like "observed negative".
 rm -f "$trace_log"
 hb_room trhbfam

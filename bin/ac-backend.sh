@@ -348,8 +348,8 @@ ac_backend >/dev/null
 #   selector - resolved via `panes.roomchief`; it has NO --rule mechanism at
 #   all today.
 #   Three kinds - gate, codereview, roomchief - may ALSO be ROUTED (`rules` +
-#   a MANDATORY `default`,
-#   routed-pane-rules-for-gate-codereview-roomchief), so this function always
+#   a MANDATORY `default`),
+#   so this function always
 #   resolves the mandatory default for them rather than dying when no
 #   selector is at hand - exactly what a mechanism with no chief in the loop
 #   needs (the system-initiated Learning promote, ac-learn.sh cmd_autoroom, carries

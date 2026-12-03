@@ -410,8 +410,8 @@ seed_skills "$dangle_wt"
 assert_eq "$(git -C "$dangle_wt" status --porcelain)" "" "repaired dangling link leaves no git dirt"
 
 # --- per-harness DESTINATION: codex scans .agents/skills, never .claude/skills -
-# Verified 2026-07-31 with two local renderers, no API call (repo-knowledge
-# multica-research): codex-cli sees .agents/skills ONLY; claude sees
+# Verified 2026-07-31 with two local renderers, no API call:
+# codex-cli sees .agents/skills ONLY; claude sees
 # .claude/skills ONLY. A codex crewmate seeded at the old hardcoded
 # .claude/skills target receives ZERO fleet skills (not zero skills overall -
 # it still sees its system/user/plugin roots - only the fleet layer is

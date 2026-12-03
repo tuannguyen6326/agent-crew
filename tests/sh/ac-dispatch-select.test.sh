@@ -95,7 +95,7 @@ assert_contains "$list" "needs fresh web context" "list shows when clauses"
 assert_contains "$list" "claude/codex (balanced)" "list summarizes balanced rules"
 
 assert_fails "$BIN/ac-dispatch-select.sh" --rule 9
-# repo-deep-review F23: --rule 0 must refuse, not silently resolve jq's
+# F23: --rule 0 must refuse, not silently resolve jq's
 # negative-index wraparound (.rules[-1] = the LAST rule) - the top-level
 # selector is the one path a chief uses for crewmate spawns, and both sibling
 # selectors (--pane qa, --pane <k>) already refuse 0/non-numeric.
@@ -199,7 +199,7 @@ mv "$AC_HOME/config/crew-dispatch.json.tmp" "$AC_HOME/config/crew-dispatch.json"
 assert_fails "$BIN/ac-dispatch-select.sh" --pane qa --list
 
 # --- gate, codereview, roomchief also get the routed `rules` form
-# (routed-pane-rules-for-gate-codereview-roomchief) - but,
+# - but,
 # unlike panes.qa above, `default` is MANDATORY once routed, so a caller that
 # passes no selector resolves it deterministically instead of dying. panes.qa
 # itself stays untouched (asserted above, unaffected by anything below).

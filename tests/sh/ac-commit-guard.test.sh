@@ -3,7 +3,7 @@
 # lease time into the SHARED git-common-dir/hooks. The pre-commit one refuses a
 # crewmate/roomchief commit made in the PRIMARY checkout (the observed 5x
 # failure) - AC1-AC9 + E1 (chain, never clobber) + E2 (fail-open) from
-# data/crewmate-edits-primary-checkout/spec. The commit-msg one refuses an
+# data//spec. The commit-msg one refuses an
 # AGENT co-author trailer (AGENTS.md section 13) and passes everything else,
 # including a verbose-commit diff that merely mentions one.
 #
