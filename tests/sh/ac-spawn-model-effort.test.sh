@@ -125,7 +125,7 @@ assert_contains "$line" "AC_FLEET_SCOPE=fam9" "a scoped spawn carries the family
 # ... and records it ON DISK: the fleet watcher's skip logic reads the crew
 # meta (never the backlog in its hot poll loop) to route a story pane's backup
 # poll to the epic roomchief instead of the fleet
-# (epic-roomchief-watch-only-omits-story-ids).
+#.
 assert_eq "$(awk -F= '$1=="fleet_scope"{print $2}' "$AC_HOME/state/fam9-t1.meta")" fam9 \
   "a scoped spawn records fleet_scope in crew meta"
 "$BIN/ac-teardown.sh" fam9-t1 --force >/dev/null 2>&1
@@ -275,7 +275,7 @@ rm -f "$AC_HOME/config/launch-claude"
 # --- AC_FLEET_HOME_CHECKED / AC_FLEET_PROJECT_CONFIG: ac-spawn.sh resolves the
 # project's pipeline config with its OWN real AC_HOME and hands the answer to
 # the crewmate, which never gets AC_HOME itself
-# (ship-config-and-know-citation-blind-spots) - without this, ac-ship.sh start
+# - without this, ac-ship.sh start
 # cannot resolve a home at all (ac_home refuses an unset AC_HOME), and before
 # it refused it resolved the config-less distro checkout and could never tell
 # that miss apart from a project genuinely installed with none. A PINNED key

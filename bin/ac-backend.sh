@@ -349,7 +349,7 @@ ac_backend >/dev/null
 #   all today.
 #   Three kinds - gate, codereview, roomchief - may ALSO be ROUTED (`rules` +
 #   a MANDATORY `default`,
-#   routed-pane-rules-for-gate-codereview-roomchief), so this function always
+#   ), so this function always
 #   resolves the mandatory default for them rather than dying when no
 #   selector is at hand - exactly what a mechanism with no chief in the loop
 #   needs (the system-initiated Learning promote, ac-learn.sh cmd_autoroom, carries

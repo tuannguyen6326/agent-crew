@@ -178,7 +178,7 @@ assert_file "$room_pointer" "the pointer the overlap check prints is a path that
 # family id plus its IN-FLIGHT story family ids (reusing the epic/story
 # grammar), so its scoped watcher covers the story crewmate panes it owns.
 # Recomputed at each re-arm, so it tracks stories as they start and land
-# (behavior: epic-roomchief-watch-only-omits-story-ids). A NON-epic family
+# (behavior). A NON-epic family
 # (no stories of its own) computes to EXACTLY its family id - byte-identical to
 # the pre-epic single-family arming.
 cat >"$B" <<'EOF'
@@ -222,7 +222,7 @@ assert_contains "$out" "MISSING story line for 1" "validate never takes row 01 f
 [ "$rc" != 0 ] || fail "a map naming a story with no row must exit nonzero"
 
 # Captain hold: `[@held]` refuses to offer a row, even once every blocker
-# lands - the measured bug (brief captain-hold-has-no-machine-representation:
+# lands - the measured bug (brief
 # a live row's dependency list emptied and ac-ready.sh printed
 # READY despite a prose-only captain hold). `[@held]` is neither the
 # dependency token (no blocker id, no STUCK semantics) nor terminal (nothing
@@ -237,7 +237,7 @@ assert_contains "$out" "MISSING story line for 1" "validate never takes row 01 f
 # both read READY. Fixed by scanning every group, not just rp[2].
 # ROUND 3 (roomchief verify probe on 8843ecf): scanning every group on the
 # bare word "held"/"hold" REGRESSED a real, live, unheld row -
-# dash-review-polish - because this grammar's OTHER bracket tags
+# - because this grammar's OTHER bracket tags
 # (`[SLICE ...]`, `[CAPTAIN ORDER LANDED ...]`) carry free-text prose that
 # uses "held"/"hold" as an ordinary English verb ("the guardrail held").
 # Bracket syntax alone cannot distinguish a token from a sentence inside a
@@ -253,7 +253,7 @@ assert_contains "$out" "MISSING story line for 1" "validate never takes row 01 f
 # multi-word - so "held"/"hold" alone in a one-word group is still a hold
 # attempt and needs no sentinel to fail closed. Measured zero false positives
 # against the live ledger's actual one-word bracket groups.
-# ROUND 5 (fold b, captain-hold-has-no-machine-representation-token): rounds
+# ROUND 5 (fold b): rounds
 # 1-4 gave the token no way to be QUOTED - any row, receipt, or documentation
 # line that WRITES `[@held]` (or a mis-typed shape) becomes indistinguishable
 # from the real thing. Fixed by two context signals bracket syntax alone
@@ -310,7 +310,7 @@ EOF
 
 out="$("$BIN/ac-ready.sh")"
 assert_contains "$out" "HELD   heldcampaign" "(b) a held row still appears in the report, labelled HELD"
-# ROUND 7 (task hold-position-rule-has-no-assertion): round 5 made POSITION
+# ROUND 7 (task): round 5 made POSITION
 # decide authority, but no assertion ever forced `positional = 0` red - every
 # existing HELD assertion above matches on the bare `HELD   <id>` prefix,
 # which a genuine hold and a hold_malformed misdiagnosis both share, so

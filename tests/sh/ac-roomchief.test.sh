@@ -234,7 +234,7 @@ assert_contains "$buf" \
 # The arm instruction computes the watch set (its own family + in-flight
 # stories) instead of a bare single-family AC_WATCH_ONLY=$fam, so an epic
 # roomchief's scoped watcher covers its story crewmate panes
-# (epic-roomchief-watch-only-omits-story-ids). The command substitution must
+#. The command substitution must
 # reach the pane LITERAL (the roomchief runs it each re-arm), not be expanded
 # by the spawn.
 assert_contains "$buf" \
@@ -258,7 +258,7 @@ assert_contains "$(cat "$(fake_orca_buf fam1-chief)")" \
 # exit 0's long before the crew path's ac_resolve_profile call, so the
 # dispatch table was UNREACHABLE for a chief. It now consults the KEYED
 # panes.roomchief profile (ac-dispatch-select.sh --pane roomchief), mirroring
-# bin/ac-gate.sh's panes.gate resolution (roomchief-spawn-bypasses-crew-dispatch).
+# bin/ac-gate.sh's panes.gate resolution.
 
 # (1) panes.roomchief present with a harness -> that harness wins, with NO
 # --harness flag on the spawn. codex (not the config/crew-harness default of
@@ -315,7 +315,7 @@ rm -f "$AC_HOME/config/crew-dispatch.json"
 # (5) EVIDENCE: the real Learning-shaped call - --system-initiated with NO
 # --harness at all (bin/ac-learn.sh cmd_autoroom's exact shape) - against a ROUTED
 # panes.roomchief carrying the now-MANDATORY `default`
-# (routed-pane-rules-for-gate-codereview-roomchief). It must
+#. It must
 # resolve the default DETERMINISTICALLY and must NOT die: this is precisely
 # the caller the mandatory default exists to serve - no agent anywhere in the
 # loop to read the routed rule's `when` clause.
@@ -376,7 +376,7 @@ mv "$TMP/fam1-chief.meta.parked" "$AC_HOME/state/fam1-chief.meta"
 
 # Demotion refused while the family flies; allowed after; DEMOTED posted.
 # ac_family_of_id trusts a stage suffix only once its nested brief dir exists
-# (family-of-id-suffix-collision) - a real fam1-spec task always has one,
+# - a real fam1-spec task always has one,
 # since ac-brief.sh mkdirs it before any crewmate can commit.
 mkdir -p "$AC_HOME/data/fam1/spec"
 printf 'kind=scout\nbackend=orca\nworktree=/tmp/x\nproject_dir=/tmp/x\n' >"$AC_HOME/state/fam1-spec.meta"
@@ -385,7 +385,7 @@ rm -f "$AC_HOME/state/fam1-spec.meta"
 
 # Membership is AUTHORITATIVE, never an id prefix. An UNRELATED family whose id
 # merely STARTS WITH this one blocked the demote - the distro's own fixed
-# `learning` room against a `learning-curate-automation` epic - and the cascade
+# `learning` room against an epic - and the cascade
 # (room stuck in HANDBACK, turn-end guard refusing) took a --force on a family
 # with nothing unlanded. An epic STORY still blocks: it belongs by neither
 # suffix rule, only by its meta fleet_scope.

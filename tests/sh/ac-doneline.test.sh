@@ -182,7 +182,7 @@ dv="$(awk "$AC_DONELINE_AWK"'
 ' "$DFX")"
 assert_eq "$dv" "merged|2026-08-18" "date/verb parse is inert to a trailing domain token"
 
-# --- feature:<name> membership token (feature-branch-mech) ---------------------
+# --- feature:<name> membership token ---------------------
 # Anywhere-matched exactly like epic: - both are membership tokens; absent -> "".
 FFX="$TMP/featshapes.md"
 cat >"$FFX" <<'FEOF'

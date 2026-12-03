@@ -27,7 +27,7 @@ onext() { local n; n="$(cat "$FAKE_ORCA/.n" 2>/dev/null || printf 0)"; printf 't
 # Before this gate existed, deliver_kickoff typed the kickoff the instant the
 # came-up gate passed - no observation of the composer at all. This pane
 # DROPS any text typed before its 2s delay elapses (repo-knowledge, by:
-# spawn-cameup-render-readiness: a keystroke sent while the TUI is still
+# a keystroke sent while the TUI is still
 # booting is EATEN), while a bare Enter pressed into that now-empty composer
 # still appends a newline to the render - the "unrelated redraw" that fools a
 # naive render-diff submit verifier into reporting ACCEPTED even though the

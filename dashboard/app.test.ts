@@ -764,12 +764,12 @@ test("renderMarkdown ends a list run when the marker kind changes (bullet vs ord
   );
 });
 
-// --- dash-records: ledger-name allowlist guard ---------------------------
+// --- ledger-name allowlist guard ---------------------------
 
 test("isRecordLedger passes exactly the five ledgers and rejects everything else", () => {
   // the five fixed records/ ledgers all pass
   for (const name of RECORD_LEDGERS) expect(isRecordLedger(name)).toBe(true);
-  // a real fleet file that is NOT a records ledger (mirrors dash-reports scope split)
+  // a real fleet file that is NOT a records ledger (mirrors scope split)
   expect(isRecordLedger("room.md")).toBe(false);
   expect(isRecordLedger("brief.md")).toBe(false);
   // path escape via the records route is retired: traversal / absolute / nested
@@ -780,7 +780,7 @@ test("isRecordLedger passes exactly the five ledgers and rejects everything else
   expect(isRecordLedger("")).toBe(false);
 });
 
-// --- dash-search: cross-fleet backlog-line matcher ----------------------
+// --- cross-fleet backlog-line matcher ----------------------
 
 test("matchBacklog matches by id + text (case-insensitive) with family + section", () => {
   const md = [
@@ -826,7 +826,7 @@ test("matchBacklog matches by id + text (case-insensitive) with family + section
   expect(matchBacklog(md, "   ").length).toBe(0);
 });
 
-// --- dash-domain-records: crewdomain registry + package records -------------
+// --- crewdomain registry + package records -------------
 
 test("parseCrewdomains reads VALID entries and rejects each INVALID grammar violation with its reason", () => {
   const md = [
@@ -1039,14 +1039,13 @@ test("domainTallies: one id's failed tally is the null-backlog case for every id
 
 
 
-// --- dash-config: editable-knob allowlist (the security boundary) ----------
+// --- editable-knob allowlist (the security boundary) ----------
 
 test("isEditableConfig passes exactly the editable knobs and rejects everything else", () => {
   // every allowlisted knob passes
   for (const name of EDITABLE_CONFIG) expect(isEditableConfig(name)).toBe(true);
   // per-role verification knobs, renamed to the gate-* shape and completed with
-  // agent+effort (routed-pane-rules-for-gate-codereview-
-  // roomchief TASK 2): <role>-{agent,model,effort} for codereview and qa.
+  // agent+effort (TASK 2): <role>-{agent,model,effort} for codereview and qa.
   for (const role of ["codereview", "qa"])
     for (const knob of ["agent", "model", "effort"])
       expect(isEditableConfig(`${role}-${knob}`)).toBe(true);
@@ -1076,7 +1075,7 @@ test("isEditableConfig passes exactly the editable knobs and rejects everything 
   expect(isEditableConfig("")).toBe(false);
 });
 
-// --- dash-config: the System One knobs (config/jev) ------------------------
+// --- the System One knobs (config/jev) ------------------------
 
 test("the System One knobs are editable, constrained, and placed in a config section", () => {
   // jev: the adapter's off/shadow/on knob - a closed set, so the UI offers a
@@ -1103,7 +1102,7 @@ test("termStatusBody always gives the Orca affordance - no config/backend branch
   });
 });
 
-// --- dash-config: write path + durable receipt -----------------------------
+// --- write path + durable receipt -----------------------------
 
 function tmpHome(): string {
   const home = mkdtempSync(`${tmpdir()}/dash-config-`);
@@ -1280,7 +1279,7 @@ test("contractTokens splits a group into ordered {k,v} chip pairs", () => {
   expect(contractTokens("rev:no")).toEqual([{ k: "rev", v: "no" }]);
 });
 
-// --- dashboard-board: five-state story derivation (board-epic-story-legibility-v2) --
+// --- dashboard-board: five-state story derivation --
 
 test("storyState reads in_flight/queued straight off the section", () => {
   expect(storyState("- [ ] a - alpha; epic:e", "in_flight")).toBe("in_flight");
@@ -1524,7 +1523,7 @@ test("deriveProgress composes section + completed-stage count into a coarse bar"
     .toBe("working: spec");
   // absent/unknown section -> empty, never a stray bar
   expect(deriveProgress({ section: null })).toEqual({ pct: 0, label: "" });
-  // same-done-miscount-in-three-more-surfaces: a terminal-but-not-done state
+  // a terminal-but-not-done state
   // must never render as "done" (or a merged date), even though it sits in
   // the Done section - the state param, when given, overrides the section
   // default for exactly the failed/abandoned case.
@@ -1720,7 +1719,7 @@ test("familyStages groups every file under its stage (v2 detail tree), not just 
       artOf("f", "design/final-design.html", "html"),
       artOf("f", "design/report.md", "md"),
       artOf("f", "spec/report.md", "md"),
-      artOf("f", "brief.md", "md"), // root file: grouped into the "report" stage (board-detail-shows-every-artifact)
+      artOf("f", "brief.md", "md"), // root file: grouped into the "report" stage
       artOf("other", "design/x.html", "html"), // other family: ignored
     ],
     "f",
@@ -2266,7 +2265,7 @@ test("applyDispatchWrite rejects every malformed document and writes NOTHING", (
   }
 });
 
-// story 2.4 dashboard-verifier-kind-hardcode: the top-level verify[] array
+// story 2.4 the top-level verify[] array
 // ac-fleets.sh --json emits (2.1) buckets into its OWN Processes row, never a
 // crew one. verifyProcessRows is the one place that reads the bucket off the
 // wire (no verify-* prefix matching in TypeScript). Everything downstream in
@@ -2472,7 +2471,7 @@ test("homePathsIn walks a survey's homes and nested crewdeputies for their paths
 
 // app.ts sets the client poll interval POLL_MS = 5000, but that
 // constant lives inside the `PAGE` template literal (bun test cannot import
-// it - see the dashboard-verifier-kind-hardcode repo-knowledge entry), so the
+// it - see the repo-knowledge entry), so the
 // bound below is the known client value. Regression for the bug this task
 // fixes: HOME_PATHS_TTL_MS (3000) used to be SHORTER than POLL_MS (5000), so
 // the cache had always expired by the next steady-state poll and missed on
@@ -2545,7 +2544,7 @@ test("normalizeScene canonicalizes a plausible scene and rejects junk", () => {
 });
 
 // --- whiteboard write path: version precondition ----------------------------
-// (whiteboard-agent-write-clobbers-captain-edits) whiteboardWrite used to
+// whiteboardWrite used to
 // last-write-win unconditionally: no read-back, no version check, so a second
 // writer silently erased whatever the first one had just saved with no
 // signal of any kind. Every write now carries the version it read (an
@@ -2666,7 +2665,7 @@ test("whiteboardShow serves an ETag matching the scene's current bytes, usable a
   }
 });
 
-// --- review (dash-review) ---------------------------------------------------
+// --- review ---------------------------------------------------
 // reviewApply is the session reducer every mutation goes through; pollSlice
 // the cursor; normalizeAnnotation the body->store gate. The rule with teeth:
 // a HUMAN-ended session refuses a plain reopen, --reopen (force) overrides.
@@ -2955,7 +2954,7 @@ test("reviewSessionSummary tolerates a malformed session file", () => {
   expect(reviewSessionSummary({ state: "open", endedBy: "human" }).endedBy).toBeUndefined();
 });
 
-// dash-review-polish-xhome: the cross-home Reviews shaping - filter to OPEN
+// the cross-home Reviews shaping - filter to OPEN
 // sessions only (an ended one belongs to its own fleet's history, not a
 // cross-home attention feed), tag each row with its OWN home (the open URL
 // needs it), newest first. Pure - the per-home IO stays in
@@ -3070,7 +3069,7 @@ test("mermaidImportWithFallback surfaces the ORIGINAL error, never one about the
 });
 
 // --- mermaid render pass, shared between /review and the SPA readers
-// (reports-mermaid) - mermaidPass is DOM- and CDN-coupled (querySelectorAll,
+// - mermaidPass is DOM- and CDN-coupled (querySelectorAll,
 // innerHTML, a dynamic import of the mermaid ESM build), so it has no pure
 // input/output surface a bun test can drive without a browser; acceptance
 // 1/2/5 are proved live (see the report). What IS a real, checkable claim
@@ -3292,7 +3291,7 @@ test("reviewWakeTask: a leased pooled page names its task and that task's family
   rmSync(root, { recursive: true, force: true });
 });
 
-// --- whiteboard Notify-crew wake (dash-wb-notify) ---------------------------
+// --- whiteboard Notify-crew wake ---------------------------
 test("whiteboardWakeParts folds the scene path + message onto one line and derives the id from the scene basename", () => {
   const w = whiteboardWakeParts("/home/whiteboards/batch-drain.excalidraw.json", "line 1\nline\t2  dài " + "x".repeat(300));
   expect(w.id).toBe("whiteboard-batch-drain-excalidraw-json");
@@ -3367,7 +3366,7 @@ test("normalizeAnnotation carries a positive integer source line and drops junk 
   expect(mk(null)!.anchor!.line).toBeUndefined();
 });
 
-// --- whiteboard-frame autosave (dash-review-polish slice 1) -----------------
+// --- whiteboard-frame autosave (slice 1) -----------------
 test("wbfSceneSignature is stable for structurally identical elements", () => {
   const a = [{ id: "e1", type: "rectangle", x: 1, y: 2, version: 3 }];
   const b = [{ id: "e1", type: "rectangle", x: 1, y: 2, version: 3 }];
@@ -3410,7 +3409,7 @@ test("wbfShouldSave: a failed save never advances the baseline, so the next chec
   expect(wbfShouldSave(state)).toBe(true);
 });
 
-// --- review-page remount guard (dash-review-polish-scroll defect 1) --------
+// --- review-page remount guard (defect 1) --------
 // mtime is only the trigger to go look; reviewShouldRemount is the actual
 // gate, decided from the freshly fetched body against what is mounted.
 
@@ -3427,7 +3426,7 @@ test("reviewShouldRemount: genuinely changed content does remount", () => {
   expect(reviewShouldRemount("<p>a</p>", "<p>b</p>")).toBe(true);
 });
 
-// --- review-page iframe reader CSS (review-page-missing-markdown-table-css) -
+// --- review-page iframe reader CSS -
 // The /review iframe (srcdoc, an independent document) inherits nothing from
 // the SPA's own .reader ruleset, so readerCss(scope) is the ONE authoritative
 // source both surfaces pull from - PAGE calls readerCss(".reader"), the
@@ -3461,7 +3460,7 @@ test("readerCss: both scopes carry the same table border/collapse rules (no seco
   expect(readerCss("")).toContain("border:1px solid var(--border); padding:5px 10px");
 });
 
-// --- review-page srcdoc composition (review-page-missing-markdown-table-css)
+// --- review-page srcdoc composition
 // buildReviewSrcdoc is the ONE decision point for "does this artifact get the
 // reader stylesheet + theme": kind:"md" gets styled, every other kind
 // (kind:"html" above all - it carries its own stylesheet) passes through
@@ -3487,7 +3486,7 @@ test("buildReviewSrcdoc: kind:image/bin/text also pass through untouched (only m
   expect(buildReviewSrcdoc("text", "raw text", "<style>x</style>", "dark", "")).toBe("raw text");
 });
 
-// --- queue-feedback snapshot (dash-review-polish slice 3) -------------------
+// --- queue-feedback snapshot (slice 3) -------------------
 // resolveAnnotationSnapshot is the ONE decision of "when is there an image":
 // only when the scene was actually saved to disk (sceneFileExists) AND the
 // client handed over PNG bytes. Neither alone is enough - an embedded but

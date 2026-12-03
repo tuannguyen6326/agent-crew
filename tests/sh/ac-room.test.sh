@@ -229,7 +229,7 @@ assert_fails "$BIN/ac-room.sh" close widget shipped        # chief not demoted
 rm -f "$AC_HOME/state/widget-chief.meta"
 # Membership is AUTHORITATIVE, never an id prefix - LINK 2 of the cascade that
 # made a chief undemotable: an UNRELATED family whose id merely STARTS WITH this
-# one (the distro's fixed `learning` room against a `learning-curate-automation`
+# one (the distro's fixed `learning` room against an
 # epic) held the room open, so the deadlock outlived the demote fix. An epic
 # STORY still blocks: it belongs by its meta fleet_scope alone.
 printf 'kind=ship\n' >"$AC_HOME/state/widget-curate-automation.meta"
@@ -339,8 +339,7 @@ assert_eq "$("$BIN/ac-room.sh" pending spoof)" "1" \
 "$BIN/ac-room.sh" post spoof captain "DECIDED: approve" >/dev/null
 assert_eq "$("$BIN/ac-room.sh" pending spoof)" "0" "a real DECIDED at the verb position still settles"
 
-# SPOOFING, same shape, two siblings (routed out of ac-lib-shared-helper-
-# hardening rather than fixed inline, per Karpathy): ac_room_pending's actor
+# SPOOFING, same shape, two siblings (routed rather than fixed inline, per Karpathy): ac_room_pending's actor
 # field was position-pinned above, but ac_room_review_rulings and
 # ac_room_handback_families shared the same greedy `.*> ` and were left
 # unpinned. ac_room_handback_families drives `list`'s HANDBACK state directly,
@@ -504,7 +503,7 @@ assert_eq "$("$BIN/ac-room.sh" pending parennocolon)" "1" "paren DECIDED (no col
 "$BIN/ac-room.sh" post twoopen captain "DECIDED twoopen: go" >/dev/null
 assert_eq "$("$BIN/ac-room.sh" pending twoopen)" "1" "attributed DECIDED settles exactly one"
 
-# gate-loop-receipts: GATE-LOOPED: is the roomchief's receipt for a gate its
+# GATE-LOOPED: is the roomchief's receipt for a gate its
 # judge REJECTED and it looped back to the crewmate itself - no captain
 # decision, so it adds NO pending (like GATE-PASSED (auto):, by the same
 # token-boundary rule - GATE-LOOPED is not the counted `GATE:` token).
@@ -524,7 +523,7 @@ assert_eq "$("$BIN/ac-room.sh" pending loop)" "0" "only DECIDED settles the real
 
 # A family whose ONLY gate rounds were chief-internal loops (no open captain
 # gate) has pending 0 and closes - the incident this grammar retires: before
-# it, drain-race-r1 needed fabricated accounting DECIDEDs to unblock close.
+# it, needed fabricated accounting DECIDEDs to unblock close.
 "$BIN/ac-room.sh" post onlyloop crewchief "spawned onlyloop (staged)" >/dev/null
 "$BIN/ac-room.sh" post onlyloop onlyloop-chief "GATE-LOOPED: spec r1 REJECTED, looping" >/dev/null
 "$BIN/ac-room.sh" post onlyloop onlyloop-chief "SELF-APPROVED: spec r2 - gate-agent[codex]: approve + chief concur" >/dev/null
@@ -638,7 +637,7 @@ assert_eq "$(printf '%s\n' "$emptyshow" | grep -c '^- \[' || true)" "0" "an empt
 # Legacy-read carve-out: ac-brief.sh/ac-spawn.sh now MINT only [a-z0-9-], but
 # ac-room.sh (a read/consume-existing path) deliberately keeps the loose
 # [a-zA-Z0-9_-] charset, so a family id already on disk with an underscore
-# (the one real precedent: verify-leaks-pane-tab-lease-on-every-ac_die-path,
+# (the one real precedent:
 # landed and no longer mintable) must stay fully readable.
 "$BIN/ac-room.sh" post "legacy_family" crewchief "spawned legacy_family" >/dev/null
 assert_contains "$("$BIN/ac-room.sh" show legacy_family)" "spawned legacy_family" \
@@ -709,9 +708,8 @@ done
 # `list` must not read `inbox: clear` while a chief pane sits LIVE-BLOCKED on
 # an interactive prompt with ZERO room markers - the SILENT path one rung
 # earlier than the markerless-POST warn above: this chief posts NOTHING AT
-# ALL, so that warn never fires (pane-select-escalation-leaves-the-inbox-
-# reading-zero, observed live 2026-07-28 on family
-# routed-pane-rules-for-gate-codereview-roomchief: both panes stamped
+# ALL, so that warn never fires (observed live 2026-07-28 on family
+# both panes stamped
 # needs-decision while `list`/`pending` read 0). The liveness source is the
 # watcher's OWN stamp (src/watch.ts checkFleet's ask-alert touches state/.ask-<id> the
 # instant backend_agent_blocked is true and rm -f's it the instant it
@@ -839,7 +837,7 @@ assert_fails "$BIN/ac-room.sh" post ownfam crewchief "SELF-APPROVED: spec - grou
 assert_fails "$BIN/ac-room.sh" post ownfam crewchief "LANDED: shipped to main"
 assert_fails "$BIN/ac-room.sh" handback ownfam "landed, please close"
 # DECIDED is guarded too (occurrence 3's shape: two DECIDED for one choice,
-# 93 seconds apart, family pool-health-ignores-the-new-broken-slot-state) -
+# 93 seconds apart, family) -
 # a real captain-answer DECIDED posted unscoped, with NO
 # AC_ROOM_PROMOTE_RECEIPT declaration, must be refused exactly like TRIAGE.
 assert_fails "$BIN/ac-room.sh" post ownfam crewchief "DECIDED: approve, duplicate captain answer"
@@ -915,7 +913,7 @@ AC_ROOM_PROMOTE_RECEIPT=1 "$BIN/ac-room.sh" post ownfam crewchief \
 assert_contains "$(cat "$AC_HOME/data/ownfam/room.md")" "captain-initiated promote (order ref: x)" \
   "the cap-gate exemption receipt still posts unscoped when it declares AC_ROOM_PROMOTE_RECEIPT=1"
 
-# --- perf (room-list-forks-per-room-while-the-batch-facility-sits-unused) --
+# --- perf --
 # THE decisive test: `list`'s per-room forks (ac_room_pending,
 # ac_room_handback_families, basename/dirname, grep|tail|cut, ac_state_dir)
 # collapse into a batched projection - this proves the output stays
@@ -971,8 +969,7 @@ EOF
 # one failure this task's brief forbids outright. Both with and without a
 # live blocked-chief stamp, per the same finding (the combination is
 # LIVE-VERIFIED in repo-knowledge: "a family with an empty room.md and a
-# live .ask-<fam>-chief stamp", by: pane-select-escalation-leaves-the-inbox-
-# reading-zero).
+# live .ask-<fam>-chief stamp").
 : >"$AC_HOME/data/byteid-empty/room.md"
 : >"$AC_HOME/data/byteid-emptyblocked/room.md"
 touch "$AC_HOME/state/.ask-byteid-emptyblocked-chief"

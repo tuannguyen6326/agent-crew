@@ -1,4 +1,4 @@
-// feature.ts - the FEATURE integration-branch verbs (feature-branch-mech). The
+// feature.ts - the FEATURE integration-branch verbs. The
 // entry is bin/ac-feature.sh (a shim that starts this file through
 // bin/ac-bun.sh); THIS header is the authoritative spec, and
 // tests/sh/ac-feature.test.sh is its contract test.
@@ -10,7 +10,7 @@
 // ordinary ac-merge-local path via the shared resolver (ac_epic_base_for);
 // `ship` publishes the branch ONCE and opens one PR per repo to the recorded
 // target. The design pins: a standalone mechanism reusable by
-// epic-branch-mech; many tasks per feature; one review/QA gate at the tip
+//; many tasks per feature; one review/QA gate at the tip
 // before push; the target is captain-recorded.
 //
 // The RECORD is data/<feature>/branches - `<repo> <branch> [target=<branch>]

@@ -45,7 +45,7 @@ assert_no_file "$AC_HOME/state/learn.meta" "counter never written as a bare (tas
 fresh="$(bash -c "set -euo pipefail; . '$BIN/ac-lib.sh'; ac_meta_get \"\$(ac_state_dir)/.learn.meta\" debriefs")"
 assert_eq "$fresh" "2" "counter is durable on disk across a fresh subshell"
 
-# ROUTED-RESIDUAL 2/2 (family ac-lib-shared-helper-hardening, 2026-07-28): a
+# ROUTED-RESIDUAL 2/2 (family 2026-07-28): a
 # contended cadence lock used to swallow itself - a bare
 # `ac_lock_acquire "$lock" 10 || return 1`, no message - while its SIBLING,
 # the keyed landing claim (now learnTickKeyed), was already made loud by

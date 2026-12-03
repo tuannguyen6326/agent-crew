@@ -84,7 +84,7 @@
 #                own ac-teardown.test.sh AND ac-spawn-teardown.test.sh (see
 #                split_map's own comment for why that one arm stays manual) -
 #                so a change to either narrows to its real tests instead of
-#                widening (repo-deep-review F29).
+#                widening (F29).
 #                A dashboard/*.ts module selects tests/sh/dashboard.test.sh
 #                (its Bun tests), ac-contract.test.sh (lib.ts's
 #                backlog-contract twin) and the ac-dashboard split-map
@@ -140,7 +140,7 @@
 #                     owned file), not a hand-maintained list:
 #                     a list silently rots the day a new shared file joins and
 #                     nobody remembers to add it (gate-finding
-#                     run-suite-changed-file-selection, 2026-07-25 - an
+#                     2026-07-25 - an
 #                     earlier hand list of three files missed bin/ac-backend.sh,
 #                     sourced by 14 scripts, which mapped cleanly onto its own
 #                     colocated test and silently narrowed instead of
@@ -152,7 +152,7 @@
 #                     sourcers) plus the lib's own colocated test when it has
 #                     one. Verified against the real dependency graph
 #                     (family
-#                     run-suite-changed-widens-on-any-shared-lib-so-the-ac-lib-split-buys-nothing-yet):
+#                     ):
 #                     no sourcer of any shared lib in this repo is itself a
 #                     shared lib, so one hop already closes the graph here -
 #                     a future lib-sourcing-a-lib would need the closure
@@ -204,7 +204,7 @@
 #                is exactly the state a chief verifies in, which kept
 #                re-running the full suite captain.md's NO BARE FULL-SUITE RUN
 #                standing order forbids - see
-#                run-suite-empty-selection-must-not-run-the-full-suite/room.md).
+#                /room.md).
 #                An empty selection means --changed found nothing it could
 #                safely narrow on, so the runner itself cannot proceed - same
 #                family as "no *.test.sh files found" below.
@@ -345,12 +345,12 @@ sourcers_of() {
   # the tests/sh/*.test.sh mapping case below). Empty output means the file is
   # not a shared library. LIVE, not a hand list: a list rots the day a new
   # shared file joins and nobody remembers to add it (gate-finding
-  # run-suite-changed-file-selection, 2026-07-25 - a three-file hand list
+  # 2026-07-25 - a three-file hand list
   # missed bin/ac-backend.sh, sourced by 14 scripts). This used to answer
   # only true/false and throw the sourcer set away; the caller now needs the
   # set itself to select those sourcers' own tests instead of blindly
   # widening (family
-  # run-suite-changed-widens-on-any-shared-lib-so-the-ac-lib-split-buys-nothing-yet).
+  #).
   local root="$1" relpath="$2" base base_re f
   base="${relpath##*/}"
   case "$relpath" in
@@ -618,7 +618,7 @@ split_map() {
   # basenames (space-separated) for a KNOWN split script, or nothing. The
   # repo's own convention splits a test by CONCERN rather than by
   # colocated-file-name for these two highest-churn scripts (AGENTS.md
-  # section 13; repo-deep-review F29), so the exact-name mapping alone
+  # section 13; F29), so the exact-name mapping alone
   # widened every change to either to the full suite. Widening stays the
   # fallback for every other unmapped file - this is not a general
   # substitute for it.
@@ -924,7 +924,7 @@ fi
 
 total=${#tests[@]}
 
-# Parallel-mode decision (brief tests-need-a-canonical-run-suite): read, not
+# Parallel-mode decision (brief): read, not
 # guessed. tests/sh/helpers.sh gives every test its OWN mktemp AC_HOME, so
 # file/state collisions across concurrently-run tests are structurally ruled
 # out. But tests/sh/helpers.test.sh calls load_hogs(4), spinning real CPU

@@ -116,7 +116,7 @@ export interface BacklogHit {
 }
 
 /**
- * Search a home's backlog markdown for task lines matching `q` (dash-search).
+ * Search a home's backlog markdown for task lines matching `q`.
  * Reuses parseBacklog (never re-parses sections); a case-insensitive substring
  * over the FULL line covers BOTH id and text (the id is the line's first token),
  * and `family` is that id as parseBacklogLine reads it. Empty/whitespace `q` -> [].
@@ -410,7 +410,7 @@ export const UX_BASE = `
 // though only PAGE offers a control for it.
 export const THEME_INIT = `<script>(function(){try{var t=localStorage.getItem('ac_dash_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);var p=localStorage.getItem('ac_dash_palette');if(p==='teal'||p==='navy')document.documentElement.setAttribute('data-palette',p);var st=document.documentElement.style;var c=localStorage.getItem('ac_dash_bg');if(c&&/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(c.trim().toLowerCase()))st.setProperty('--canvas',c.trim());var im=localStorage.getItem('ac_dash_bg_img');if(im&&im.slice(0,11)==='data:image/'){var dr=localStorage.getItem('ac_dash_bg_dim');var d=(dr==null||dr==='')?55:Number(dr);if(!isFinite(d))d=55;d=Math.min(95,Math.max(0,Math.round(d)));st.setProperty('--bg-img','url("'+im+'")');st.setProperty('--bg-img-op',String((100-d)/100));}}catch(e){}})();</script>`;
 
-// The markdown "reader" typography + table rules (review-page-missing-markdown-table-css),
+// The markdown "reader" typography + table rules,
 // shared verbatim between PAGE's SPA views (scoped under .reader, since other
 // page chrome shares the same document - readerCss(".reader")) and the
 // /review artifact iframe (the whole srcdoc document IS reader content, no
@@ -597,9 +597,8 @@ export function backlogFamilyIds(b: BacklogView): string[] {
  * after the id, as src/backlog.ts reads it - so a `[failed]` anywhere else on
  * the line, or `[FAILED]`, never flips a done row.
  * composeFamily calls this directly for three things now: the epic rollup's
- * done count, each child's exposed `state` (board-rollup-and-overlay-count-
- * failed-as-done fixed the prior `done: c.section === "done"` bug here), and
- * the FAMILY'S OWN `state` (same-done-miscount-in-three-more-surfaces), which
+ * done count, each child's exposed `state` (fixed the prior `done: c.section === "done"` bug here), and
+ * the FAMILY'S OWN `state`, which
  * feeds deriveProgress (never "done"/merged-date for a [failed]/[abandoned]
  * family) and is what boardCard's own-card badge, familyDetailHtml's header
  * pill, and boardOverview's Status line all read - none of them re-derive it.
@@ -699,8 +698,7 @@ export function deriveProgress(input: {
 }): Progress {
   const sec = input.section || "";
   const done = input.stagesDone || 0;
-  // A [failed]/[abandoned] row is terminal but never "done" (same-done-
-  // miscount-in-three-more-surfaces) - checked before the section branch
+  // A [failed]/[abandoned] row is terminal but never "done" - checked before the section branch
   // below, since section alone (§storyState) cannot distinguish a real done
   // from a failed/abandoned Done-section row.
   if (input.state === "failed" || input.state === "abandoned") return { pct: 100, label: input.state };
@@ -981,7 +979,7 @@ export function composeFamily(input: {
   const stagesDone = stages.filter((s) => s.report).length;
   // The family's OWN terminal state, reusing storyState the same way children
   // already do above - so a standalone [failed]/[abandoned] family's progress
-  // label never reads "done" either (same-done-miscount-in-three-more-surfaces).
+  // label never reads "done" either.
   const ownState = storyState(input.line || "", input.section);
   const progress = deriveProgress({ section: input.section, stagesDone, merged: fields.merged, state: ownState });
 
@@ -1171,7 +1169,7 @@ export function fleetAttnItems(snap: any): { fleet: string; kind: string; family
 
 /**
  * Map the top-level `verify[]` array `ac-fleets.sh --json` emits (story
- * `verify-meta-namespace`, bin/ac-fleets.sh emit_home) into Processes rows.
+ * bin/ac-fleets.sh emit_home) into Processes rows.
  * The bucket token is the literal `'verify'` - no `verify-*` prefix matching
  * here, because the bash side (`ac_meta_is_verify`, bin/ac-lib.sh)
  * already decided what a verifier is; this is the one place that reads its
@@ -1373,7 +1371,7 @@ function inlineMd(escaped: string): string {
  * dependency: headings, paragraphs (single newline -> hard <br>), unordered and
  * ordered lists, GFM pipe tables, fenced/inline code, links, bold/italic. All text is escaped
  * first, then a fixed tag set is emitted - source HTML can never become a live
- * tag. Exported pure (like parseBacklog) so dash-records can reuse it.
+ * tag. Exported pure (like parseBacklog) so can reuse it.
  */
 export function renderMarkdown(md: string, srcline = false): string {
   const lines = md.replace(/\r\n?/g, "\n").split("\n");
@@ -1533,7 +1531,7 @@ export function renderMarkdown(md: string, srcline = false): string {
 
 /** Mermaid render pass for a markdown reader, shared verbatim (toString()) by
  * /review's iframe overlay AND the SPA's markdown readers (Reports, Records,
- * Board) - reports-mermaid: the SPA readers used to leave a ```mermaid fence
+ * Board) - the SPA readers used to leave a ```mermaid fence
  * as escaped source text, and the review iframe had its own copy of this same
  * pass. ONE implementation now, not two: renders the SVG INSIDE the existing
  * element (a fence's <pre>, or a self-mermaid pre/div) so anything else
@@ -1552,7 +1550,7 @@ export function renderMarkdown(md: string, srcline = false): string {
  * fresh boot()) is a query pass that touches nothing already rendered - and
  * costs nothing on markdown with no fences (the early return below, before
  * any CDN load). Never rejects, so a CDN failure still resolves and never
- * blocks a caller awaiting it (dash-review-polish-scroll r1: the review
+ * blocks a caller awaiting it (r1: the review
  * overlay's boot() awaits this before signaling ready).
  * `loadMermaid` stays a parameter rather than a literal import() of the CDN
  * URL here - the same DI mermaidImportWithFallback above already uses for its
@@ -1563,7 +1561,7 @@ export function renderMarkdown(md: string, srcline = false): string {
  * readerCss-precedent reason (scope is a parameter, the rules are not): the
  * review iframe's diagrams sit on a hardcoded white card regardless of the
  * dashboard's own theme (matching the auto-embedded whiteboard cards' own
- * white paper, review-page-missing-markdown-table-css), while the SPA's own
+ * white paper), while the SPA's own
  * readers (Reports/Records/Board) want the diagram to follow the dashboard's
  * live theme - `mm.render`'s theme and the paper background it sits on are
  * coupled (a light-theme SVG's dark text is illegible on a dark paper), so

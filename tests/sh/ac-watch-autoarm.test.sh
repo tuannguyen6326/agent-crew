@@ -87,7 +87,7 @@ run_hook() {
 
 inflight_meta() { printf 'kind=ship\nproject=p\n' >"$AC_HOME/state/$1.meta"; }
 
-# TRACE (state/.stop-hooks.log, stop-hooks-had-zero-effect-and-leave-no-trace):
+# TRACE (state/.stop-hooks.log):
 # every branch below that reaches a real verdict appends one durable,
 # file-only line - see last_trace/trace_lines below and hookTrace in
 # src/lib.ts (linked beside $lab above, so the hook resolves the SAME function
@@ -375,7 +375,7 @@ assert_eq "$(cat "$TMP/watch.env.skip")" "famB" \
 rm -f "$AC_HOME"/state/*.meta
 
 # --- every arm this hook owns is MARKED BOUNDED ------------------------------
-# rearm-stands-aside-for-a-watcher-that-then-exits: the watcher this hook arms
+# the watcher this hook arms
 # runs in the FOREGROUND of one Stop-hook firing and dies with it at the budget
 # handback; a chief's hand arm is a harness background task and carries no such
 # bound. ac-watch.sh cannot tell the two owners apart unless it is told, and

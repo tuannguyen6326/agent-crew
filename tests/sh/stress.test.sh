@@ -64,7 +64,7 @@ assert_contains "$out" "refusing" "the refusal says why"
 out="$(AC_STRESS_LOAD1=0 bash "$ROOT/tests/sh/stress.sh" "$TMP/green.test.sh" 1 1 9999 2>&1)"
 assert_contains "$out" "capping hogs 9999" "the hog count is capped, never all cores"
 
-# repo-deep-review F54: an unreadable (non-numeric) load1 must refuse, not
+# F54: an unreadable (non-numeric) load1 must refuse, not
 # fail open. `[ "${load1%%.*}" -gt "$half" ] 2>/dev/null` used to swallow the
 # arithmetic error on garbage input, so the refusal never fired and the load
 # generator ran on a host whose load could not be read.

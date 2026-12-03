@@ -146,7 +146,7 @@ orca_worktree_lease() {
   # origin, origin wins on true divergence) - NEVER ac_default_branch,
   # which answers "what branch does this repo default to" and has no idea
   # which branch the live checkout is actually on
-  # (orca-lease-cuts-from-wrong-branch: measured, a checkout on a
+  # (measured, a checkout on a
   # non-default branch leased out of main entirely, missing whole
   # directories). A DETACHED live checkout (no branch to read) is cut from
   # its exact HEAD commit instead - never ac_default_branch's fallback,
@@ -161,7 +161,7 @@ orca_worktree_lease() {
   # 3rd arg (ac-self-task.sh/ac-spawn.sh's own --base-branch) names the
   # branch explicitly and wins over the live checkout (detached or not),
   # but still resolves through ac_freshest_ref - an override names WHICH
-  # branch, not which tip. EPIC-BRANCH FENCE (epic-branch-mech): an <id>
+  # branch, not which tip. EPIC-BRANCH FENCE: an <id>
   # whose ledger row resolves an integration branch for this repo
   # (ac_epic_base_for) is cut from that branch as the override, under
   # ac-tree.sh get's own existence rule, and refused before anything is

@@ -836,8 +836,7 @@ ac_domain_tally() {
   # (crewdomain-token refactor: the per-domain backlog is gone). A story
   # INHERITS its epic row's domain when it carries no token of its own.
   # "done" means a row that REALLY finished - a [failed]/[abandoned]
-  # Done-section row is terminal but not done and is EXCLUDED (same-done-
-  # miscount-in-three-more-surfaces); detection reuses ac_doneline's
+  # Done-section row is terminal but not done and is EXCLUDED; detection reuses ac_doneline's
   # position-pinned terminal field, never a second marker parser. PURE:
   # reads, writes nothing. Its once-load-bearing second consumer - the
   # PARKED reminder in ac-turnend-guard.sh - retired with the move: a
@@ -882,7 +881,7 @@ ac_hook_trace() {
   # Stop-hook trace log (state/.stop-hooks.log): timestamp, which hook, and
   # whatever the caller already computed - a field the caller never computed
   # is its own "field=n/a", never an omission and never "field=" (the
-  # kickoff-ack-verifies-submission-not-arrival lesson: "not observed" must
+  # lesson: "not observed" must
   # never look like "observed negative").
   #
   # FILE ONLY, NEVER stdout/stderr - the sharpest regression risk this
@@ -1662,7 +1661,7 @@ ac_family_of_id() {
   # data/<family>/<stage> actually exists - a flat id that merely COLLIDES
   # with a stage suffix (dash-review, no data/dash/) stays its own family
   # instead of reading as a stage of a family nobody ever created
-  # (family-of-id-suffix-collision).
+  #.
   #
   # A STAGED revision (foo-spec-r2) checks the BASE stage dir
   # data/<family>/<stage> (the -rN stripped), never the revision-specific
@@ -2408,7 +2407,7 @@ ac_seed_crew_skills() {
   # (bin/ac-harness.sh's registry doesn't cover this - deliberately kept local
   # to this function per the caller's scope). Verified with two
   # local renderers (codex debug prompt-input, opencode debug skill; repo-
-  # knowledge multica-research): codex scans .agents/skills ONLY, never
+  # knowledge): codex scans .agents/skills ONLY, never
   # .claude/skills; opencode and claude both scan .claude/skills (opencode
   # additionally sees .agents/skills and .opencode/skills, so it needs no
   # change here). codex is therefore the only harness that needs a different
@@ -2643,7 +2642,7 @@ ac_default_ref() {
 
 ac_freshest_ref() {
   # ac_freshest_ref <repo> [<branch>] - the freshest ref of the default branch
-  # (no second argument) or of the NAMED branch (feature-branch-mech: a
+  # (no second argument) or of the NAMED branch (a
   # feature branch cuts at its TARGET's tip, not the default's): whichever of
   # local vs origin is AHEAD (origin wins on true divergence). THE one
   # freshest-tip resolver: ac-tree.sh's pool reset and the epic/feature create
@@ -2681,7 +2680,7 @@ ac_git_push_control_plane() {
   git -C "$repo" push --no-verify "$@"
 }
 
-# --- epic integration-branch record (epic-branch-mech) -------------------------
+# --- epic integration-branch record -------------------------
 # data/<epic>/branches: `<repo> <branch> [key=value ...]`, one line per repo a
 # branch-recorded epic integrates. Chief-written on the captain's word and
 # receipted DECIDED: to the epic room; bin/ac-epic-branch.sh owns the verbs.
@@ -2726,7 +2725,7 @@ ac_epic_base_for() {
   # for <id> on <repo-name> must honor. Resolves <id>'s ledger row by LONGEST
   # id-prefix (an intra-family fan-out sub-task carries no row of its own),
   # then tries the row's `epic:<e>` token, its `feature:<f>` token
-  # (feature-branch-mech - epic FIRST when a defective row carries both, so
+  # (epic FIRST when a defective row carries both, so
   # the answer is deterministic; ac-feature.sh ship refuses such a member)
   # AND the row id itself (an epic's/feature's own scouts integrate on its
   # branch too) against the branch record.

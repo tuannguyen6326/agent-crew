@@ -56,7 +56,7 @@
 //                 the FIXED grammar position (the token right after the id),
 //                 else "". A token check, NEVER a substring match against the
 //                 whole line: a prose mention of [failed] is not a terminal
-//                 state (the ready-marker-matches-prose-not-position incident).
+//                 state (the incident).
 //   hold        - "1" when the row carries the captain-hold token `[@held]`,
 //                 or its DATED arm `[@held until <YYYY-MM-DD>]`, as one of
 //                 the line's `[...]` groups (a group holds no `[` or `]`, so
@@ -160,7 +160,7 @@
 //                 flagging itself.
 //   epic        - the id in an `epic:<id>` token anywhere on the line, else "".
 //   feature     - the name in a `feature:<name>` token anywhere on the line,
-//                 else "" (feature-branch-mech). A MEMBERSHIP token exactly
+//                 else "". A MEMBERSHIP token exactly
 //                 like epic: - same anywhere-match, same charset. A row
 //                 carrying BOTH names two integration targets, a ledger
 //                 defect: ac_epic_base_for resolves epic first,

@@ -166,7 +166,7 @@
 // `===skill===`, and `===patch===` grammar. The scout proposes rule candidates
 // for captain review but no automatic plan may mutate captain.md.
 //
-// `kind: crewmate` (learning-output-reroute) is the fourth candidate kind: an
+// `kind: crewmate` is the fourth candidate kind: an
 // always-loaded METHOD lesson for the machine-owned $AC_HOME/CREWMATE-learned.md,
 // which bin/ac-lib.sh ac_seed_crewmate_md merges into every crew worktree as its own layer
 // (container -> learned -> fleet -> crewdomain: the captain's hand-written

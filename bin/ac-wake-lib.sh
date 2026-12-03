@@ -221,7 +221,7 @@ ac_chief_busy_path() {
   # AC_WATCH_SKIP revalidation, cleared on a writer's trappable exit only by
   # the family's last live holder - gate runs and verifier calls of one family
   # share this one file (ac_chief_busy_held below)
-  # (behavior: skip-grace-too-short-for-a-chief-inside-a-long-synchronous-gate).
+  # (behavior).
   #
   # DELIBERATELY NOT the beacon (ac_watcher_beat_path above): that file asserts "a
   # scoped WATCHER is covering this family" and is read by ac-guard.sh,
@@ -616,7 +616,7 @@ ac_watcher_nudge() {
 # genuinely awaits the CAPTAIN stays a bare `GATE:` and pends until DECIDED.
 # This is why a self-looped gate no longer inflates the captain inbox or
 # blocks `ac-room.sh close` (before it, a mislabeled looped `GATE:` needed a
-# fabricated accounting `DECIDED:` to clear - the drain-race-r1 incident).
+# fabricated accounting `DECIDED:` to clear - the incident).
 #
 # Room consumers do not all need the same projection. ac_room_pending below
 # counts unresolved captain items. ac_room_review_rulings selects the compact
@@ -864,7 +864,7 @@ ac_chief_child_live() {
     cid="$(basename "$m" .meta)"
     # The chief's OWN pane is named explicitly and skipped FIRST. The grammar
     # DOES now resolve it (ac_family_of_id "<fam>-chief" is "<fam>" once its
-    # nested data/<fam>/chief dir exists, board-detail-shows-every-artifact) -
+    # nested data/<fam>/chief dir exists) -
     # but that dir is created lazily by the first status-timeline mirror, so
     # this case arm is DEFENSE IN DEPTH, kept because the two errors are not
     # symmetric: a chief that probed itself before its dir ever existed would

@@ -6,10 +6,10 @@
 // PATH `date` and a `bun` stub that logs the sync each side fires, and
 // claudeTranscriptPath against ac_claude_transcript_path. The CLI
 // contract is tests/sh/ac-watch.test.sh's. pausedWaitExpired and rowForId are new
-// (watch-stale-wakes-unbounded, STALE DEFERRAL) - no bash original exists to
+// (STALE DEFERRAL) - no bash original exists to
 // twin, so they are plain unit tests of the pure predicates declaredWait
 // calls; the stateful cap/resurface/hold integration is tests/sh/ac-watch.test.sh's.
-// cappedTickDelta is new too (remote-poll-ceiling-counts-sleep) - same shape,
+// cappedTickDelta is new too - same shape,
 // a pure unit test of the one arithmetic checkRemote's ceiling loop charges
 // per tick; no bash original to twin since the ceiling was never bash's.
 import { afterAll, expect, test } from "bun:test";

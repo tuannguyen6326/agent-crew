@@ -209,7 +209,7 @@ assert_eq "$(git -C "$r6" rev-parse main)" "$(git -C "$r6" rev-parse crew/c6)" "
 r7="$(make_repo c7repo)"
 add_crew "$r7" c7
 # ac_family_of_id trusts a stage suffix only once its nested brief dir exists
-# (family-of-id-suffix-collision) - a real c7-ship task always has one, since
+# - a real c7-ship task always has one, since
 # ac-brief.sh mkdirs it before any crewmate can commit.
 mkdir -p "$AC_HOME/data/c7/ship"
 mk_meta c7-ship "$r7"

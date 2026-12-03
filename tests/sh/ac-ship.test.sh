@@ -26,7 +26,7 @@ auto_fix:
   lint: 5
 
 # Legacy blocks below exercise many sequential review rounds; the
-# review-round-convergence cap (default 3) gets its own dedicated section on a
+# cap (default 3) gets its own dedicated section on a
 # fresh repo at the end of this file.
 review:
   max_rounds: 9
@@ -237,7 +237,7 @@ defbranch="$(git -C "$repo" symbolic-ref --short HEAD)"
 git -C "$repo" checkout -qb crew/ra
 printf 'x\n' >>"$repo/f.txt" && git -C "$repo" add f.txt && git -C "$repo" commit -qm "change"
 reviewed_ref="$(git -C "$repo" rev-parse HEAD)"
-# S3 entry precondition (review-round-convergence): with neither a completed
+# S3 entry precondition: with neither a completed
 # test step nor a fresh attestation, review-agent refuses BEFORE any verifier
 # runs - a suite-catchable failure must never burn a review round.
 rc=0
@@ -1428,7 +1428,7 @@ cd "$repo" || fail "cd back from nocfg"
 # never carries AC_HOME). Bare ac_project_config_file there now REFUSES; it
 # used to resolve the config-less distro checkout and could not tell that
 # phantom miss apart from a project genuinely installed with none - silently dropping any key the
-# captain pinned (ship-config-and-know-citation-blind-spots defect 1).
+# captain pinned (defect 1).
 # ac-spawn.sh now resolves the config with its OWN real AC_HOME and threads
 # the verified answer as AC_FLEET_HOME_CHECKED / AC_FLEET_PROJECT_CONFIG;
 # start must trust that pair over its own homeless resolution. -----------------
@@ -1909,7 +1909,7 @@ rcp_run5="$rcp_repo/.crew/ship/$(readlink "$rcp_repo/.crew/ship/current")"
 assert_no_file "$rcp_run5/test/receipt.env" "a --tdd declaration mints no execution receipt"
 cd "$repo" || fail "cd back from shiprcp"
 
-# --- review-round-convergence: cap, chief-decide residual, --final-round ------
+# --- cap, chief-decide residual, --final-round ------
 # A captain ruling. A fresh repo so the round counter starts at zero and the
 # DEFAULT cap (3, no review.max_rounds key) is what is under test.
 caprepo="$(make_repo caprepo)"
@@ -2194,7 +2194,7 @@ assert_eq "$(qaction q-out3)" "fix" \
   "a delta the newline-list wire cannot carry arms no floor at all - it fails toward reviewing"
 cd "$repo" || fail "cd back from quoterepo"
 
-# --- advisory-polish-loop A: a 0-fix verdict FREEZES the tree ------------------
+# --- A: a 0-fix verdict FREEZES the tree ------------------
 # A captain ruling. A round returning ZERO `fix` findings makes the run
 # landable; polishing one of its advisories afterwards kills the receipt (the
 # bare-SHA re-check, no docs-only exemption) and buys a whole fresh verifier
@@ -2304,7 +2304,7 @@ calls_before="$(frz_calls)"
 frz_opens "an unresolvable passed ref opens the round"
 [ "$(frz_calls)" -gt "$calls_before" ] || fail "the undecidable case must actually spend a round"
 cd "$repo" || fail "cd back from frzrepo"
-# --- advisory-polish-loop B: the cap counts verifier SPEND, not fixing ticks ---
+# --- B: the cap counts verifier SPEND, not fixing ticks ---
 # A captain ruling. `round` used to be the steps.tsv `fixing` column + 1, and
 # nothing but an explicit `step review fixing` ever ticks that column - so a run
 # whose rounds never tick it read round 1 forever while the invocations piled up
@@ -2413,7 +2413,7 @@ out="$("$BIN/ac-ship.sh" review-residual accept --grounds "advisory nit, backlog
 assert_contains "$out" "SELF-APPROVED: review-residual r3" \
   "residual acceptance counts invocations too, or the cap and its release disagree"
 cd "$repo" || fail "cd back from capbrepo"
-# --- advisory-polish-loop C: the same-ref retry brake --------------------------
+# --- C: the same-ref retry brake --------------------------
 # A captain ruling. One live family retried the SAME ref three and four times:
 # one pane died mid-write, the rest were completed verdicts the caller rejected,
 # and every retry was silent. A repeated failure on ONE ref is an infrastructure
@@ -2470,7 +2470,7 @@ rc=0; brk dead >/dev/null 2>&1 || rc=$?
 rc=0; brk invalid >/dev/null 2>&1 || rc=$?
 [ "$rc" -ne 0 ] || fail "the rejected-verdict attempt must fail"
 
-# --- advisory-polish-loop D: a rejected verdict says WHICH check failed --------
+# --- D: a rejected verdict says WHICH check failed --------
 # A captain ruling, the slice they value most despite being the smallest.
 # Three completed same-ref verdicts were rejected and silently re-run, and to
 # this day nobody knows why: the refusal covers "invalid or does not bind

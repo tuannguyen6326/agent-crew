@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # ac-fleet-view.test.sh - accounting excludes verification agents from
 # crewmate rows (contract: ac_crew_metas "verify" skip-class, bin/ac-lib.sh -
-# the same class dashboard-verifier-kind-hardcode/ac-dash-crew-heading-
-# swallows-verifiers fixed for the OTHER two fleet views).
+# the same class fixed for the OTHER two fleet views).
 
 . "$(dirname "$0")/helpers.sh" \
   || { printf 'run this suite from tests/sh/ (helpers.sh not found)\n' >&2; exit 1; }

@@ -614,7 +614,7 @@ assert_no_marker widget "marker cleared on engine failure"
 assert_no_file "$AC_HOME/state/.chief-busy-until.widget" "the busy declaration is cleared on engine failure too - a failed gate must not hold the family's skip"
 assert_contains "$(cat "$TMP/err")" "second-chief unavailable" "the floor names the unavailable second chief"
 assert_contains "$(cat "$TMP/err")" "NOT approval" "the floor says unavailability is NOT approval"
-# repo-deep-review F24: the message must not unconditionally authorize
+# F24: the message must not unconditionally authorize
 # self-approval - it must name the pre-implement gate's captain-required case
 # (staged-gates skill, pre-implement tier item 5), since a roomchief may be reading this at exactly
 # that gate.
@@ -622,8 +622,7 @@ assert_contains "$(cat "$TMP/err")" "CAPTAIN-REQUIRED" "the floor names the pre-
 # the prompt is written before the arm ever runs, so an unavailable second
 # chief does not also erase the evidence of what it was asked
 assert_file "$AC_HOME/data/widget/arch/gate-prompt-r1.md" "the prompt is retained even when the engine fails"
-# an engine that exits nonzero fails before $text exists (ac-gate-engine-
-# failure-undiagnosable): the raw event stream is what's populated, so that is
+# an engine that exits nonzero fails before $text exists: the raw event stream is what's populated, so that is
 # what gets preserved, labeled as such.
 raw_log="$AC_HOME/data/widget/arch/gate-raw.log"
 assert_file "$raw_log" "the raw judge output is preserved even when no final message was ever reached"
@@ -641,7 +640,7 @@ mkbody() { printf '%s' "$1" >"$TMP/badbody.md"; }
 mkbody "I think the report looks fine to me."
 : >"$GLOG"; clear_gate_artifacts widget spec; rc=0; GATE_BODY_FILE="$TMP/badbody.md" gate widget spec >/dev/null 2>"$TMP/contract-fail.err" || rc=$?
 assert_eq "$rc" "3" "prose (no headings) fails the contract"
-# ac-gate-engine-failure-undiagnosable: a contract-mismatch failure preserves
+# a contract-mismatch failure preserves
 # the raw judge response (the final message IS populated by this call site) at
 # a discoverable path, names it on stderr, and consumes no round.
 raw_log="$AC_HOME/data/widget/spec/gate-raw.log"
@@ -1150,7 +1149,7 @@ rm -f "$AC_HOME/config/crew-dispatch.json" "$AC_HOME/config/gate-agent" "$AC_HOM
 
 # ============================================================================
 # 10b. a ROUTED panes.gate resolves its MANDATORY default
-# (routed-pane-rules-for-gate-codereview-roomchief): ac-gate.sh
+#: ac-gate.sh
 # passes NO selector, so this is exactly the no-agent-in-the-loop shape the
 # mandatory default exists to serve. Before this fix a routed panes.gate died
 # at emit ("dispatch profile has no harness") because the routed form was
@@ -1195,8 +1194,7 @@ rm -f "$AC_HOME/config/crew-dispatch.json"
 
 # ============================================================================
 # 10c. --rule lets the OWNING ROOMCHIEF pick a routed panes.gate rule
-# deliberately (chief-verify finding on routed-pane-rules-for-gate-codereview-
-# roomchief: the mandatory default alone left panes.gate's `rules` array
+# deliberately (chief-verify finding: the mandatory default alone left panes.gate's `rules` array
 # permanently dead code, since no caller ever passed a selector). With no
 # --rule the call is unchanged (resolves the mandatory default, proven above).
 # ============================================================================
@@ -1463,7 +1461,7 @@ GATE_BODY_FILE="$TMP/maintenance-blind.md" gate maintenance \
   --manifest "$mrun/input-manifest.md" --plan "$mrun/plan.json" \
   >/dev/null 2>"$TMP/maintenance-blind.err" || rc=$?
 assert_eq "$rc" "3" "a receipt proving only that the judge read the prompt is refused"
-# ac-gate-engine-failure-undiagnosable, again: the operator debugging a stalled
+# again: the operator debugging a stalled
 # Learning/Curate loop must be told WHICH contract the body missed, not handed
 # the staged-design checklist the body actually satisfied.
 assert_contains "$(cat "$TMP/maintenance-blind.err")" "## Inputs Read" \
@@ -1487,7 +1485,7 @@ GATE_BODY_FILE="$TMP/maintenance-chief-decide.md" gate maintenance \
   --mode learning --run "$mrun" --subject example \
   --manifest "$mrun/input-manifest.md" --plan "$mrun/plan.json" >/dev/null 2>"$TMP/maintenance-chief-decide.err" || rc=$?
 assert_eq "$rc" "3" "maintenance rejects chief-decide"
-# ac-gate-engine-failure-undiagnosable: the maintenance gate kind goes through
+# the maintenance gate kind goes through
 # the same fail_gate hook, so it preserves + names the raw response too, and
 # the existing decision.md from the earlier successful round is untouched.
 mraw_log="$mrun/gates/example/gate-raw.log"
@@ -1496,7 +1494,7 @@ assert_contains "$(cat "$TMP/maintenance-chief-decide.err")" "raw judge response
 assert_contains "$(cat "$mraw_log")" "chief-decide" "the rejected maintenance body's own text is preserved"
 assert_contains "$(cat "$mreceipt")" 'decision: "continue"' "the failed chief-decide gate must not overwrite the existing maintenance receipt"
 
-# MEASURED, 2026-09-12 (learn-gate-needs-its-own-environment-error-signal,
+# MEASURED, 2026-09-12 (
 # phase A): the read-evidence check binds EVERY decision value, so it also
 # catches a BLIND judge that answers `revise` - and that is the whole of what it
 # catches. The pair below is one variable: both bodies say in their grounds that
@@ -1555,8 +1553,7 @@ assert_eq "$rc" "0" "an honest revise on real grounds still earns its receipt - 
 assert_contains "$(cat "$mreceipt")" 'decision: "revise"' \
   "and the receipt still carries it"
 
-# THE SIGNAL THE GATE OWES ITS JUDGE (learn-gate-needs-its-own-environment-error-
-# signal, phase B). Measured in phase A: a judge whose environment denied it the
+# THE SIGNAL THE GATE OWES ITS JUDGE (phase B). Measured in phase A: a judge whose environment denied it the
 # material it must judge could still open the manifest and the plan, so it minted
 # a fully valid `revise` and the run counted as examined. It did that because
 # `revise` was the only token it had - the prompt offered no way to say "I could
@@ -1590,7 +1587,7 @@ GATE_BODY_FILE="$TMP/maintenance-enverror.md" gate maintenance \
   >/dev/null 2>"$TMP/maintenance-enverror.err" || rc=$?
 assert_eq "$rc" "3" "a declared environment-error renders no decision, so the gate fails closed"
 assert_no_file "$mreceipt" "and writes NO receipt - there is no judgment to record"
-# ac-gate-engine-failure-undiagnosable: the operator must be told the judge
+# the operator must be told the judge
 # declared a broken environment, not handed the generic body-contract checklist
 # that a garbage response gets.
 assert_contains "$(cat "$TMP/maintenance-enverror.err")" "environment-error" \

@@ -729,7 +729,7 @@ assert_eq "$(lib "ac_crew_branch 'foo-r2'")" "$(lib "printf 'crew/%s\\n' \"\$(ac
   "ac_crew_branch always agrees with ac_family_of_id - the one family-grammar authority"
 
 # --- ac_family_of_id: a stage suffix is trusted only when its nested brief dir
-# actually exists on disk (family-of-id-suffix-collision) - a flat id merely
+# actually exists on disk - a flat id merely
 # COLLIDING with a stage suffix (dash-review, no data/dash/) must stay its own
 # family instead of reading as a stage of a family nobody ever created.
 assert_eq "$(lib "ac_family_of_id 'dash-review'")" "dash-review" \
@@ -757,14 +757,12 @@ assert_eq "$(lib "ac_family_of_id 'dash-review'")" "$(lib "ac_family_of_id 'dash
 # data/<id>/implement never exists to check against.
 assert_eq "$(lib "ac_family_of_id 'foo-r2'")" "foo" \
   "a bare implement-revision id keeps stripping to its family with no disk check"
-# -chief is now an ordinary stage-suffix arm (board-detail-shows-every-
-# artifact part B), same disk-gate as every other suffix: with no nested
+# -chief is now an ordinary stage-suffix arm (part B), same disk-gate as every other suffix: with no nested
 # data/foo/chief dir on disk, it still resolves to itself.
 assert_eq "$(lib "ac_family_of_id 'foo-chief'")" "foo-chief" \
   "with no data/foo/chief on disk, a -chief id still resolves to itself"
 
-# --- -chief roomchief dirs nest under their family (board-detail-shows-every-
-# artifact part B): ac_stage_dir_for_id maps <family>-chief to <family>/chief
+# --- -chief roomchief dirs nest under their family (part B): ac_stage_dir_for_id maps <family>-chief to <family>/chief
 # like every other suffix arm; ac_family_of_id/ac_task_dir still gate on disk,
 # so a family whose OWN name happens to end in -chief (no parent data/<base>/
 # dir) is unaffected.
@@ -776,8 +774,8 @@ assert_eq "$(lib "ac_family_of_id 'foo-chief'")" "foo" \
 rm -rf "$AC_HOME/data/foo"
 
 # A genuine family whose OWN name ends in -chief (not a roomchief) has no
-# parent data/<base>/ dir - the ac-gate-second-chief shape on disk, cited in
-# the board-detail-shows-every-artifact brief.
+# parent data/<base>/ dir - the shape on disk, cited in
+# the brief.
 mkdir -p "$AC_HOME/data/real-second-chief"
 : >"$AC_HOME/data/real-second-chief/plan.md"
 assert_eq "$(lib "ac_family_of_id 'real-second-chief'")" "real-second-chief" \
@@ -1262,7 +1260,7 @@ assert_eq "$(awk '{print $1}' "$AC_HOME/state/t1.status")" \
   "status and timeline share the one ac_iso timestamp (no double clock read)"
 
 # a roomchief's durable timeline now nests under its family instead of a
-# phantom data/<family>-chief/ sibling (board-detail-shows-every-artifact part
+# phantom data/<family>-chief/ sibling (part
 # B) - the family dir (room.md) already exists before the roomchief is ever
 # spawned; its meta is the ordinary <family>-chief id.
 mkdir -p "$tdata/rc-fam"
@@ -1290,8 +1288,7 @@ assert_contains "$(cat "$AC_HOME/state/ghost.status")" "poof" \
   "a metaless id still gets its volatile status"
 assert_no_file "$tdata/ghost/timeline.log" "no phantom durable dir for a metaless id"
 
-# --- ac_status_append: the PRIMARY write's own exit status (status-append-
-#     dies-on-directory-status-path) --------------------------------------------
+# --- ac_status_append: the PRIMARY write's own exit status --------------------------------------------
 # The mirror is fail-soft on its own account, but it must not launder the
 # primary write's failure into an always-0 return. Exercised the same way the
 # real caller (bin/ac-spawn.sh's `working: roomchief promoted` append) exercises it - `ac_status_append ... ||
@@ -1403,7 +1400,7 @@ rm -rf "$AC_HOME/records/backlog.md" "$AC_HOME/data/fence"
 
 # --- ac_domain_tally: fleet-ledger token census (crewdomain-token) -----------
 # done means REAL done, not Done-section membership: a [failed]/[abandoned]
-# row must not inflate the field (same-done-miscount-in-three-more-surfaces,
+# row must not inflate the field (
 # reusing AC_DONELINE_AWK's terminal detection). Rows count by their
 # `domain:<name>` token; a story with no token of its own INHERITS its epic
 # row's domain.

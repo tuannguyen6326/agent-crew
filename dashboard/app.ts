@@ -12,7 +12,7 @@
 // client History-API router resolves the path (unknown -> in-app not-found, never
 // a reload loop). Each primary route fetches/polls ONLY its own narrow endpoint.
 //
-// READ-ONLY except the sanctioned actions: the config-editor (dash-config, A2)
+// READ-ONLY except the sanctioned actions: the config-editor (A2)
 // POST /api/config writes ONE allowlisted flat value-file under <home>/config/
 // (name allowlist -> realpathSync gate -> value-integrity -> write + a durable
 // receipt line); the dispatch-editor (dash-crew-dispatch) POST /api/dispatch
@@ -39,7 +39,7 @@
 //   GET  /api/backlog?path=<home>   -> {backlog:{in_flight,queued,done}} for the Backlog route
 //   GET  /api/reports?path=<home>   -> {artifacts:[...]} master list for the Reports route
 //   GET  /api/ledgers?path=<home>   -> {records:[...]} ledger list for the Records route
-//   GET  /api/domains?path=<home>   -> {domains:[...]} crewdomain registry + package detail for the Domains route (dash-domain-records)
+//   GET /api/domains?path=<home> -> {domains:[...]} crewdomain registry + package detail for the Domains route
 //   GET  /api/learning?path=<home>  -> normalized fleet-local learning metadata and safe rendered content
 //   GET  /api/config-list?path=<home> -> {editable,log,dispatch} for the Config route (dispatch = crew-dispatch.json view)
 //   GET  /api/room?path=<home>&family=<fam> -> full room narrative (viewer detail)
@@ -49,18 +49,18 @@
 //   GET  /api/artifact?path=<home>&file=<f> -> ONE artifact rendered read-only (viewer detail)
 //   POST /api/reveal?path=<home>&file=<f> -> reveal the artifact in Finder (`open -R`, same path gate as /api/artifact; Reports viewer button)
 //   GET  /api/records?path=<home>&file=<ledger> -> ONE records/ ledger rendered read-only (viewer detail)
-//   GET  /api/config?path=<home>&file=<knob> -> current value of ONE editable config knob (dash-config)
-//   GET  /api/search?q=<query> -> cross-fleet backlog-line hits {home,family,line,section} (dash-search)
-//   POST /api/config?path=<home>&file=<knob> (body: new value) -> write ONE editable knob + receipt (dash-config)
+//   GET /api/config?path=<home>&file=<knob> -> current value of ONE editable config knob
+//   GET /api/search?q=<query> -> cross-fleet backlog-line hits {home,family,line,section}
+//   POST /api/config?path=<home>&file=<knob> (body: new value) -> write ONE editable knob + receipt
 //   POST /api/dispatch?path=<home> (body: full JSON) -> validate + atomic-write config/crew-dispatch.json + receipt (dash-crew-dispatch)
 //   GET  /api/whiteboard?path=<home>[&scene=<name>] -> scene JSON, or the scene list (dash-whiteboard)
-//   POST /api/whiteboard?path=<home>&scene=<name> (body: scene) -> normalize + atomic-write ONE scene file, guarded by an If-Match precondition: send the version you read (from the GET's ETag), or 428/412 with {error,version,scene} (whiteboard-agent-write-clobbers-captain-edits). If-Match: * force-overwrites - captain-only, never for an agent. A scene that does not exist yet needs no precondition.
-//   POST /api/whiteboard?path=<home>&scene=<name>&notify=1 (body: message) -> publish ONE deduped kind=whiteboard fleet wake carrying the scene path + message (dash-wb-notify). The Make-presentable button rides this same endpoint with the fixed redrawMessage() REDRAW: message - no separate API.
+//   POST /api/whiteboard?path=<home>&scene=<name> (body: scene) -> normalize + atomic-write ONE scene file, guarded by an If-Match precondition: send the version you read (from the GET's ETag), or 428/412 with {error,version,scene}. If-Match: * force-overwrites - captain-only, never for an agent. A scene that does not exist yet needs no precondition.
+//   POST /api/whiteboard?path=<home>&scene=<name>&notify=1 (body: message) -> publish ONE deduped kind=whiteboard fleet wake carrying the scene path + message. The Make-presentable button rides this same endpoint with the fixed redrawMessage REDRAW: message - no separate API.
 //   GET  /api/whiteboard?path=<home>&scene=<name>&redraw=1 -> the scene's redraw RECEIPT ({artifact,at}, or {} while none) written by the chief at <home>/whiteboards/<scene>.redraw.json; the page polls it and shows an open-in-review link, closing the click -> artifact loop for the captain.
 //   GET  /whiteboard?path=<home>&scene=<name>[&seed=<mermaid>] -> standalone Excalidraw editor page; seed imports onto an EMPTY scene only (dash-whiteboard)
 //   GET  /api/review/diagrams?path=<home>&file=<f> -> the artifact's mermaid sources + their hand-off scene names (dash-whiteboard phase 2)
 //   GET  /api/reviews?path=<home> -> every review session of the home {reviews:[{id,path,family,state,endedBy,pins,messages,mtime,listening}]} (Reviews route)
-//   GET  /api/reviews?all=1 -> every OPEN review session of EVERY home, each row also carrying `home` {reviews:[{...,home}]} (dash-review-polish-xhome)
+//   GET /api/reviews?all=1 -> every OPEN review session of EVERY home, each row also carrying `home` {reviews:[{...,home}]}
 //   POST /api/review/share?path=<home>&file=<f>[&stop=1] -> mint-or-return (or revoke) the session's guest token link; the token-gated SECOND listener on port+1 (0.0.0.0) serves GET /review/<token> + the guest API subset and 404s everything else (REVIEW SHARE block)
 
 import {
@@ -101,13 +101,13 @@ import { PAGE } from "./page.ts";
 import { CLAUDE_TEAMS, HARNESSES, bunChild, die, enterCaller, harnessLaunchable } from "../src/lib.ts";
 import { watchHomes } from "./watch.ts";
 // ---------------------------------------------------------------------------
-// Records ledgers (dash-records): the fleet's records/ markdown ledgers, read
+// Records ledgers: the fleet's records/ markdown ledgers, read
 // read-only via the shared renderMarkdown. The name allowlist below is the
 // security boundary - ONLY these five exact names pass, so any other name, any
 // `../`, any absolute or nested path is rejected before a path is ever joined.
 // ---------------------------------------------------------------------------
 
-/** The fixed records/ ledgers dash-records surfaces, in listing order. */
+/** The fixed records/ ledgers surfaces, in listing order. */
 export const RECORD_LEDGERS = [
   "backlog.md",
   "projects.md",
@@ -151,7 +151,7 @@ export function learningsCiteFamily(text: string, family: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Crewdomains (dash-domain-records): read-only render of records/crewdomains.md
+// Crewdomains: read-only render of records/crewdomains.md
 // (the routing table, bin/ac-lib.sh `crewdomain routing table` block) and each registered package at
 // crewdomains/<name>/ (the three-member shape plus the optional `qa-repo`,
 // src/domain.ts's `new` header).
@@ -297,7 +297,7 @@ export interface DomainEntry extends DomainRegistryRow {
   projects: DomainProjectLink[];
 }
 
-/** Domains route (dash-domain-records): the registry table (surface a) plus,
+/** Domains route: the registry table (surface a) plus,
  *  per VALID entry, its package's tally + detail members (surface b). The
  *  backlog.md member is a TALLY only (ac_domain_tally, shelled out once for
  *  every id above); records/projects.md and CREWMATE.md are rendered in full
@@ -1273,7 +1273,7 @@ function collectRecords(homePath: string): RecordLedger[] {
 }
 
 /**
- * Render ONE records/ file read-only (dash-records). `file` must pass
+ * Render ONE records/ file read-only. `file` must pass
  * isRecordLedger or isRepoKnowledge (the name allowlist is the security
  * boundary); the resolved path is then confirmed under
  * realpathSync(<home>/records) as defense-in-depth (mirroring
@@ -1308,7 +1308,7 @@ async function recordsShow(homePath: string, file: string): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// Config editor (dash-config): the ONE sanctioned MUTATION surface. Only the
+// Config editor: the ONE sanctioned MUTATION surface. Only the
 // flat value-files under <home>/config/ named in EDITABLE_CONFIG are editable;
 // the name allowlist is the security boundary (mirrors RECORD_LEDGERS/
 // isRecordLedger) - it is enforced BEFORE any user-controlled segment is joined,
@@ -1756,7 +1756,7 @@ async function dispatchWrite(homePath: string, raw: string): Promise<Response> {
 }
 
 /**
- * GET the current value of ONE editable knob (dash-config): allowedHomePaths gate,
+ * GET the current value of ONE editable knob: allowedHomePaths gate,
  * then the name allowlist (403), then realpathSync-confirmed under <home>/config
  * (mirrors recordsShow); a missing knob file -> 404.
  */
@@ -2206,7 +2206,7 @@ async function processesDetail(homePath: string): Promise<Response> {
 
 /** Backlog route (§7.3): the fleet's ledger, parsed into its three sections,
  *  plus every crewdomain package's own backlog.md merged in and labelled
- *  (dash-domain-records surface c) - otherwise a row assigned into a domain
+ *  (surface c) - otherwise a row assigned into a domain
  *  leaves this ledger and vanishes from the UI entirely. */
 async function backlogDetail(homePath: string): Promise<Response> {
   if (!(await allowedHomePaths()).has(homePath))
@@ -2440,7 +2440,7 @@ async function roomShow(homePath: string, family: string): Promise<Response> {
  * family of its own, never folded onto the epic it is a story of).
  * "" when no prefix is a known family - an archived task whose row is gone.
  */
-/** Parse a data/<epic>/branches record (epic-branch-mech): one `<repo>
+/** Parse a data/<epic>/branches record: one `<repo>
  *  <branch> [key=value ...]` per line; a `# retired <iso>` first line marks
  *  the deliberate end of the fence. Pure - familyDetail feeds it the file. */
 export function parseEpicBranches(text: string): { repo: string; branch: string; staging: string; push: boolean; retired: boolean }[] {
@@ -2672,7 +2672,7 @@ async function familyDetail(homePath: string, family: string): Promise<Response>
     chiefLive = /^kind=roomchief$/m.test(readFileSync(`${homePath}/state/${family}-chief.meta`, "utf8"));
   } catch { /* no chief meta - unpromoted or demoted family */ }
 
-  // Epic-branch record + recorded ship PRs (epic-branch-mech), live else
+  // Epic-branch record + recorded ship PRs, live else
   // archived - display only, the CLI verbs own the truth.
   let epicBranches: ReturnType<typeof parseEpicBranches> = [];
   let shipPrs: string[] = [];
@@ -2712,9 +2712,9 @@ async function familyDetail(homePath: string, family: string): Promise<Response>
 }
 
 /**
- * Cross-fleet backlog search (dash-search): run matchBacklog over EVERY allowed
+ * Cross-fleet backlog search: run matchBacklog over EVERY allowed
  * home's records/backlog.md AND every crewdomain package's own backlog.md
- * (dash-domain-records surface c, tagged like backlogDetail), returning a flat,
+ * (surface c, tagged like backlogDetail), returning a flat,
  * capped list of hits {home, family, line, section} - `home` is the home PATH
  * (the client names it via findHome). Reuses allowedHomePaths (crewdeputies
  * included -> cross-fleet for free) and parseBacklog through matchBacklog; the
@@ -2792,10 +2792,9 @@ function json(obj: unknown, status = 200): Response {
 // carries an If-Match precondition (the sceneEtag of the bytes the caller
 // read) or is refused 428/412 - both callers, the captain's browser and any
 // agent, go through this ONE door, and a stale write no longer silently
-// replaces what the other side just saved (whiteboard-agent-write-clobbers-
-// captain-edits). If-Match: * force-overwrites regardless - wired ONLY into
+// replaces what the other side just saved. If-Match: * force-overwrites regardless - wired ONLY into
 // the two editor pages' "keep mine" button, never advertised to an agent.
-// The only other reachable POST action is ?notify=1 (dash-wb-notify): it
+// The only other reachable POST action is ?notify=1: it
 // writes NOTHING to the scene file, it only shells out one deduped
 // kind=whiteboard fleet wake via publishWhiteboardWake/ac_wake_publish.
 
@@ -3456,7 +3455,7 @@ document.getElementById("notify-send").addEventListener("click", async () => {
  * alone already excludes them, with no field-by-field appState filtering
  * needed. Pure, and its body carries no template literal or backslash: the
  * frame page interpolates its toString() the same way PAGE does for
- * groupArtifacts et al (repo-knowledge `dashboard-verifier-kind-hardcode`),
+ * groupArtifacts et al (repo-knowledge),
  * so the bun test proves the byte-same code the browser runs.
  */
 export function wbfSceneSignature(elements: any[]): string {
@@ -3539,7 +3538,7 @@ ${wbfSceneSignature.toString()}
 ${wbfShouldSave.toString()}
 ${mermaidDropParticipantBoxes.toString()}
 ${mermaidImportWithFallback.toString()}
-// Autosave state (dash-review-polish slice 1): one save path funnels the
+// Autosave state (slice 1): one save path funnels the
 // idle debounce, the Save button and Ctrl/Cmd-S through doSave() so there is
 // exactly one authoritative save implementation, per the row's guardrail.
 const AUTOSAVE_IDLE_MS = 1500; // long enough that normal typing/dragging never fires mid-edit, short enough the captain never wonders if it saved
@@ -3613,7 +3612,7 @@ addEventListener("message", (e) => {
     scheduleAutosave();
   }
 });
-// Queue-feedback snapshot (dash-review-polish slice 3): a separate message
+// Queue-feedback snapshot (slice 3): a separate message
 // kind, never a second save path - taking a snapshot never touches
 // lastSavedSig/idleTimer and never writes the scene. Chunked base64 avoids
 // blowing the call stack on String.fromCharCode for a large PNG.
@@ -3715,7 +3714,7 @@ document.getElementById("wbf-keep-mine").addEventListener("click", () => { doSav
 }
 
 // ---------------------------------------------------------------------------
-// Review (dash-review: the native annotate loop)
+// Review (the native annotate loop)
 // ---------------------------------------------------------------------------
 // The captain opens an artifact at GET /review?path&file (own page, like
 // /whiteboard, themed to the SPA palette), pins comments to elements through
@@ -3743,7 +3742,7 @@ export interface ReviewAnnotation {
   anchor: { selector: string; fingerprint: string; line?: number | null } | null;
   text: string;
   /** Absolute path to a PNG image attached to this annotation: a queue-feedback
-   * auto-snapshot of an edited whiteboard scene (dash-review-polish slice 3),
+ * auto-snapshot of an edited whiteboard scene (slice 3),
    * or a captain's direct reference-image paste into the composer (slice
    * refimg) - see resolveAnnotationSnapshot for which. */
   image?: string;
@@ -4184,7 +4183,7 @@ export function reviewWakeParts(file: string, text: string): { id: string; paylo
   return { id: "review-" + base, payload: text.replace(/[\t\n]+/g, " ").slice(0, 160) };
 }
 
-/** The wake TEXT itself (captain-hold-has-no-machine-representation-wake W1):
+/** The wake TEXT itself (W1):
  * names the LEGAL channel, `bin/ac-review.sh poll <file>`, and never the
  * session file. Naming `<file>.session.json` here taught every agent in
  * every fleet to walk around the moderation wall pollSlice enforces - a
@@ -4323,7 +4322,7 @@ async function reviewsDetail(homePath: string): Promise<Response> {
 }
 
 /**
- * Shape rows already read per-home into ONE cross-home view (dash-review-polish
+ * Shape rows already read per-home into ONE cross-home view (
  * slice 5, "all open reviews ACROSS homes"): keep only OPEN sessions - an ended
  * one is history that belongs to its own fleet, not a cross-home attention feed
  * - tag each with its OWN home (the open URL needs the RIGHT home, never the
@@ -4342,7 +4341,7 @@ export function crossHomeReviewRows(perHome: { home: string; rows: ReviewRow[] }
   return out;
 }
 
-/** Every OPEN review session of EVERY home (dash-review-polish slice 5). The
+/** Every OPEN review session of EVERY home (slice 5). The
  * home list comes from the SAME allowedHomePaths() gate every other cross-home
  * read uses - never a fresh directory walk. */
 async function reviewsAllHomes(): Promise<Response> {
@@ -4643,7 +4642,7 @@ async function shareFetch(req: Request, server?: { requestIP?: (r: Request) => {
 }
 
 /**
- * The review page's remount guard (dash-review-polish-scroll defect 1): the
+ * The review page's remount guard (defect 1): the
  * 2s poll's mtime compare is only the cheap TRIGGER to go look, never the
  * gate - an agent that rewrites the artifact with byte-identical content
  * still bumps mtime, and remounting on mtime alone cost the captain their
@@ -4658,7 +4657,7 @@ export function reviewShouldRemount(mountedContent: string | null | undefined, f
   return mountedContent !== freshContent;
 }
 
-/** The ONE gate between a composer paste and an attach (dash-review-polish
+/** The ONE gate between a composer paste and an attach (
  * slice: annotation reference images): PNG only, per the row's boundary -
  * any other MIME, a non-file item, or an empty clipboard returns null so the
  * caller's paste handler falls through to the textarea's normal text paste
@@ -4914,7 +4913,7 @@ ${composerEscapeCloses.toString()}
 ${imeOwnsKey.toString()}
 ${unreachableNotice.toString()}
 ${noteReceipt.toString()}
-// The iframe's own reader stylesheet, baked once server-side (review-page-missing-markdown-table-css):
+// The iframe's own reader stylesheet, baked once server-side:
 // THEME_VARS for the color tokens, a base body reset mirroring PAGE's own
 // plain body rule (the iframe has no ancestor document to inherit one from),
 // then readerCss("") for the typography/table rules - unscoped, since this
@@ -4934,7 +4933,7 @@ const IFRAME_STYLE = \`<style>${THEME_VARS}
 // work (mermaid rendering, gated by "ready" below) AND this page's own
 // diagram auto-embed round (maybeEmbedRound(), which also mutates the frame's
 // DOM by removing the lazy-load footer once an editor embeds) have settled -
-// dash-review-polish-scroll r1: mermaid alone is not the only async layout
+// r1: mermaid alone is not the only async layout
 // mutation racing the restore.
 function maybeSendRestore(){
   if (pendingScrollRestore == null) return;
@@ -4974,7 +4973,7 @@ const OVERLAY = \`<script data-acrv>
   // pins. The review chrome owns the state and pushes it down.
 ${annotatePassThrough.toString()}
   let annotateOn = true;
-  // Queue-feedback snapshot (dash-review-polish slice 3): keyed by scene
+  // Queue-feedback snapshot (slice 3): keyed by scene
   // name, one outstanding snapshot request per card. Populated by
   // requestQueueFeedback, drained by the wbf:"snapshotResult" handler below
   // or its own timeout - either way feedback still queues, image or not.
@@ -5065,7 +5064,7 @@ ${annotatePassThrough.toString()}
       line: lineEl ? Number(lineEl.getAttribute("data-srcline")) : null,
     }, x: e.clientX, y: e.clientY }, "*");
   }, true);
-  // Continuous scroll report (dash-review-polish-scroll defect 2): pushed on
+  // Continuous scroll report (defect 2): pushed on
   // every scroll rather than pulled on demand, so the review page always
   // holds a value captured from THIS document from before a content change
   // ever replaces it - no query/response round trip that could race the
@@ -5153,7 +5152,7 @@ ${annotatePassThrough.toString()}
     document.querySelectorAll("pre.mermaid, div.mermaid").forEach((el, i) => attach(el, "block", i, ++n));
     document.querySelectorAll("code[class*=language-mermaid]").forEach((el, i) => attach(el, "fence", i, ++n));
   }
-  // Mermaid render pass - reports-mermaid: extracted top-level (mermaidPass,
+  // Mermaid render pass - extracted top-level (mermaidPass,
   // above THEME_INIT/readerCss) and interpolated here verbatim, the same
   // toString() sharing readerCss itself established, so this overlay and the
   // SPA's markdown readers (Reports/Records/Board) run the one implementation
@@ -5182,7 +5181,7 @@ ${artifactPainted.toString()}
   }
   function boot(){
     tagDiagrams();
-    // Scroll-restore readiness (dash-review-polish-scroll defect 2, r1 fix):
+    // Scroll-restore readiness (defect 2, r1 fix):
     // fires only once mermaidPass()'s own layout-affecting async work has
     // actually settled, so the review page never restores a scroll position
     // into a document whose diagrams have not finished rendering yet. The
@@ -5354,7 +5353,7 @@ async function loadArtifact(){
   const content = body.html ?? body.content ?? "";
   const frame = document.getElementById("frame");
   // Content is the gate, mtime was only the trigger that got refresh() to
-  // look (dash-review-polish-scroll defect 1): a rewrite with the same bytes
+  // look (defect 1): a rewrite with the same bytes
   // still bumps mtime and must NOT remount, or the captain loses their place
   // for no real change. The signature of what is mounted lives ON the
   // element, mirroring the board view's f._loaded (postFrames house pattern) -
@@ -5426,7 +5425,7 @@ addEventListener("message", (e) => {
     // rendering) has settled. ONE signal, two consumers: it is the gate that
     // the cards maybeEmbedRound() addresses now exist, and one of the two
     // gates before a captured scroll position is restored
-    // (dash-review-polish-scroll r1: the embed round is the other). The
+    // (r1: the embed round is the other). The
     // restore therefore rides maybeEmbedRound()'s own tail call - a second
     // maybeSendRestore() here could never post, since embedRoundDone only
     // turns true inside that round.
@@ -5504,7 +5503,7 @@ addEventListener("message", (e) => {
     const body = { anchor: null, text };
     // The overlay only offers a snapshot when it captured one from a
     // mounted editor for THIS scene - the server is what actually decides
-    // whether it gets kept (dash-review-polish slice 3: it only survives
+    // whether it gets kept (slice 3: it only survives
     // when the scene file exists on disk).
     if (g && d.diagramNote.scene === g.scene && d.diagramNote.snapshot) {
       body.scene = g.scene;
@@ -5513,7 +5512,7 @@ addEventListener("message", (e) => {
     // The overlay set the card's note to "sending..." optimistically but
     // never claimed delivery - the verdict travels back down to it over the
     // same wire the card's message already arrived on (e.source), keyed by
-    // kind/idx like the existing lavishInline card lookup (dash-review-polish
+    // kind/idx like the existing lavishInline card lookup (
     // slice refusal: a refusal must restore the captain's note, not just say so).
     const src = e.source;
     const { kind, idx, text: rawText } = d.diagramNote;
@@ -5537,7 +5536,7 @@ addEventListener("message", (e) => {
       });
   }
 });
-// Composer reference-image paste (dash-review-polish slice refimg): a
+// Composer reference-image paste (slice refimg): a
 // compose-time preview so the captain SEES what they attached before
 // sending - pendingCImage/pendingMImage hold the raw base64, the img tag
 // holds the same bytes for display, both cleared once the composer empties.
@@ -6228,7 +6227,7 @@ export function dashboardMain(argv: string[] = process.argv) {
             if (req.method !== "POST") return json({ error: "POST required" }, 405);
             const a = normalizeAnnotation(await req.text());
             if (!a) return json({ error: "text required; anchor needs selector+fingerprint" }, 400);
-            // ONE call site for every image source (dash-review-polish slice
+            // ONE call site for every image source (slice
             // 3 queue-feedback, and slice refimg's direct composer paste) -
             // resolveAnnotationSnapshot makes the one call on whether an
             // image gets written at all, including the ended-session check

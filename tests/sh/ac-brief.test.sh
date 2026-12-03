@@ -639,7 +639,7 @@ assert_contains "$sob" "UNPARSED" \
   "the orphan mention is flagged as unparsed, distinct from a selected rule block"
 rm -f "$AC_HOME/records/captain.md"
 
-# Regression (brief-step7-local-only-contradicts-standing-self-land):
+# Regression:
 # Delivery step 7 used to hard-code "leave the committed local handover for
 # `local-only`" as distro law, while the SAME generated brief carries this
 # fleet's own STANDING SELF-LAND rule a few dozen lines later under

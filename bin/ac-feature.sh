@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ac-feature.sh - the FEATURE integration-branch verbs (feature-branch-mech):
+# ac-feature.sh - the FEATURE integration-branch verbs:
 # create, verify, show, retire, and the gated `ship` that publishes a feature
 # branch once as one PR per repo. The authoritative spec is the header of
 # src/feature.ts; this entry only starts it through bin/ac-bun.sh, so every

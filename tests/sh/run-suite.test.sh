@@ -233,7 +233,7 @@ assert_eq "$rc" "2" "a malformed --jobs must refuse (exit 2), never read as gree
 # nothing like "lib", because sourcers_of is a LIVE dot-source check, not a
 # name match: bin/ac-bar.sh and bin/ac-baz.sh actually DOT-SOURCE
 # bin/ac-util.sh, and that sourcing relationship - not the filename - is what
-# must drive the selection (gate-finding run-suite-changed-file-selection,
+# must drive the selection (gate-finding
 # 2026-07-25 #2: a hand-maintained name list missed bin/ac-backend.sh,
 # sourced by 14 scripts but named nothing like the three that WERE listed).
 # TWO sourcers (ac-bar.sh, ac-baz.sh), each with its own colocated test, are
@@ -241,7 +241,7 @@ assert_eq "$rc" "2" "a malformed --jobs must refuse (exit 2), never read as gree
 # "the whole suite happens to include them": a fixture with only one sourcer
 # cannot tell "selected the sourcer's test" apart from "widened to
 # everything, which happens to contain it" (family
-# run-suite-changed-widens-on-any-shared-lib-so-the-ac-lib-split-buys-nothing-yet).
+#    ).
 # bin/ac-util.sh also has its own colocated tests/sh/ac-util.test.sh, mirroring
 # the real repo (every real shared library here - ac-lib.sh,
 # ac-backend.sh - has one too): it is part of the
@@ -301,7 +301,7 @@ git -C "$changedrepo" checkout -q -- bin/ac-foo.sh
 #    selection and not a widen that happens to contain the right names: a
 #    single-sourcer fixture cannot distinguish "selected the sourcer" from
 #    "widened to everything, which includes it" (family
-#    run-suite-changed-widens-on-any-shared-lib-so-the-ac-lib-split-buys-nothing-yet).
+#    ).
 printf '#!/usr/bin/env bash\n# touched shared util\n' >"$changedrepo/bin/ac-util.sh"
 res="$(run_runner --changed "$changedrepo/tests/sh")"
 rc="${res%%|*}"; out="${res#*|}"
@@ -394,7 +394,7 @@ assert_contains "$out" "2/2 passed" "a shared-lib change with an unmapped source
 assert_contains "$out" "bin/ac-shared.sh is a shared library with a sourcer that has no colocated test" "the widen reason printed must name both the changed shared-lib file AND the SOURCER mechanism, distinct from the changed file's own no-colocated-test reason"
 
 # --- --changed: the documented split-name map narrows ac-spawn.sh/ac-teardown.sh
-# instead of widening (F29, repo-deep-review) ---------------------------------
+# instead of widening (F29) ---------------------------------
 #
 # ac-spawn.sh and ac-teardown.sh are each split across several concern-named
 # test files rather than one exact-name file - the repo's own convention - so
@@ -961,7 +961,7 @@ git -C "$dashrepo" checkout -q -- dashboard/app.test.ts
 # state a chief verifies in (a crewmate commits before handback), so the
 # ALLOWED narrow mode (captain.md's NO BARE FULL-SUITE RUN standing order)
 # reliably re-triggered the FORBIDDEN full run in the single most common verify
-# situation (family run-suite-empty-selection-must-not-run-the-full-suite).
+# situation (family).
 # Neither exit-0-silent nor widen-to-full is honest here: an empty mapped
 # selection means --changed has nothing safe to narrow ON, so it exits
 # non-zero (2, same family as "no *.test.sh files found" - the runner itself
@@ -1008,7 +1008,7 @@ assert_contains "$out" "2/2 passed" "a repo with no HEAD yet must fall back to r
 # off, and that ignore survives exec/fork into every descendant it spawns -
 # exactly how ac-watch.test.sh false-reds under a naive `( ... ) &` loop: its
 # own backgrounded watcher inherits the ignore and never sees the INT it is
-# asserted to die from (landing-gate report, tests-need-a-canonical-run-suite,
+# asserted to die from (landing-gate report,
 # 2026-07-22; confirmed against the GNU Bash Reference Manual, "Signals").
 # This fixture backgrounds a child and sends it SIGINT; delivery (the child
 # dying) only holds if the runner's own backgrounding preserves normal
@@ -1016,7 +1016,7 @@ assert_contains "$out" "2/2 passed" "a repo with no HEAD yet must fall back to r
 # `set -m`/`set +m` fix.
 #
 # The fixture itself needs the SAME two safeguards, or it flakes even under a
-# correct runner (held-constant repro, family run-suite-sigint-child-intermittent):
+# correct runner (held-constant repro, family):
 #   1. `set -m` here too. The runner's `set -m` does NOT propagate into this
 #      `bash "$f"` - it starts as a fresh non-interactive shell with job control
 #      OFF ($- lacks 'm', SHELLOPTS lacks 'monitor'), so its OWN `( sleep ) &`
