@@ -29,6 +29,20 @@ assert_contains "$skill" "updates the plan sections it departs from and adds a d
 assert_contains "$(<"$dir/assets/templates/repo-plan.md")" "updates the sections above to match" "repo-plan template lets a departure update the plan"
 assert_contains "$(<"$ROOT/docs/sdlc-flow.md")" "updates the plan sections it departs from and adds a dated line under \`## Departures from plan\`" "sdlc-flow.md lets a departure update the plan and log it"
 
+# The spec and the repository plan follow the AI-native SDLC playbook's shapes,
+# in its order; the staged flow's extra sections ride after them.
+headings() { grep '^## ' "$1" | tr '\n' '|'; }
+assert_eq "$(headings "$dir/assets/templates/spec.md")" "## Requirements|## Design|## How each constraint in the intent is met|## Open questions from the intent|## Areas of concern|## Out of scope|" "spec template follows the playbook's section order"
+assert_contains "$(<"$dir/assets/templates/spec.md")" "skills_applied:" "spec template records the skills applied while drafting"
+assert_contains "$(<"$dir/assets/templates/spec.md")" "Check AC1:" "spec template puts each requirement's acceptance check on its line"
+assert_eq "$(headings "$dir/assets/templates/repo-plan.md")" "## Files that change|## Order of work|## Risks|## Proof|## Departures from plan|" "repo-plan template follows the playbook's section order"
+
+# A wrong spec is revised through the gate, never edited in place, and keeps
+# its requirement numbers so every plan and check that cites them stays valid.
+assert_contains "$skill" "spec.md re-accepted at the spec gate" "SKILL.md commits a re-accepted spec as its own commit"
+assert_contains "$skill" "(removed)" "SKILL.md keeps a dropped requirement's number"
+assert_contains "$(<"$ROOT/docs/sdlc-flow.md")" "re-accepted at the spec gate" "sdlc-flow.md lets a re-accepted spec be committed again"
+
 # Every layout key a fleet's sdlc.md may override has a default in the layout
 # reference SKILL.md routes every path through.
 assert_contains "$skill" "references/layout.md" "SKILL.md routes every path through the layout reference"

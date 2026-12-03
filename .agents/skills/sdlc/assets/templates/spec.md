@@ -4,37 +4,32 @@ status: draft
 change: <change id>
 intent: <the intent, relative to this file>
 based_on: <earlier change id, or none - full spec when none, delta otherwise>
-
-## Summary
-
-<One paragraph: the problem restated and the chosen outcome.>
+skills_applied: <policy skills applied while drafting, or none>
 
 ## Requirements
 
-- R1: <requirement, traceable to an intent line>
-- R2: <...>
-
-## Acceptance criteria
-
-- AC1 (R1): <verifiable statement the captain can check>
-- AC2 (R2): <...>
+- R1. <one observable behavior, traceable to an intent line> Check AC1: <testable check that proves it>
+- R2. <...> Check AC2: <...>
+- R3. (removed) <why; the number is never reused>
 
 ## Design
 
-<Components touched or introduced, their interfaces, data flow, how it fits the existing architecture. A delta spec states what changes against based_on and what stays.>
+<Components touched or introduced, their interfaces, data flow, failure behavior, how it fits the existing architecture. A delta spec states what changes against based_on and what stays. Each contract this change alters, by file under contracts/ in this snapshot, or "no contract change".>
 
-## Contracts
+## How each constraint in the intent is met
 
-<Each contract this change alters, by file under contracts/ in this snapshot; "none" when none changes.>
+| Constraint | Met by |
+| --- | --- |
+| <constraint from the intent> | <requirement or design reference> |
 
-## Compliance and security
+## Open questions from the intent
 
-<Constraints from the intent applied to the design; flagged concerns a policy owner must resolve.>
+<Each intent question answered with its source, or carried forward as an area of concern.>
+
+## Areas of concern
+
+1. <policy conflict, risk or missing evidence> - owner: <role that resolves it>.
 
 ## Out of scope
 
 <What this change deliberately does not do.>
-
-## Open questions carried forward
-
-<Intent questions still open, each with who decides.>

@@ -174,6 +174,8 @@ The first change of a feature writes the full requirements and design.
 A later change writes a delta against `based_on`: what changes, what stays, and why.
 A contract the change alters is copied into `contracts/` in its new form, and only an altered contract appears there.
 Gate: the staged flow's stage gate and routing matrix.
+A spec found wrong after acceptance is revised through that gate, never edited in place: the execution crewmate raises a `needs-decision:`, the chief reopens the spec stage and every later gate runs again, and the re-accepted `spec.md` is committed on the record branch as `sdlc(<change>): spec.md re-accepted at the spec gate`, as is any other artifact the reopened gates re-accept.
+A revision never renumbers a requirement: a new one takes the next free number and a dropped one stays as `(removed)`; each plan the revision touches gets a dated `## Departures from plan` line naming the changed requirements.
 An architecture stage, when admitted, delivers its report under the staged contract; its accepted content is folded into `spec.md`'s design section and, at landing, into `tech/`.
 
 ### plan.md
@@ -221,7 +223,7 @@ The record PR carries the snapshot and the live document updates together.
 
 - The owning chief writes the accepted `intent.md` beside the family room; the chief itself never writes a project repository.
 - The design crewmate writes each artifact beside its stage report in the family dir and lists it, with its digest, in the report's `## Artifacts` section: the gate hashes only the report, so that list is what binds the artifact to the acceptance. The digest covers every byte but the `status:` line (`grep -v '^status:' <file> | shasum -a 256`), because that line is the one a later owner moves. It commits nothing, because its worktree is pooled and the family branch belongs to the execution crewmate.
-- The execution crewmate of the record branch verifies each artifact against the digest its accepted report lists and runs the local-fact check on the snapshot, sets `status: accepted`, then commits the accepted chain, one commit per artifact in chain order, before any code: the chain is in git before the first line of implementation, and each commit names the stage whose gate accepted its artifact, never the receipt's text. A digest mismatch is a `needs-decision:`, never a commit. After acceptance the only authorized edits are the `status:` line and, on `plan.md`, a departure commit's plan update together with its `## Departures from plan` line.
+- The execution crewmate of the record branch verifies each artifact against the digest its accepted report lists and runs the local-fact check on the snapshot, sets `status: accepted`, then commits the accepted chain, one commit per artifact in chain order, before any code: the chain is in git before the first line of implementation, and each commit names the stage whose gate accepted its artifact, never the receipt's text. A digest mismatch is a `needs-decision:`, never a commit. After acceptance the only authorized edits are the `status:` line and, on `plan.md`, a departure commit's plan update together with its `## Departures from plan` line, and an artifact the gate re-accepted after a spec revision.
 - Each execution crewmate of another participating repository commits that repository's `plan.md` first, then its code and tests, on its own crew branch.
 - The QA verifier's report and the release notes are committed by the record story's execution crewmate.
 - Every push and PR follows the row's mode; the captain merges.
@@ -245,7 +247,7 @@ No `intent.md` exists for a change whose room carries no `DECIDED:` naming the m
 
 ### SDLC-AC-03: Accepted before committed
 
-Every artifact on the record branch has a gate receipt or a `DECIDED:` acceptance older than its commit, and its digest with the `status:` line excluded, as first committed, equals the one listed in the accepted report that produced it; the later departure commits of `plan.md`, each updating the plan with a dated `## Departures from plan` line, are the one authorized change.
+Every artifact on the record branch has a gate receipt or a `DECIDED:` acceptance older than its commit, and its digest with the `status:` line excluded, as committed, equals the one listed in the latest accepted report that produced it - a spec revision's re-accepted artifacts are committed again under that rule; the later departure commits of `plan.md`, each updating the plan with a dated `## Departures from plan` line, are the one other authorized change.
 
 ### SDLC-AC-04: Chain before code
 

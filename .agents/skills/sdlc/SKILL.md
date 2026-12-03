@@ -65,7 +65,7 @@ Write the artifact in the same pass as the report, before you announce the repor
 You commit nothing and push nothing: your worktree is pooled, and the execution crewmate commits the accepted chain.
 The list and the digest rule live in the report only; an artifact never carries them, and the check above runs on every artifact before the report is announced.
 A gate revision revises the artifact with the report, and the list with it.
-When the main repository is also a code repository, do not write a separate `plan.<main repository>.md`: the main `plan.md` carries that repository's `## Tasks` and `## Departures from plan` sections from `templates/repo-plan.md` after its own sections.
+When the main repository is also a code repository, do not write a separate `plan.<main repository>.md`: the main `plan.md` carries that repository's sections from `templates/repo-plan.md`, `## Departures from plan` included, under its `## Repository plan` section.
 
 ## Execution stage (first commits, then code)
 
@@ -83,6 +83,10 @@ On that branch in YOUR repository, before any code:
 3. Only then IMPLEMENT with TDD, as the brief's working rules say.
 
 Plan sync: when the implementation departs from `plan.md`, the same commit that departs updates the plan sections it departs from and adds a dated line under `## Departures from plan` naming what changed and why, so the plan always matches the branch; a diff that contradicts the plan, or a plan update with no such line, is a review finding.
+Spec revision: a spec found wrong after acceptance is never edited in place; it is a `needs-decision:` to your chief, which reopens the spec stage, and every later gate runs again.
+Once the gate re-accepts it, verify the revised `spec.md` against the digest the new report lists and commit it on the record branch as `sdlc(<change>): spec.md re-accepted at the spec gate`; any other artifact the reopened gates re-accept (`plan.md`, `qa/test-plan.md`) is committed the same way.
+A revision never renumbers: a new requirement takes the next free number, a dropped one stays as `R<n>. (removed) <why>`, and its check number follows the same rule.
+In the same branch, each plan the revision touches gets a dated `## Departures from plan` line naming the changed requirements.
 The review round reads `intent.md`, `spec.md` and your repository's `plan.md` as the expected behavior.
 `status: implemented` is set on `plan.md` in the commit that raises the PR.
 
@@ -96,7 +100,7 @@ The `document` step then syncs the live documents under the layout's `live` dire
 
 ## Never
 
-- Never commit code before the chain in your repository is committed, and never commit an artifact whose digest (status line excluded) differs from the one its accepted report lists; after acceptance the only authorized edits are the `status:` line and, on `plan.md` after its first commit, a departure commit's plan update together with its `## Departures from plan` line.
+- Never commit code before the chain in your repository is committed, and never commit an artifact whose digest (status line excluded) differs from the one its accepted report lists; after acceptance the only authorized edits are the `status:` line and, on `plan.md` after its first commit, a departure commit's plan update together with its `## Departures from plan` line, and an artifact the gate re-accepted, committed under the spec revision rule.
 - Never edit a snapshot that has landed: a landed change directory is never rewritten; a correction is a new change with `based_on`.
 - Never move `status:` on an artifact you do not own at that step.
 - Never infer the main repository or the participating repositories; they come from `intent.md`, which came from the captain.

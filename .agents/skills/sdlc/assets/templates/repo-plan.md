@@ -4,18 +4,22 @@ status: draft
 change: <change id>
 main_plan: <main repository>:<the main plan's repository-relative path>
 
-## Tasks
+## Files that change
 
-- T1 (R1): <task> - files: <paths> - test: <RED test name, then GREEN, then VERIFY>
-- T2 (R2): <...>
+- <repository-relative path> (new | changed): <what changes> - R1
 
-## Order and dependencies
+## Order of work
 
-<Task order in this repository and any dependency on another repository's landing.>
+1. T1 (R1): <smallest safe step, failing check first: RED test name, then GREEN, then VERIFY>
+2. T2 (R2): <...; any dependency on another repository's landing>
 
 ## Risks
 
-- <risk local to this repository> - <mitigation>
+- <risk local to this repository, or a spec area of concern it carries> - <mitigation>
+
+## Proof
+
+- AC1 (R1): <the test or command that proves it>
 
 ## Departures from plan
 
