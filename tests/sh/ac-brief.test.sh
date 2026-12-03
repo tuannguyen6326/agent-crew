@@ -70,6 +70,23 @@ assert_contains "$(cat "$brief")" "every ending" \
   "execution brief states the Lessons obligation fires at every ending, not only done"
 assert_contains "$(cat "$brief")" "\`none\`" \
   "execution brief carries the none convention for a lessons-free ending"
+# Fixed report skeleton: a partial delivery or a captain-only follow-up must
+# not hide in free prose - every section below is named, in order, and the
+# after-merge line's `none` is explicit rather than merely absent.
+assert_contains "$(cat "$brief")" "## Intent" \
+  "execution brief's report skeleton requires an Intent section"
+assert_contains "$(cat "$brief")" "## What changed" \
+  "execution brief's report skeleton requires a What changed section"
+assert_contains "$(cat "$brief")" "## Verified" \
+  "execution brief's report skeleton requires a Verified section"
+assert_contains "$(cat "$brief")" "## Risk" \
+  "execution brief's report skeleton requires a Risk section"
+assert_contains "$(cat "$brief")" "## Not done" \
+  "execution brief's report skeleton requires a Not done section"
+assert_contains "$(cat "$brief")" "After merging, the captain must:" \
+  "execution brief's report skeleton requires an after-merge line"
+assert_contains "$(cat "$brief")" "After merging, the captain must: none" \
+  "execution brief states the none rule for an empty after-merge line"
 assert_contains "$(cat "$brief")" "git rev-parse --show-toplevel" \
   "execution brief names YOUR worktree at runtime (Part c: primary-as-read-only)"
 assert_contains "$(cat "$brief")" "git-common-dir" \
@@ -269,6 +286,10 @@ assert_contains "$implbrief" "## Lessons" \
   "staged execution brief states the Lessons section obligation"
 assert_contains "$implbrief" "every ending" \
   "staged execution brief states the Lessons obligation fires at every ending"
+assert_contains "$implbrief" "## Not done" \
+  "staged execution brief's report skeleton requires a Not done section"
+assert_contains "$implbrief" "After merging, the captain must: none" \
+  "staged execution brief states the none rule for an empty after-merge line"
 assert_fails "$BIN/ac-brief.sh" widget-no myproj --stage implement --review no
 "$BIN/ac-brief.sh" widget-pr myproj --stage implement --mode direct-pr >/dev/null
 prbrief="$(cat "$AC_HOME/data/widget-pr/implement/brief.md")"
