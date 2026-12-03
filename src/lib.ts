@@ -2754,16 +2754,22 @@ function orcaDraft(h: string): string | null {
 }
 
 // Polls orcaDraft up to boundSecs: a foreign draft still there at the bound
-// answers true (the caller defers); no draft, or an unreadable one, answers
-// false the FIRST time it is seen, paying no sleep at all - the common case
-// (nothing typed in the composer) is exactly as fast as before this gate
-// existed. boundSecs 0 (a redelivery's own re-check, never a second wait on
-// top of the bound its record already paid once) answers on the one read.
-function foreignDraftBlocks(h: string, boundSecs: number, stderr: "inherit" | "ignore"): boolean {
+// answers true (the caller defers); no draft, an unreadable one, or one
+// that IS ownText's own head (orcaPending's own wantHead match - the
+// brief's own definition: "a draft is ... text that is NOT the message
+// being sent", never a prior attempt's own kick already sitting there)
+// answers false the FIRST time it is seen, paying no sleep at all - the
+// common case (nothing typed in the composer) is exactly as fast as
+// before this gate existed. boundSecs 0 (a redelivery's own re-check,
+// never a second wait on top of the bound its record already paid once)
+// answers on the one read. ownText "" (flushSendQueue's own pre-check,
+// before it has claimed a record to compare against) never matches.
+function foreignDraftBlocks(h: string, boundSecs: number, stderr: "inherit" | "ignore", ownText = ""): boolean {
+  const own = ownText === "" ? "" : wantHead(ownText);
   const deadline = Date.now() + boundSecs * 1000;
   for (;;) {
     const draft = orcaDraft(h);
-    if (!draft) return false;
+    if (!draft || (own !== "" && draft.includes(own))) return false;
     if (Date.now() >= deadline) return true;
     stage(["sleep", "1"], "ignore", "ignore", stderr);
   }
@@ -2874,7 +2880,7 @@ function sendQueueClaimOldest(sd: string, h: string): { claimed: string; text: s
   } catch {
     return null;
   }
-  const records = names.filter((n) => !n.startsWith(".") && !n.includes(".claiming-")).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+  const records = names.filter((n) => !n.startsWith(".") && !n.includes(".claiming-") && !n.endsWith(".failed")).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
   for (const name of records) {
     const dest = `${dir}/${name}.claiming-${process.pid}`;
     try {
@@ -2895,25 +2901,39 @@ function sendQueueCommit(claimed: string): void {
     rmSync(claimed, { force: true });
   } catch {}
 }
-// Restored under the SAME name it was claimed from (strip ".claiming-<pid>"):
-// this process is the sole holder of the claimed path, so the rename back
-// can never collide, and the FIFO order among any records still queued
-// behind it is unchanged.
-function sendQueueRestore(claimed: string): void {
+// A send that reached orca's own `terminal send` may already have typed
+// something - rc 1 (a text proven still pending, or a recovery's own retry
+// Enters exhausted after its evidence already showed the kick landed), rc 2
+// (issued, no receipt - submitted or not, unknown) and every rc 3 past the
+// very FIRST check are all states orcaPromptSendRaw's own header already
+// names as "text may already be in the composer". None of those are ever
+// safe to retype: marked .failed (excluded from sendQueueClaimOldest above,
+// so it is never retried automatically again) instead of restored or
+// dropped - a human still has it, under its own now-visible name, and the
+// rest of the queue is tried on the NEXT flush. report=false mirrors
+// orcaPromptSend's own homeless lookup above: the caller's own send (or the
+// watcher) already owns its OWN stderr line, this is a SEPARATE record's
+// failure, named by handle since flushSendQueue has no crewmate id to give it.
+function sendQueueMarkFailed(h: string, claimed: string, rc: number, stderr: "inherit" | "ignore"): void {
   try {
-    renameSync(claimed, claimed.replace(/\.claiming-[0-9]+$/, ""));
+    renameSync(claimed, `${claimed}.failed`);
   } catch {}
+  if (stderr === "inherit") {
+    writeSync(2, Buffer.from(`ac-backend: a queued send to orca:${h} could not be confirmed delivered (status ${rc}) - left at ${claimed}.failed, never auto-retyped; peek it (ac-peek.sh) and resend by hand once the composer is clear\n`, "latin1"));
+  }
 }
 
 // Drains h's queue in FIFO order, oldest first, each re-reading the composer
 // IMMEDIATELY before typing (the brief's own redelivery rule) with an
 // instantaneous check (bound 0) - never a second bounded wait: the bound
 // was already paid once, by whichever send first deferred this record.
-// Stops the moment a dialog owns the pane or the draft is still foreign,
-// leaving the rest queued for the next flush (the next send to h, or the
-// watcher's own, src/watch.ts). Best-effort and silent: every failure here
-// is swallowed, so a flush never turns the caller's own send - whose
-// outcome this function does not touch - into a failure of its own.
+// Stops the moment a dialog owns the pane, the draft is still foreign, or a
+// claimed record's own send fails (sendQueueMarkFailed, never retried blind
+// - preserves FIFO: a later record never jumps ahead of a failed earlier
+// one) - leaving the rest queued for the next flush (the next send to h, or
+// the watcher's own, src/watch.ts). Every OTHER failure here is swallowed,
+// so a flush never turns the caller's own send - whose outcome this
+// function does not touch - into a failure of its own.
 function flushSendQueue(sd: string, h: string, stdin: "inherit" | "ignore", stderr: "inherit" | "ignore"): void {
   if (sd === "" || h === "") return;
   for (;;) {
@@ -2926,7 +2946,7 @@ function flushSendQueue(sd: string, h: string, stdin: "inherit" | "ignore", stde
       sendQueueCommit(next.claimed);
       continue;
     }
-    sendQueueRestore(next.claimed);
+    sendQueueMarkFailed(h, next.claimed, rc, stderr);
     return;
   }
 }
@@ -2995,11 +3015,27 @@ export function orcaPromptSend(h: string, text: string, stdin: "inherit" | "igno
   const sd = softSubdir("state", false);
   if (sd !== "") {
     if (sendQueueHasAny(sd, h)) flushSendQueue(sd, h, stdin, stderr);
-    if (foreignDraftBlocks(h, sendDraftWaitSeconds(), stderr)) {
+    if (foreignDraftBlocks(h, sendDraftWaitSeconds(), stderr, text)) {
       const rec = sendQueueEnqueue(sd, h, text);
       if (rec === null) return 1;
       lastDeferredRecord = rec;
       return 4;
+    }
+    // The wait above can see the draft clear WHILE it was polling - but the
+    // flush before it may have stopped EARLIER, while that same draft still
+    // blocked it, leaving older records queued. Flushing once more now that
+    // the draft is confirmed gone keeps FIFO (an older record must go out
+    // before this NEW text); anything still queued after that (a flush
+    // failure just marked .failed, or a dialog that appeared in between)
+    // means THIS text queues behind it too, rather than jumping the line.
+    if (sendQueueHasAny(sd, h)) {
+      flushSendQueue(sd, h, stdin, stderr);
+      if (sendQueueHasAny(sd, h)) {
+        const rec = sendQueueEnqueue(sd, h, text);
+        if (rec === null) return 1;
+        lastDeferredRecord = rec;
+        return 4;
+      }
     }
   }
   return orcaPromptSendRaw(h, text, stdin, stderr);

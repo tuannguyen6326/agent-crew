@@ -292,6 +292,7 @@ Variables marked "launch line" are set by `ac-spawn.sh` on a crewmate's launch l
 | `AC_WINDOW_FAMILY` | unset | Family-workspace routing: non-empty = that family's workspace, empty = the fleet root workspace, unset = derived from the task id. Set by the scripts that open panes. |
 | `AC_STARTUP_DIALOG_BUDGET` | 15 | Seconds the startup-dialog sequence keeps polling a pane that is still unobservable (`bin/ac-backend.sh`). |
 | `AC_SEND_SETTLE` | 0.4 | Seconds between the submit-verify probes after typing into a pane, and the pace of arrival re-reads. Owner: delivery verification in the `bin/ac-backend.sh` header. |
+| `AC_SEND_DRAFT_WAIT` | `config/send-draft-wait`, else 5 | Seconds a send waits for a foreign draft in the target's composer to clear before deferring. Owner: the `orcaPromptSend` comment in `src/lib.ts`. |
 | `AC_SPAWN_SETTLE` | 8 | Seconds `ac-spawn.sh` waits after the launch line before typing the kickoff prompt; also the window of its came-up gate. Do not pin it to 0 outside tests. |
 | `AC_ULTRACODE_SETTLE` | 2 | Seconds `ac-spawn.sh` waits after typing `/effort ultracode` before the kickoff prompt. |
 | `AC_KICKOFF_READY_BUDGET` | 60 | Seconds `ac-spawn.sh` waits for the harness to report ready before delivering the kickoff prompt. |

@@ -176,7 +176,10 @@
 //     this call; the record it would have written exists only once the text
 //     actually lands, which a deferring call never witnesses - a kickoff
 //     caller (src/spawn.ts) that gets this must not report its kickoff
-//     delivered, and does not: ee() already fails on any non-zero status).
+//     delivered, and does not: a bare `sendLine()`/`ee()` call site already
+//     fails on any non-zero status, and `kickoffAcked`'s own "deferred"
+//     outcome (checked before its retry Enter, which would otherwise submit
+//     the draft) never calls the arrival check either.
 //     2 is `ERROR: delivery UNVERIFIED for <id> - the backend gave no delivery
 //     receipt, so the submit was neither confirmed nor refuted (see stderr
 //     above)`;

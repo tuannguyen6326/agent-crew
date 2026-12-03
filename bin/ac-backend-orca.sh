@@ -640,14 +640,22 @@ orca_draft() {
 }
 
 # foreignDraftBlocks's twin: polls orca_draft up to <bound> seconds (0 = one
-# read, no sleep) - "" the FIRST time, 1 (not blocking); still non-empty at
-# the bound, 0 (blocking, the caller defers).
+# read, no sleep) - "" or a match of <own-text>'s own head (orca_composer_
+# pending's own match - the brief's own definition: a draft is text that is
+# NOT the message being sent, never a prior attempt's own kick already
+# sitting there) the FIRST time it is seen, 1 (not blocking); still a
+# FOREIGN non-empty draft at the bound, 0 (blocking, the caller defers).
+# <own-text> "" (orca_send_queue_flush's own pre-check, before it has
+# claimed a record to compare against) never matches.
 orca_foreign_draft_blocks() {
-  local pane="$1" bound="$2" start now draft
+  local pane="$1" bound="$2" own_text="${3:-}" start now draft own
+  own=""
+  [ -z "$own_text" ] || own="$(printf '%s' "$own_text" | tr '\n' ' ' | tr -s ' ' | cut -c1-60)"
   start="$(date +%s)" || start=0
   while :; do
     draft="$(orca_draft "$pane")"
-    [ -n "$draft" ] || return 1
+    if [ -z "$draft" ]; then return 1; fi
+    if [ -n "$own" ]; then case "$draft" in *"$own"*) return 1 ;; esac; fi
     now="$(date +%s)" || now=$((start + bound))
     [ "$((now - start))" -lt "$bound" ] || return 0
     sleep 1
@@ -696,7 +704,7 @@ ac_send_queue_has_any() {
 # path on success, nothing when the queue is empty of claimable records.
 ac_send_queue_claim_oldest() {
   local dir="$1" name dest
-  for name in $(find "$dir" -mindepth 1 -maxdepth 1 -type f ! -name '.*' ! -name '*.claiming-*' 2>/dev/null | LC_ALL=C sort); do
+  for name in $(find "$dir" -mindepth 1 -maxdepth 1 -type f ! -name '.*' ! -name '*.claiming-*' ! -name '*.failed' 2>/dev/null | LC_ALL=C sort); do
     name="${name##*/}"
     dest="$dir/$name.claiming-$$"
     mv "$dir/$name" "$dest" 2>/dev/null || continue
@@ -706,19 +714,29 @@ ac_send_queue_claim_oldest() {
   return 1
 }
 ac_send_queue_commit() { rm -f "$1"; }
-# Restored under the SAME name it was claimed from: this process is the sole
-# holder of the claimed path, so the rename back can never collide.
-ac_send_queue_restore() {
-  local claimed="$1"
-  mv "$claimed" "${claimed%.claiming-*}" 2>/dev/null || true
+# A send that reached orca's own `terminal send` may already have typed
+# something - rc 1, 2 and every rc 3 past the very FIRST check are all
+# states orca_prompt_send_pane_raw's own header already names as "text may
+# already be in the composer" (sendQueueMarkFailed's twin). None of those
+# are ever safe to retype: marked .failed (excluded from
+# ac_send_queue_claim_oldest above, so it is never retried automatically
+# again) instead of restored or dropped - a human still has it, under its
+# own now-visible name, and the rest of the queue is tried on the NEXT
+# flush.
+ac_send_queue_mark_failed() {
+  local pane="$1" claimed="$2" rc="$3"
+  mv "$claimed" "$claimed.failed" 2>/dev/null || true
+  printf 'ac-backend: a queued send to orca:%s could not be confirmed delivered (status %s) - left at %s.failed, never auto-retyped; peek it (ac-peek.sh) and resend by hand once the composer is clear\n' \
+    "$pane" "$rc" "$claimed" >&2
 }
 
 # flushSendQueue's twin: drains <pane>'s queue in FIFO (byte-sorted name)
 # order, each record re-reading the composer immediately before typing (an
 # instantaneous check, bound 0 - the bound was already paid once, by
-# whichever send first deferred it). Stops at a dialog or a still-foreign
-# draft, leaving the rest queued. Best-effort, silent: its own failures
-# never become the caller's.
+# whichever send first deferred it). Stops at a dialog, a still-foreign
+# draft, or a claimed record's own send failing (ac_send_queue_mark_failed,
+# never retried blind - preserves FIFO), leaving the rest queued. Every
+# OTHER failure here is swallowed, never the caller's own.
 ac_send_queue_flush() {
   local sd="$1" pane="$2" dir claimed text rc
   dir="$(ac_send_queue_dir "$sd" "$pane")"
@@ -733,7 +751,7 @@ ac_send_queue_flush() {
       ac_send_queue_commit "$claimed"
       continue
     fi
-    ac_send_queue_restore "$claimed"
+    ac_send_queue_mark_failed "$pane" "$claimed" "$rc"
     return 0
   done
 }
@@ -781,10 +799,23 @@ orca_prompt_send_pane() {
   sd="$(ac_state_dir 2>/dev/null)" || sd=""
   if [ -n "$sd" ]; then
     ! ac_send_queue_has_any "$sd" "$pane" || ac_send_queue_flush "$sd" "$pane"
-    if orca_foreign_draft_blocks "$pane" "$(ac_send_draft_wait_seconds)"; then
+    if orca_foreign_draft_blocks "$pane" "$(ac_send_draft_wait_seconds)" "$text"; then
       rec="$(ac_send_queue_enqueue "$sd" "$pane" "$text")" || return 1
       AC_LAST_DEFERRED_RECORD="$rec"
       return 4
+    fi
+    # The wait above can see the draft clear WHILE it was polling - but the
+    # flush before it may have stopped EARLIER, while that same draft
+    # still blocked it, leaving older records queued. Flushing once more
+    # now that the draft is confirmed gone keeps FIFO; anything still
+    # queued after that means THIS text queues behind it too.
+    if ac_send_queue_has_any "$sd" "$pane"; then
+      ac_send_queue_flush "$sd" "$pane"
+      if ac_send_queue_has_any "$sd" "$pane"; then
+        rec="$(ac_send_queue_enqueue "$sd" "$pane" "$text")" || return 1
+        AC_LAST_DEFERRED_RECORD="$rec"
+        return 4
+      fi
     fi
   fi
   orca_prompt_send_pane_raw "$pane" "$text"

@@ -1143,3 +1143,61 @@ test("28. send_line orca: the per-target queue flushes FIFO - by the next send t
     }
   }
 }, 60000);
+
+test("28. send_line orca: FIFO holds even when the draft clears DURING the new send's own wait, not before it (verify-requirements fix)", () => {
+  // R1 already queued (pre-seeded directly, a name that sorts before any
+  // real timestamp) when a NEW send starts: the queue's OWN pre-check
+  // (flushSendQueue's bound-0 read) sees the draft still there and stops,
+  // leaving R1 queued; draft-until 1 then clears it on the VERY NEXT read -
+  // the new send's own gate check - so the draft is gone by the time
+  // orcaPromptSend decides to proceed, with R1 STILL sitting in the queue.
+  // Without the fix, the new text would be typed immediately, ahead of R1.
+  const { ro, rt } = sharedRoot();
+  for (const [oracle, s] of [[true, ro], [false, rt]] as const) {
+    pane(s, "x", "h1 tab1\n");
+    sent(s, "oui-h1", "> earlier turn\n");
+    sent(s, "ocmp-h1");
+    sent(s, "draft", "captain is typing");
+    sent(s, "draft-until", "1");
+    mkdirSync(join(s, "home", "state", ".send-queue.h1"), { recursive: true });
+    writeFileSync(join(s, "home", "state", ".send-queue.h1", "0000000001.1.000001"), "first message");
+    const r = step(oracle, s, "send_line", ["x", "second message"]);
+    expect(r.out).toBe("|rc=0");
+    expect(queueNames(join(s, "home"), "h1")).toEqual([]);
+    expect(read(join(s, "stub", "oui-h1"))).toBe("> earlier turn\n> first message\n> second message\n");
+  }
+}, 60000);
+
+test("28. send_line orca: a flush attempt that may already have typed something is marked .failed, never retyped - FIFO stops there, the rest stays queued", () => {
+  // R1's own send is UNOBSERVABLE (no receipt - status 2): orca_prompt_send_
+  // pane_raw's own header names this "the text may already be in the
+  // composer" - never safe to retype. R2 stays queued behind it; the next
+  // flush (not run here) would still skip R1 (its name no longer matches
+  // ac_send_queue_claim_oldest's own filter) and try R2.
+  const { ro, rt } = sharedRoot();
+  for (const [oracle, s] of [[true, ro], [false, rt]] as const) {
+    pane(s, "x", "h1 tab1\n");
+    sent(s, "oui-h1", "> earlier turn\n");
+    sent(s, "ocmp-h1");
+    sent(s, "send-fails"); // every `terminal send` for this pane answers no receipt
+    mkdirSync(join(s, "home", "state", ".send-queue.h1"), { recursive: true });
+    writeFileSync(join(s, "home", "state", ".send-queue.h1", "0000000001.1.000001"), "first message");
+    writeFileSync(join(s, "home", "state", ".send-queue.h1", "0000000002.1.000002"), "second message");
+    step(oracle, s, "flush_all", []);
+    const names = queueNames(join(s, "home"), "h1").sort();
+    expect(names.length).toBe(2);
+    expect(names[0]).toMatch(/^0000000001\.1\.000001\.claiming-[0-9]+\.failed$/);
+    expect(names[1]).toBe("0000000002.1.000002");
+    expect(read(join(s, "home", "state", ".send-queue.h1", names[0]!))).toBe("first message");
+    expect(read(join(s, "stub", "oui-h1"))).toBe("> earlier turn\n"); // nothing ever submitted
+  }
+}, 60000);
+
+test("28. send_line orca: the draft gate excludes the message's OWN text - a prior attempt's own kick already sitting there is not a foreign draft", () => {
+  const p = pair(
+    { fn: "send_line", args: ["x", TEXT], env: { ...OQUICK, AC_SEND_DRAFT_WAIT: "0" }, seed: and(OUI, (s) => sent(s, "draft", TEXT)) },
+    "the composer already holds this exact text: sent, never queued",
+  );
+  expect(p.o.out).toBe("|rc=0");
+  expect(p.t.out).toBe("|rc=0");
+}, 30000);
