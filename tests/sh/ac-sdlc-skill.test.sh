@@ -43,6 +43,12 @@ assert_contains "$skill" "spec.md re-accepted at the spec gate" "SKILL.md commit
 assert_contains "$skill" "(removed)" "SKILL.md keeps a dropped requirement's number"
 assert_contains "$(<"$ROOT/docs/sdlc-flow.md")" "re-accepted at the spec gate" "sdlc-flow.md lets a re-accepted spec be committed again"
 
+# The flow follows the AI-native SDLC playbook except where it says so: a
+# difference nobody wrote down reads as an oversight to the next editor.
+flow="$(<"$ROOT/docs/sdlc-flow.md")"
+assert_contains "$flow" "## Deviations from the AI-native SDLC playbook" "sdlc-flow.md lists its deviations from the playbook"
+assert_contains "$flow" "every difference is listed here with its reason" "sdlc-flow.md binds a new deviation to a written reason"
+
 # Every layout key a fleet's sdlc.md may override has a default in the layout
 # reference SKILL.md routes every path through.
 assert_contains "$skill" "references/layout.md" "SKILL.md routes every path through the layout reference"

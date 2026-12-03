@@ -277,6 +277,31 @@ The release notes are committed on the record branch after the QA report's passi
 
 Two fleets with different layouts run the same stages, gates and chain order; their snapshots differ only in the paths and names their layouts set.
 
+## Deviations from the AI-native SDLC playbook
+
+This flow follows Anthropic's [AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook) unless the fleet has a strong reason to differ; every difference is listed here with its reason, and a new one is added in the change that introduces it.
+
+- The chain is committed at the start of execution, not at the end of each stage.
+  The playbook ends every stage with a commit that starts the next; here a gate receipt starts the next stage, because the design crewmate's worktree is pooled and the record branch belongs to the execution crewmate.
+- Each artifact is bound to its acceptance by a digest.
+  The playbook relies on a pull-request approval per artifact; here an agent commits the chain, so nothing else holds the committed bytes to the accepted ones.
+- Artifacts name roles, never people, and carry no gate receipt.
+  The playbook's commit trail names who asked and who approved; here that provenance stays in the family room, because a project repository must not carry a fleet's identities or local facts.
+- A departure from the plan is logged under `## Departures from plan` as well as applied to the plan.
+  The playbook only updates the plan; the log keeps the departure reviewable after the plan no longer shows it.
+- A wrong spec is revised through the spec gate and committed again as re-accepted.
+  The playbook counts later spec commits as rework without a procedure; the gate keeps the digest rule true for the revised spec.
+- `contracts/`, `qa/test-plan.md`, `qa/qa-report.md` and `release-notes.md` join the chain, for every change.
+  The playbook's evidence is the toolchain output on the pull request, with human review reserved for regulated and critical code; here the captain accepts the test plan before build and reads one record of what was proven, on which source.
+- A landed snapshot is never rewritten.
+  The playbook is silent; a later correction as a new change keeps the record of what was accepted.
+- A multi-repo change has one record story and one code story per repository.
+  The playbook's examples are one repository; the record story keeps one chain for a change that spans several.
+- Plan sync is checked by the review round, not by a hook.
+  The playbook suggests a hook; none exists yet.
+- Deploy and Maintain are out of scope.
+  The Non-Goals above leave deployment, rollback and incident handling to people.
+
 ## Assumptions
 
 - The captain plays product owner, tech lead and QA approver; crewmates draft, the captain accepts.
