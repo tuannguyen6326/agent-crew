@@ -613,7 +613,184 @@ orca_kick_pending() {
   region_has_kick "$region" "$text"
 }
 
+# config/send-draft-wait (TN's decision, 2026-12-03, send-waits-for-captain-
+# draft): sendDraftWaitSeconds's twin. AC_SEND_DRAFT_WAIT overrides; a
+# non-negative integer, else the default 5 - malformed never refuses a send.
+ac_send_draft_wait_seconds() {
+  local raw="${AC_SEND_DRAFT_WAIT:-}"
+  [ -n "$raw" ] || raw="$(ac_config_read send-draft-wait 5)"
+  case "$raw" in
+    ''|*[!0-9]*) printf '5\n' ;;
+    *) printf '%s\n' "$raw" ;;
+  esac
+}
+
+# orcaDraft's twin: the SAME `terminal read --screen` orca_composer_region
+# reads carries a top-level .result.terminal.draft (probe, Orca 1.4.287,
+# evidence/*.json) - present with the literal unsubmitted text the instant
+# ANYTHING sits in the composer, absent for an empty one, for the dimmed
+# placeholder hint, and for a pane with no composer at all. Echoes "" on any
+# unreadable call - the SAME "send, never wait" fail-direction as the twin.
+# </dev/null: a read never needs the caller's stdin.
+orca_draft() {
+  local pane="$1" out
+  [ -n "$pane" ] || { printf '\n'; return; }
+  out="$(orca_json terminal read --terminal "$pane" --limit 15 --screen 2>/dev/null </dev/null)" || { printf '\n'; return; }
+  jq -r '.result.terminal.draft // empty' <<<"$out" 2>/dev/null || printf '\n'
+}
+
+# foreignDraftBlocks's twin: polls orca_draft up to <bound> seconds (0 = one
+# read, no sleep) - "" the FIRST time, 1 (not blocking); still non-empty at
+# the bound, 0 (blocking, the caller defers).
+orca_foreign_draft_blocks() {
+  local pane="$1" bound="$2" start now draft
+  start="$(date +%s)" || start=0
+  while :; do
+    draft="$(orca_draft "$pane")"
+    [ -n "$draft" ] || return 1
+    now="$(date +%s)" || now=$((start + bound))
+    [ "$((now - start))" -lt "$bound" ] || return 0
+    sleep 1
+  done
+}
+
+# wakePublish's twin, scoped to this queue: state/.send-queue.<pane>/, one
+# file per record, a private temp file committed by ONE ln(1) (link, never
+# overwritten on a name collision - mirrors wakePublish's own commit). Echoes
+# the record's basename on success, nothing on failure (no state dir, mkdir
+# or ln failing).
+ac_send_queue_dir() { printf '%s/.send-queue.%s\n' "$1" "$2"; }
+
+ac_send_queue_enqueue() {
+  local sd="$1" pane="$2" text="$3" dir tmp ts name
+  dir="$(ac_send_queue_dir "$sd" "$pane")"
+  tmp="$(mktemp "$sd/.send-queue-tmp.XXXXXXXX" 2>/dev/null)" || return 1
+  printf '%s' "$text" >"$tmp" || { rm -f "$tmp"; return 1; }
+  mkdir -p "$dir" 2>/dev/null || { rm -f "$tmp"; return 1; }
+  ts="$(date +%s%N 2>/dev/null)" || ts=""
+  case "$ts" in [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*) ;; *) ts="$(date +%s 2>/dev/null)000000000" ;; esac
+  name="${ts}.$$.$(printf '%06d' "$AC_SEND_QUEUE_SEQ")"
+  AC_SEND_QUEUE_SEQ=$((AC_SEND_QUEUE_SEQ + 1))
+  if ln "$tmp" "$dir/$name" 2>/dev/null; then
+    rm -f "$tmp"
+    printf '%s\n' "$name"
+    return 0
+  fi
+  rm -f "$tmp"
+  return 1
+}
+AC_SEND_QUEUE_SEQ=0
+
+# sendQueueHasAny's twin: a pure filesystem check, no orca call - the steady
+# state (nothing ever deferred for this pane) pays nothing to look.
+ac_send_queue_has_any() {
+  local dir
+  dir="$(ac_send_queue_dir "$1" "$2")"
+  [ -d "$dir" ] || return 1
+  find "$dir" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null | grep -q .
+}
+
+# sendQueueClaimOldest's twin: the oldest unclaimed record, renamed to its
+# own <name>.claiming-<pid> - atomic (mv is rename(2) on one filesystem), so
+# a racing claimant can never win the same record twice. Echoes the CLAIMED
+# path on success, nothing when the queue is empty of claimable records.
+ac_send_queue_claim_oldest() {
+  local dir="$1" name dest
+  for name in $(find "$dir" -mindepth 1 -maxdepth 1 -type f ! -name '.*' ! -name '*.claiming-*' 2>/dev/null | LC_ALL=C sort); do
+    name="${name##*/}"
+    dest="$dir/$name.claiming-$$"
+    mv "$dir/$name" "$dest" 2>/dev/null || continue
+    printf '%s\n' "$dest"
+    return 0
+  done
+  return 1
+}
+ac_send_queue_commit() { rm -f "$1"; }
+# Restored under the SAME name it was claimed from: this process is the sole
+# holder of the claimed path, so the rename back can never collide.
+ac_send_queue_restore() {
+  local claimed="$1"
+  mv "$claimed" "${claimed%.claiming-*}" 2>/dev/null || true
+}
+
+# flushSendQueue's twin: drains <pane>'s queue in FIFO (byte-sorted name)
+# order, each record re-reading the composer immediately before typing (an
+# instantaneous check, bound 0 - the bound was already paid once, by
+# whichever send first deferred it). Stops at a dialog or a still-foreign
+# draft, leaving the rest queued. Best-effort, silent: its own failures
+# never become the caller's.
+ac_send_queue_flush() {
+  local sd="$1" pane="$2" dir claimed text rc
+  dir="$(ac_send_queue_dir "$sd" "$pane")"
+  while :; do
+    orca_pane_dialog "$pane" && return 0
+    orca_foreign_draft_blocks "$pane" 0 && return 0
+    claimed="$(ac_send_queue_claim_oldest "$dir")" || return 0
+    text="$(cat "$claimed" 2>/dev/null)" || { rm -f "$claimed"; continue; }
+    rc=0
+    orca_prompt_send_pane_raw "$pane" "$text" || rc=$?
+    if [ "$rc" = 0 ]; then
+      ac_send_queue_commit "$claimed"
+      continue
+    fi
+    ac_send_queue_restore "$claimed"
+    return 0
+  done
+}
+
+# sendQueueFlushAll's twin: the watcher's own covering path - every
+# state/.send-queue.<pane> directory, tried once per poll. Not yet called by
+# any bash caller (src/watch.ts, the only live watcher, calls the TS twin
+# directly); kept here so the oracle this file's parity test holds to stays
+# complete.
+ac_send_queue_flush_all() {
+  local sd="$1" entry pane
+  for entry in "$sd"/.send-queue.*; do
+    [ -d "$entry" ] || continue
+    pane="${entry#"$sd"/.send-queue.}"
+    [ -n "$pane" ] || continue
+    ac_send_queue_flush "$sd" "$pane"
+  done
+}
+
+# takeLastDeferredRecord's twin: the record orca_prompt_send_pane's own rc 4
+# most recently queued, read ONCE by its caller right after.
+AC_LAST_DEFERRED_RECORD=""
+
 orca_prompt_send_pane() {
+  # Gated: the dialog guard (3) FIRST and ALONE, exactly as before - a
+  # dialog takes priority over a draft (a captain can leave text sitting in
+  # the composer the instant a trust dialog appears; that pane is refused
+  # as a dialog, never queued as if it were an ordinary draft - measured
+  # necessary: this file's own test's "A DIALOG owns the pane" case
+  # pre-seeds exactly this composer+dialog combination). Then flushes this
+  # pane's own queue, when it already has anything (ac_send_queue_has_any -
+  # a pure fs check, so the steady state pays no extra orca call); then,
+  # ONLY when the composer right now holds a draft that is NOT this text
+  # (orca_draft above, never orca_composer_region, bounded by
+  # ac_send_draft_wait_seconds), the message is queued and this returns 4 -
+  # DEFERRED, nothing typed - instead of falling to
+  # orca_prompt_send_pane_raw's unchanged body (whose own dialog guard
+  # re-confirms, since real time has passed, but is never the FIRST check a
+  # send pays for - this one is). A queue that cannot be written refuses
+  # (1) instead of losing the text or typing over the draft - the SAME
+  # verdict a stranded send already uses, its message imprecise for this
+  # one rare corner (documented, not fixed).
+  local pane="$1" text="$2" sd rec
+  orca_pane_dialog "$pane" && return 3
+  sd="$(ac_state_dir 2>/dev/null)" || sd=""
+  if [ -n "$sd" ]; then
+    ! ac_send_queue_has_any "$sd" "$pane" || ac_send_queue_flush "$sd" "$pane"
+    if orca_foreign_draft_blocks "$pane" "$(ac_send_draft_wait_seconds)"; then
+      rec="$(ac_send_queue_enqueue "$sd" "$pane" "$text")" || return 1
+      AC_LAST_DEFERRED_RECORD="$rec"
+      return 4
+    fi
+  fi
+  orca_prompt_send_pane_raw "$pane" "$text"
+}
+
+orca_prompt_send_pane_raw() {
   # One Orca prompt delivery (probe on Orca 1.4.259): a recognized
   # agent gets the text bracket-pasted with Enter and a receipt saying
   # whether Orca OBSERVED the submit; anything else gets the text and Enter
@@ -627,7 +804,9 @@ orca_prompt_send_pane() {
   # slipped in. Only then: one bare Enter - never a retype, which this
   # evidence never supports - confirmed the same bounded two-retry way the
   # blind path below already is. Any other condition is the SAME refusal
-  # as before, nothing typed or pressed.
+  # as before, nothing typed or pressed. orca_prompt_send_pane above is the
+  # only caller, and only once its OWN draft gate has already let this text
+  # through (or a queued record's redelivery, through ac_send_queue_flush).
   local pane="$1" text="$2" out verdict retries=0 screen region
   orca_pane_dialog "$pane" && return 3
   out="$(orca terminal send --terminal "$pane" --text "$text" --enter --wait-submit 3 --json 2>/dev/null)" || true
@@ -674,6 +853,11 @@ backend_send_line_orca() {
   local text="$*" rc=0
   orca_prompt_send_pane "$(orca_pane "$id")" "$text" || rc=$?
   [ "$rc" = 0 ] && return 0
+  if [ "$rc" = 4 ]; then
+    printf 'ac-backend: a DRAFT that is not the message being sent occupies the composer of %s - nothing was typed; queued (record %s) for delivery once it clears, on the next send to %s or by the watcher\n' \
+      "$(backend_target_orca "$id")" "$AC_LAST_DEFERRED_RECORD" "$id" >&2
+    return 3
+  fi
   if [ "$rc" = 3 ]; then
     printf 'ac-backend: a DIALOG owns the pane of %s - the text was not submitted and no Enter was pressed into the dialog (an Enter would ACCEPT the highlighted option). Peek it (ac-peek.sh %s) and answer deliberately with ac-send.sh %s --key <key>\n' \
       "$(backend_target_orca "$id")" "$id" "$id" >&2

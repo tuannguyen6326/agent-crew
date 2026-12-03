@@ -61,7 +61,13 @@ writeFileSync(join(SLEEPS, "sleep"), `#!/bin/sh\nprintf 'sleep %s\\n' "$*" >>"$S
 // into the transcript unless the pane
 // is unfocused (`terminal switch` focuses it), drop-enters still counts, or a
 // popup eats it (the render changes, the text stays); late, norules, onerule,
-// ticker and read-fails-from all count `terminal read`s.
+// ticker and read-fails-from all count `terminal read`s. draft, when it
+// exists, adds a top-level .result.terminal.draft of its own content to
+// every `terminal read --screen` response - Orca's own composer draft field
+// (orcaDraft/orca_draft's one read), deliberately never rendered into the
+// tail (measured, evidence/*.json): draft-until <n> self-clears the file
+// once a read's own 1-based count exceeds <n>, simulating a draft that
+// clears partway through the gate's bounded wait.
 const ORCA = `#!/bin/sh
 d="$STUB_DIR"
 if [ -e "$d/readstdin" ]; then
@@ -84,6 +90,7 @@ case "$1 $2" in
     [ ! -e "$d/show-fails" ] || exit 1
     if [ -e "$d/show" ]; then cat "$d/show"; else printf '{"ok":true,"result":{"terminal":{"connected":true}}}\\n'; fi
     [ ! -e "$d/show-next" ] || mv "$d/show-next" "$d/show"
+    [ ! -e "$d/show-next2" ] || mv "$d/show-next2" "$d/show-next"
     [ ! -e "$d/show-fails-next" ] || mv "$d/show-fails-next" "$d/show-fails" ;;
   "status --json") [ ! -e "$d/ostatus-fails" ] || exit 1; printf '{"ok":true,"result":{}}\\n' ;;
   "terminal read")
@@ -92,6 +99,7 @@ case "$1 $2" in
       if [ -e "$d/lag" ]; then
         if [ "$(cat "$d/lag")" -gt 1 ]; then echo $(($(cat "$d/lag") - 1)) >"$d/lag"; else rm "$d/lag"; mv "$d/next-ui" "$d/oui-$4"; mv "$d/next-cmp" "$d/ocmp-$4"; fi
       fi
+      [ ! -e "$d/draft-until" ] || [ "$n" -le "$(cat "$d/draft-until")" ] || rm -f "$d/draft"
       {
         [ ! -e "$d/ticker" ] || echo "tick $n"
         cat "$d/oui-$4"
@@ -100,10 +108,11 @@ case "$1 $2" in
         if [ -s "$d/ocmp-$4" ]; then LC_ALL=C awk '{ print (NR == 1 ? "❯ " : "  ") $0 }' "$d/ocmp-$4"; else echo '❯ '; fi
         [ -e "$d/norules" ] || echo '${RULE}'
         echo '  ? for shortcuts'
-      } | tail -n "$6" | '${Bun.which("jq")}' -Rnc '{ok: true, result: {terminal: {tail: [inputs]}}}'
+      } | tail -n "$6" | '${Bun.which("jq")}' -Rnc --arg draft "$([ -e "$d/draft" ] && cat "$d/draft" || true)" --argjson hasDraft "$([ -e "$d/draft" ] && echo true || echo false)" \
+        '{ok: true, result: {terminal: ({tail: [inputs]} + (if $hasDraft then {draft: $draft} else {} end))}}'
       exit 0
     fi
-    [ -e "$d/oread" ] || exit 1; cat "$d/oread"; [ ! -e "$d/oread-next" ] || mv "$d/oread-next" "$d/oread" ;;
+    [ -e "$d/oread" ] || exit 1; cat "$d/oread"; [ ! -e "$d/oread-next" ] || mv "$d/oread-next" "$d/oread"; [ ! -e "$d/oread-next2" ] || mv "$d/oread-next2" "$d/oread-next" ;;
   "terminal wait") [ -e "$d/owait" ] || exit 1; cat "$d/owait" ;;
   "terminal switch") [ ! -e "$d/switch-fails" ] || exit 1; rm -f "$d/unfocused"; printf '{"ok":true}\\n' ;;
   "terminal send")
@@ -702,8 +711,19 @@ const L1 = (t: string): string => Buffer.from(t).toString("latin1");
 const OSHOW = (h = "h1"): string => `orca terminal show --terminal ${h} --json\n`;
 const OREAD = (h = "h1"): string => `orca terminal read --terminal ${h} --limit 15 --screen --json\n`;
 const OENTER = (h = "h1"): string => `orca terminal send --terminal ${h} --enter --json\n`;
-// The dialog guard, then the one prompt send.
-const OSENT = (t = TEXT, h = "h1"): string => OSHOW(h) + `orca terminal send --terminal ${h} --text ${t} --enter --wait-submit 3 --json\n`;
+// The draft gate's own leading read (orcaDraft/orca_draft), AFTER its own
+// dialog guard (a dialog takes priority over a draft - measured necessary,
+// ac-backend-orca.test.sh's "A DIALOG owns the pane" case) - every send
+// pays both now, whether or not a draft is ever found there (test 28 below
+// is the only place one IS). EXCEPT an empty handle (orcaDraft's own
+// h === "" short-circuit, no handle to read at all), where the draft read
+// itself issues no call.
+const ODRAFT = (h = "h1"): string => `orca terminal read --terminal ${h} --limit 15 --screen --json\n`;
+const OGATE = (h = "h1"): string => OSHOW(h) + (h === "" ? "" : ODRAFT(h));
+const OSENDONLY = (t = TEXT, h = "h1"): string => `orca terminal send --terminal ${h} --text ${t} --enter --wait-submit 3 --json\n`;
+// The gate (dialog guard, draft read), then orcaPromptSendRaw's OWN dialog
+// guard, then the one prompt send.
+const OSENT = (t = TEXT, h = "h1"): string => OGATE(h) + OSHOW(h) + OSENDONLY(t, h);
 // A pending check's read that finds the text still in the composer, then the
 // dialog check, the retry Enter and its settle.
 const PENDING = (v = "0"): string => OREAD() + OSHOW() + OENTER() + SLEPT(v);
@@ -772,7 +792,12 @@ test("23. send_line orca: one prompt send behind the dialog guard - an observed 
   ] as const)
     OSL(`no receipt (${label}): UNVERIFIED, never resent`, 2, { err: OSAYS.unverified, log: OSENT() }, { seed: and(OUI, seed) });
   OSL("no receipt, the caller's stderr dropped: silent", 2, { err: "" }, { seed: and(OUI, (s) => sent(s, "send-fails")), io: { stdout: "inherit", stderr: "ignore" } });
-  const draft = OSL("a claude meta and a draft: the text lands after the draft", 0, { log: OSENT() + OREAD() }, { seed: and(OUI, CLAUDE, (s) => sent(s, "ocmp-h1", "old draft")) });
+  // "old draft" here is text sitting in the RENDERED composer region
+  // (ocmp-h1, composerRegion's own read) - not Orca's own .draft JSON field,
+  // which orcaDraft's gate alone reads (send-waits-for-captain-draft test 28
+  // below) and this stub never emits. composerRegion stays untouched and
+  // byte-identical by design, so this unrelated text still lands unguarded.
+  const draft = OSL("a claude meta and composer-region text (not Orca's draft field): the text lands after it, unguarded", 0, { log: OSENT() + OREAD() }, { seed: and(OUI, CLAUDE, (s) => sent(s, "ocmp-h1", "old draft")) });
   expect(draft.oui).toBe("> earlier turn\n> old drafthello world\n");
 }, 120000);
 
@@ -809,7 +834,10 @@ test('23. send_line orca: agent_prompt_blocked, the SEND call\'s own gate - conf
     "the paste marker already on screen, no dialog phrase: one recovery Enter, confirmed sent",
     0,
     { err: "", log: OSENT() + OREAD() + OSHOW() + OENTER() + SLEPT() + OREAD() },
-    { seed: blockedSeed("prompt-blocked-once", (s) => sent(s, "oread", MARKER_PRESENT), (s) => sent(s, "oread-next", MARKER_GONE)) },
+    // oread holds MARKER_PRESENT twice: the draft gate's own leading read
+    // (new, every send pays it) is a THIRD read ahead of this scenario's two
+    // real ones, so its slot is a harmless duplicate of the first.
+    { seed: blockedSeed("prompt-blocked-once", (s) => sent(s, "oread", MARKER_PRESENT), (s) => sent(s, "oread-next", MARKER_PRESENT), (s) => sent(s, "oread-next2", MARKER_GONE)) },
   );
   expect({ cmp: pasted.ocmp, ui: pasted.oui }).toEqual({ cmp: "", ui: "" });
   // The LITERAL kick text already in the composer region (no agy-style
@@ -819,7 +847,8 @@ test('23. send_line orca: agent_prompt_blocked, the SEND call\'s own gate - conf
     "the literal kick text already on screen (no paste marker): one recovery Enter, confirmed sent",
     0,
     { err: "", log: OSENT() + OREAD() + OSHOW() + OENTER() + SLEPT() + OREAD() },
-    { seed: blockedSeed("prompt-blocked-once", (s) => sent(s, "oread", RULED(`> ${TEXT}`)), (s) => sent(s, "oread-next", MARKER_GONE)) },
+    // Same duplicate-first-slot shape as the paste-marker row above.
+    { seed: blockedSeed("prompt-blocked-once", (s) => sent(s, "oread", RULED(`> ${TEXT}`)), (s) => sent(s, "oread-next", RULED(`> ${TEXT}`)), (s) => sent(s, "oread-next2", MARKER_GONE)) },
   );
   expect({ cmp: literal.ocmp, ui: literal.oui }).toEqual({ cmp: "", ui: "" });
   // Still genuinely blocked: the CURRENT screen itself shows the trust
@@ -857,7 +886,13 @@ test("24. send_line orca: an unobserved text is checked pending between the comp
   OSL("two popups: two retries, sent", 0, { log: OSENT() + PENDING().repeat(2) + OREAD() }, { seed: popups("2") });
   const stuck = OSL("three popups: still pending after two retries - stranded", 1, { err: OSAYS.stranded, log: OSENT() + PENDING().repeat(2) + OREAD() }, { seed: popups("3") });
   expect(stuck.ocmp).toBe("hello world");
-  OSL("a dialog that appears at the retry's guard: 1", 1, { err: OSAYS.dialog, log: OSENT() + OREAD() + OSHOW() }, { seed: and(popups("1"), (s) => sent(s, "show", NO_WAIT), (s) => sent(s, "show-next", WAITING)) });
+  // show holds NO_WAIT twice: the gate's OWN dialog check and
+  // orcaPromptSendRaw's own pre-send re-check (OSENT's own OGATE + OSHOW)
+  // both need to see it clear - show-next2 is the THIRD show call, the
+  // retry loop's own guard, where WAITING must actually appear.
+  OSL("a dialog that appears at the retry's guard: 1", 1, { err: OSAYS.dialog, log: OSENT() + OREAD() + OSHOW() }, {
+    seed: and(popups("1"), (s) => sent(s, "show", NO_WAIT), (s) => sent(s, "show-next", NO_WAIT), (s) => sent(s, "show-next2", WAITING)),
+  });
   for (const [label, show, rc] of [
     ["agentWait false is not null: a dialog", '{"ok":true,"result":{"terminal":{"agentWait":false}}}\n', 1],
     ["agentWait null: no dialog", NO_WAIT, 0],
@@ -922,13 +957,13 @@ test("26. send_line orca: no handle, the caller's stdin for every send, homeless
   ] as const) {
     const at = (l: string, n: number): string => l.replace(/\n$/, ` line=[${top ? `l${n}` : ""}]\n`);
     const ig = (l: string): string => l.replace(/\n$/, " line=[]\n");
-    // orcaScreen/orcaDialog (OSHOW/OREAD) hardcode "ignore" regardless of the
-    // caller's stdin (the note above orcaScreen, src/lib.ts) - the read still
-    // runs under the suite's own .readline sentinel, so it still logs an
-    // EMPTY bracket, never an absent one. Only the SEND calls ever draw from
-    // the real stream, so they are the only ones whose bracket can hold a
-    // line and the only ones that advance its position.
-    OSL(`readline, ${label}`, 0, { log: ig(OSHOW()) + at(OSENT().slice(OSHOW().length), 1) + ig(OREAD()) + ig(OSHOW()) + at(OENTER(), 2) + SLEPT() + ig(OREAD()) }, {
+    // orcaDraft/orcaScreen/orcaDialog (ODRAFT/OSHOW/OREAD) hardcode "ignore"
+    // regardless of the caller's stdin (the note above orcaScreen, src/lib.ts)
+    // - the read still runs under the suite's own .readline sentinel, so it
+    // still logs an EMPTY bracket, never an absent one. Only the SEND calls
+    // ever draw from the real stream, so they are the only ones whose
+    // bracket can hold a line and the only ones that advance its position.
+    OSL(`readline, ${label}`, 0, { log: ig(OSHOW()) + ig(ODRAFT()) + ig(OSHOW()) + at(OSENDONLY(), 1) + ig(OREAD()) + ig(OSHOW()) + at(OENTER(), 2) + SLEPT() + ig(OREAD()) }, {
       io,
       input: "l1\nl2\nl3\nl4\nl5\nl6\nl7\n",
       seed: and(OUI, (s) => sent(s, "readline"), (s) => sent(s, "popups", "1")),
@@ -959,4 +994,152 @@ test("27. send_line orca: AC_SEND_SETTLE is the pause after a retry Enter, read 
   });
   expect(bad.t.err.split("\n").filter((l) => l.startsWith("sleep: invalid time interval")).length).toBe(2);
   OSL("abc and a strand, the caller's stderr dropped: silent", 1, { err: "" }, { env: { ...ORCA_, AC_SEND_SETTLE: "abc" }, seed: and(OUI, (s) => sent(s, "drop-enters", "99")), io: { stdout: "inherit", stderr: "ignore" } });
+}, 60000);
+
+// send-waits-for-captain-draft: the draft gate (orcaDraft/orca_draft,
+// foreignDraftBlocks/orca_foreign_draft_blocks) and its durable per-target
+// queue. A record's own name embeds a timestamp and this process's pid, so
+// it differs between the two sides and between runs - normalized out before
+// an exact-text comparison, asserted by SHAPE everywhere else.
+const RECORD_RE = /[0-9]{10,}\.[0-9]+\.[0-9]{6}/;
+const normRecord = (s: string): string => s.replace(new RegExp(RECORD_RE, "g"), "<rec>");
+const queueNames = (home: string, h: string): string[] => {
+  try {
+    return readdirSync(join(home, "state", `.send-queue.${h}`)).filter((n) => !n.startsWith("."));
+  } catch {
+    return [];
+  }
+};
+
+// SL's own screen(x) helper, standalone: ocmp-h1/oui-h1 under the row's own
+// root (pair()/same() answer no such fields themselves).
+function pairScreen(label: string): { ocmp: string; oui: string }[] {
+  const r = join(W, `r${rows - 1}`);
+  return ["o", "t"].map((x) => ({ ocmp: read(join(r, x, "stub", "ocmp-h1")), oui: read(join(r, x, "stub", "oui-h1")) }));
+}
+
+test("28. send_line orca: the draft gate - a foreign draft defers past the bound (nothing typed, durably queued), sends once it clears within the bound", () => {
+  // bound 0: the FIRST read already decides (deadline === now), zero sleeps
+  // on either side - no clock-resolution race (bash's date +%s is 1-second
+  // coarse; a tighter positive bound risked a false "already past it" from
+  // subprocess overhead alone, measured live).
+  const neverClears = pair(
+    { fn: "send_line", args: ["x", TEXT], env: { ...OQUICK, AC_SEND_DRAFT_WAIT: "0" }, seed: and(OUI, (s) => sent(s, "draft", "captain is typing")) },
+    "a draft that never clears: defers past the bound, nothing typed",
+  );
+  const [ncO, ncT] = pairScreen("never clears");
+  for (const [side, screen] of [[neverClears.o, ncO], [neverClears.t, ncT]] as const) {
+    expect(side.out).toBe("|rc=3");
+    expect(side.log).toBe(OGATE());
+    expect(screen.ocmp).toBe(""); // nothing typed into the composer
+    expect(screen.oui).toBe("> earlier turn\n"); // nothing submitted either
+  }
+  expect(normRecord(neverClears.o.err)).toBe(normRecord(neverClears.t.err));
+  expect(neverClears.t.err).toMatch(
+    /^ac-backend: a DRAFT that is not the message being sent occupies the composer of orca:h1 - nothing was typed; queued \(record [0-9]+\.[0-9]+\.[0-9]{6}\) for delivery once it clears, on the next send to x or by the watcher\n$/,
+  );
+  // the record itself landed durably, one file, the sent text verbatim
+  for (const w of [neverClears.o.world, neverClears.t.world]) {
+    const m = new RegExp(`state/\\.send-queue\\.h1/(${RECORD_RE.source}) = "${TEXT}"\\n`).exec(w);
+    expect(m).not.toBeNull();
+  }
+
+  // bound 3 (ample margin over the one real sleep this needs) + draft-until
+  // 1: the draft itself clearing decides when to stop - checked BEFORE the
+  // deadline every iteration (foreignDraftBlocks/orca_foreign_draft_blocks's
+  // own order) - so this is deterministic regardless of bash's coarser
+  // clock, never a race against the bound.
+  const clearsWithin = pair(
+    { fn: "send_line", args: ["x", TEXT], env: { ...OQUICK, AC_SEND_DRAFT_WAIT: "3" }, seed: and(OUI, (s) => sent(s, "draft", "captain is typing"), (s) => sent(s, "draft-until", "1")) },
+    "a draft that clears within the bound: the SECOND read finds it gone, sent normally",
+  );
+  const [cwO, cwT] = pairScreen("clears within");
+  for (const [side, screen] of [[clearsWithin.o, cwO], [clearsWithin.t, cwT]] as const) {
+    expect(side.out).toBe("|rc=0");
+    expect(side.log).toBe(OGATE() + SLEPT("1") + OREAD() + OSENT().slice(OGATE().length) + OREAD());
+    expect(screen.oui).toBe("> earlier turn\n> hello world\n");
+  }
+  expect(queueNames(join(W, "r" + (rows - 1), "o", "home"), "h1")).toEqual([]);
+
+  // Every OSL row in tests 23-27 above already proves the fail-direction for
+  // an unreadable or absent draft (no "draft" file is ever seeded there):
+  // orcaDraft/orca_draft answers "" or unreadable, never blocks, and - since
+  // the first read already answers it - pays no sleep. "no handle" (test 26)
+  // proves the SAME for h === "", where the gate issues no call at all.
+}, 60000);
+
+// A root shared across SEVERAL calls (unlike pair()/side()'s one-call-per-
+// row shape), so the second call sees what the first left on disk - the
+// only way to prove a queued record outlives the process that deferred it.
+function sharedRoot(): { ro: string; rt: string } {
+  const r = join(W, `r${rows++}`);
+  const ro = join(r, "o");
+  const rt = join(r, "t");
+  for (const s of [ro, rt]) for (const sub of ["home/state", "home/config", "stub"]) mkdirSync(join(s, sub), { recursive: true });
+  return { ro, rt };
+}
+function step(oracle: boolean, s: string, fn: "send_line" | "flush_all", args: string[]): { out: string; err: string; log: string } {
+  try {
+    rmSync(join(s, "stub", "log"), { force: true });
+  } catch {}
+  const env: Record<string, string> = { PATH: `${SLEEPS}:${PATHS.both}`, HOME: process.env.HOME!, TMPDIR: W, LC_ALL: "C", STUB_DIR: join(s, "stub"), AC_HOME: join(s, "home"), ...OQUICK, AC_SEND_DRAFT_WAIT: "0" };
+  let cmd: string[];
+  if (fn === "send_line") {
+    cmd = oracle
+      ? ["/bin/bash", "-c", 'set -uo pipefail; . "$0/ac-lib.sh" || exit $?; . "$0/ac-backend.sh" || exit $?; backend_send_line "$@"; printf "|rc=%s" "$?"', BIN, ...args]
+      : [
+          process.execPath,
+          "-e",
+          `import { writeSync } from "node:fs"; const L = await import(${JSON.stringify(LIB)}); const r = L.backendCall("send_line", ${JSON.stringify(args)}, { stdin: "inherit", stdout: "inherit", stderr: "inherit" }); if (r.exited) process.exit(r.status); writeSync(1, "|rc=" + r.status);`,
+        ];
+  } else {
+    cmd = oracle
+      ? ["/bin/bash", "-c", 'set -uo pipefail; . "$0/ac-lib.sh" || exit $?; . "$0/ac-backend.sh" || exit $?; sd="$(ac_state_dir)"; ac_send_queue_flush_all "$sd"', BIN]
+      : [process.execPath, "-e", `const L = await import(${JSON.stringify(LIB)}); L.sendQueueFlushAll(${JSON.stringify(join(s, "home", "state"))}, "inherit", "inherit");`];
+  }
+  const r = Bun.spawnSync(cmd, { cwd: s, env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  return { out: r.stdout.toString("latin1"), err: r.stderr.toString("latin1"), log: read(join(s, "stub", "log")) };
+}
+
+test("28. send_line orca: the per-target queue flushes FIFO - by the next send to the same target, and by the watcher's own path with no new send at all", () => {
+  for (const [label, run] of [
+    [
+      "the next send flushes the older queued record FIRST, then sends its own text - FIFO, one call",
+      (oracle: boolean, s: string) => {
+        const first = step(oracle, s, "send_line", ["x", "first message"]);
+        expect(first.out).toBe("|rc=3");
+        expect(queueNames(join(s, "home"), "h1").length).toBe(1);
+        rmSync(join(s, "stub", "draft"), { force: true }); // the captain finished typing
+        const second = step(oracle, s, "send_line", ["x", "second message"]);
+        expect(second.out).toBe("|rc=0");
+        expect(queueNames(join(s, "home"), "h1")).toEqual([]);
+        expect(read(join(s, "stub", "oui-h1"))).toBe("> earlier turn\n> first message\n> second message\n");
+      },
+    ],
+    [
+      "the watcher's own path (sendQueueFlushAll/ac_send_queue_flush_all) flushes it with no new send",
+      (oracle: boolean, s: string) => {
+        const first = step(oracle, s, "send_line", ["x", "queued via watcher"]);
+        expect(first.out).toBe("|rc=3");
+        expect(queueNames(join(s, "home"), "h1").length).toBe(1);
+        rmSync(join(s, "stub", "draft"), { force: true });
+        step(oracle, s, "flush_all", []);
+        expect(queueNames(join(s, "home"), "h1")).toEqual([]);
+        expect(read(join(s, "stub", "oui-h1"))).toBe("> earlier turn\n> queued via watcher\n");
+      },
+    ],
+  ] as const) {
+    const { ro, rt } = sharedRoot();
+    for (const [oracle, s] of [[true, ro], [false, rt]] as const) {
+      pane(s, "x", "h1 tab1\n");
+      sent(s, "oui-h1", "> earlier turn\n");
+      sent(s, "ocmp-h1");
+      sent(s, "draft", "captain is typing");
+      try {
+        run(oracle, s);
+      } catch (e) {
+        throw new Error(`${label} (${oracle ? "oracle" : "twin"}): ${(e as Error).message}`);
+      }
+    }
+  }
 }, 60000);

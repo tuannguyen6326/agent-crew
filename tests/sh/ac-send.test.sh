@@ -145,6 +145,37 @@ assert_contains "$out" "delivered (arrival unverified) to" "recovered strand sti
 assert_contains "$(cat "$FAKE_ORCA/log")" "terminal send --terminal pA2 --enter --json" "a text left pending earns a bare retry Enter"
 assert_contains "$(cat "$FAKE_ORCA/terminals/pA2.buf")" "retry me" "retried text delivered"
 
+# --- send-waits-for-captain-draft: a FOREIGN draft defers, nothing typed -----------
+# AC_SEND_DRAFT_WAIT=0: the bound is paid on the FIRST read already (no real
+# sleep), so this stays fast - the bound's own pacing is backend.test.ts's.
+
+mk_crewmate s4 pA4
+printf 'captain is typing' >"$FAKE_ORCA/terminals/pA4.in"
+out="$(AC_SEND_DRAFT_WAIT=0 "$BIN/ac-send.sh" s4 'new instruction')" && rc=0 || rc=$?
+[ "$rc" = 3 ] || fail "a deferred send must exit 3, not $rc"
+assert_contains "$out" "deferred" "the result line names the DEFERRED outcome"
+assert_contains "$out" "orca:pA4" "the deferred line names the target"
+assert_eq "$(cat "$FAKE_ORCA/terminals/pA4.buf")" "" "nothing reached the pane's transcript"
+assert_contains "$(cat "$FAKE_ORCA/terminals/pA4.in")" "captain is typing" "the captain's own draft is untouched"
+case "$(cat "$FAKE_ORCA/log")" in *"--text new instruction"*) \
+  fail "a deferred send must never type into the composer" ;; esac
+qdir="$AC_HOME/state/.send-queue.pA4"
+[ -d "$qdir" ] || fail "the deferred text must be durably queued under $qdir"
+rec="$(ls "$qdir" | head -1)"
+assert_contains "$(cat "$qdir/$rec")" "new instruction" "the queued record holds the text verbatim"
+assert_no_file "$AC_HOME/state/s4.status" "a deferred send is never recorded as steered - nothing landed yet"
+
+# The next send to the SAME target flushes the queued record FIRST, FIFO,
+# before its own new text - one call, two deliveries.
+: >"$FAKE_ORCA/terminals/pA4.in" # the captain finished typing
+out2="$(AC_SEND_DRAFT_WAIT=0 "$BIN/ac-send.sh" s4 'second instruction')"
+assert_contains "$out2" "delivered (arrival unverified) to orca:pA4" "the new text lands once the draft clears"
+case "$(cat "$FAKE_ORCA/terminals/pA4.buf")" in
+  *"new instruction"*"second instruction"*) ;;
+  *) fail "FIFO: the OLDER queued record must land before the new text, not after or instead of it" ;;
+esac
+[ -d "$qdir" ] && [ -n "$(ls -A "$qdir" 2>/dev/null)" ] && fail "the queue must be drained after the flush"
+
 # --- strand never resolved: visible FAILURE, never a false "sent" -------------------
 
 mk_crewmate s3 pA3
@@ -1026,17 +1057,20 @@ assert_eq "$(sclosed shut)" "1" "11: a closed stdout ends the run 1"
 assert_contains "$(cat "$H/orca/log")" "orca terminal send --terminal pC1 --enter" "11: ... after the key was pressed"
 
 # 12. stdin, bytes, the home, and bun.
-# - STDIN BY POSITION: the submit check's `terminal read` reads /dev/null,
-#   never the caller's stdin - one read for a plain text send Orca cannot
-#   observe (the composer-pending check after the prompt send, per
-#   orcaPromptSend), with or without the harness probe.
+# - STDIN BY POSITION: every `terminal read` reads /dev/null, never the
+#   caller's stdin - TWO for a plain text send Orca cannot observe: the
+#   draft gate's own leading read (orcaPromptSend, send-waits-for-captain-
+#   draft) and the composer-pending check after the prompt send, with or
+#   without the harness probe.
 printf 'caller bytes\n' >"$TMP/sstdin.in"
 touch "$H/stdin-terminal-read"
 SSTDIN="$TMP/sstdin.in"
 srun c1 'with stdin'; assert_eq "$SN_RC:$(sout)" "0:$SDEL" "12: a send with stdin attached delivers"
-assert_eq "$(cat "$H/stdin.log")" "orca terminal read stdin=[]" "12: its pane reads take /dev/null"
+assert_eq "$(cat "$H/stdin.log")" "orca terminal read stdin=[]
+orca terminal read stdin=[]" "12: its pane reads take /dev/null"
 rm -f "$H/stdin.log"
-srun c1 --force 'forced with stdin'; assert_eq "$SN_RC:$(cat "$H/stdin.log")" "0:orca terminal read stdin=[]" "12: without the probe too"
+srun c1 --force 'forced with stdin'; assert_eq "$SN_RC:$(cat "$H/stdin.log")" "0:orca terminal read stdin=[]
+orca terminal read stdin=[]" "12: without the probe too"
 SSTDIN=/dev/null
 rm -f "$H/stdin.log" "$H/stdin-terminal-read"
 # - argv arrives decoded: a byte that is not UTF-8 in the id is U+FFFD in the

@@ -125,8 +125,14 @@ assert_contains "$(cat "$FAKE_ORCA/log")" "terminal send --terminal term1 --text
 assert_contains "$(cat "$FAKE_ORCA/terminals/term1.buf")" "$big" \
   "the payload lands byte-identically in the transcript"
 case "$(cat "$FAKE_ORCA/log")" in
-  *"terminal read"*|*"terminal switch"*) fail "an observed prompt needs no screen read and no focus" ;;
+  *"terminal switch"*) fail "an observed prompt needs no focus" ;;
 esac
+# ONE "terminal read" - the draft gate's own leading check
+# (orca_prompt_send_pane, send-waits-for-captain-draft), paid before every
+# send whether or not anything is ever found there; an OBSERVED prompt
+# still needs no SECOND read (the composer-pending check only a blind one
+# pays for).
+assert_eq "$(grep -c 'terminal read' "$FAKE_ORCA/log" || true)" "1" "an observed prompt pays only the draft gate's own read, never a pending check too"
 
 # Mid-turn, Orca accepts the prompt and QUEUES it - input_accepted alone, the
 # text still showing - and delivers it after the turn (probe 2026-11-17): a
@@ -196,15 +202,18 @@ assert_contains "$err" "DIALOG" "the refusal names the dialog"
 assert_eq "$(sends)" "0" "nothing is pressed - the guard refuses before any send"
 rm -f "$FAKE_ORCA/terminals/term1.dialog"
 
-# agy's own paste-collapse marker already on screen: the combined send's
-# --text half already landed before its --enter was refused - one recovery
-# Enter finishes it, never a retype. The marker lives in the composer
-# (.in), not a static .screen override, so a real Enter can actually commit
-# it - the same render path orca_composer_pending's own rule-row reading
-# already renders .in through on every read (the LAST TWO rules the region
-# check needs come from the fixed transcript+status rule rows, same as the
-# "ready for input" capture test above).
-printf '[Pasted text #1 1021 chars]' >"$FAKE_ORCA/terminals/term1.in"
+# agy's own paste-collapse marker lands in the composer (.in) as a SIDE
+# EFFECT of the blocked combined send itself (helpers.sh's own
+# .prompt-blocked-paste), never pre-seeded: the composer must still read
+# genuinely EMPTY to the draft gate's own leading check
+# (send-waits-for-captain-draft, orca_prompt_send_pane), which runs before
+# any send is attempted - one recovery Enter then finishes the already-
+# pasted marker, never a retype. .in is the same render path
+# orca_composer_pending's own rule-row reading already renders through on
+# every read (the LAST TWO rules the region check needs come from the fixed
+# transcript+status rule rows, same as the "ready for input" capture test
+# above).
+printf '[Pasted text #1 1021 chars]' >"$FAKE_ORCA/terminals/term1.prompt-blocked-paste"
 touch "$FAKE_ORCA/terminals/term1.prompt-blocked-once"
 : >"$FAKE_ORCA/log"
 run_backend orca 'backend_send_line o1 "whatever is already pasted"' >/dev/null \
@@ -213,13 +222,13 @@ assert_eq "$(grep -c -- '--text' "$FAKE_ORCA/log")" "1" \
   "only the original combined send carries --text - the recovery is a bare Enter"
 assert_contains "$(cat "$FAKE_ORCA/terminals/term1.buf")" "Pasted text #1 1021 chars" \
   "the recovery Enter committed the already-pasted marker"
-: >"$FAKE_ORCA/terminals/term1.in"
+rm -f "$FAKE_ORCA/terminals/term1.in" "$FAKE_ORCA/terminals/term1.prompt-blocked-paste"
 
-# The LITERAL kick text already in the composer (no agy-style paste
-# marker) earns the same bare-Enter recovery, via region_has_kick's other
-# branch - never a retype either.
-printf 'whatever is already literally typed' >"$FAKE_ORCA/terminals/term1.in"
-touch "$FAKE_ORCA/terminals/term1.prompt-blocked-once"
+# The LITERAL kick text lands in the composer the SAME way -
+# .prompt-blocked-landed (no paste marker) writes the send's OWN text, the
+# exact shape region_has_kick's other branch recovers without a paste
+# marker - never a retype either.
+touch "$FAKE_ORCA/terminals/term1.prompt-blocked-once" "$FAKE_ORCA/terminals/term1.prompt-blocked-landed"
 : >"$FAKE_ORCA/log"
 run_backend orca 'backend_send_line o1 "whatever is already literally typed"' >/dev/null \
   || fail "the literal kick text already in the composer must earn a bare recovery Enter, not a retype"
@@ -227,7 +236,7 @@ assert_eq "$(grep -c -- '--text' "$FAKE_ORCA/log")" "1" \
   "only the original combined send carries --text - the recovery is a bare Enter"
 assert_contains "$(cat "$FAKE_ORCA/terminals/term1.buf")" "whatever is already literally typed" \
   "the recovery Enter committed the already-typed text"
-: >"$FAKE_ORCA/terminals/term1.in"
+rm -f "$FAKE_ORCA/terminals/term1.in" "$FAKE_ORCA/terminals/term1.prompt-blocked-landed"
 
 # Still genuinely blocked: the CURRENT screen itself shows the trust phrase
 # - no recovery attempted, the exact same refusal as before. A PERSISTENT

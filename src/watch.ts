@@ -4,8 +4,8 @@
 // spec, and tests/sh/ac-watch.test.sh is its contract test. Its blocks follow
 // a run in code order: the exits, --release, the scope and skip guards, the
 // signals, the arm, then the loop - push check, beacon, brain freshen, the
-// pane pass, the remote slot, heartbeat, poll wait - and last the knobs and
-// the port's own terms.
+// send-queue flush, the pane pass, the remote slot, heartbeat, poll wait -
+// and last the knobs and the port's own terms.
 //
 // Usage: ac-watch.sh [--once | --release <pid>]
 //
@@ -1075,6 +1075,14 @@
 //   answering `already running` (AN ORPHANED AUTOARM INCUMBENT, above).
 // - COMPACT AUTO: under config/compact-auto=on the adviser call for a
 //   crewmate carries `--auto <id>` (COMPACT NOTE, above).
+// - THE SEND-QUEUE FLUSH (send-waits-for-captain-draft, sendQueueFlushAll,
+//   src/lib.ts orcaPromptSend's own header): every state/.send-queue.<handle>
+//   this poll finds, tried in FIFO order once, fleet-wide - ANY watcher that
+//   polls covers EVERY pending target, not only its own family's, since a
+//   captain's draft is a property of the pane, never of which chief's scope
+//   the pane happens to sit in. The OTHER covering path is ordinary: the
+//   next ac-send.sh (or a kickoff) to that same handle flushes it first,
+//   inside orcaPromptSend itself, before typing its own new text.
 // - BUN: every verb needs bun - the shim's `ERROR: required tool not found:
 //   bun`, exit 1, no stdout, which the autoarm hook's no-reason-line arm hands
 //   back.
@@ -1177,6 +1185,7 @@ import {
   roomFile,
   roomchiefLive,
   rowForId,
+  sendQueueFlushAll,
   shellStatus,
   spawnShell,
   spawnShellSync,
@@ -2908,6 +2917,12 @@ await topLevel(async () => {
     if (pushed !== null) await finish(`push:${pushed}\n`);
     publishBeacon(nowRaw());
     brainFreshen();
+    // The watcher's own covering path for a deferred send
+    // (send-waits-for-captain-draft): every state/.send-queue.<handle> this
+    // poll finds, tried once - fleet-wide, not scoped to this watcher's own
+    // family, since a draft gate is a property of the PANE, not of who is
+    // covering it. Best-effort and silent (sendQueueFlushAll's own header).
+    sendQueueFlushAll(sd, "inherit", "inherit");
     const pane = await checkFleet();
     if (pane !== null) await finish(pane);
     if (once) {
