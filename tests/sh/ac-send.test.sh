@@ -145,7 +145,7 @@ assert_contains "$out" "delivered (arrival unverified) to" "recovered strand sti
 assert_contains "$(cat "$FAKE_ORCA/log")" "terminal send --terminal pA2 --enter --json" "a text left pending earns a bare retry Enter"
 assert_contains "$(cat "$FAKE_ORCA/terminals/pA2.buf")" "retry me" "retried text delivered"
 
-# --- send-waits-for-captain-draft: a FOREIGN draft defers, nothing typed -----------
+# --- a FOREIGN draft in the composer defers, nothing typed -----------
 # AC_SEND_DRAFT_WAIT=0: the bound is paid on the FIRST read already (no real
 # sleep), so this stays fast - the bound's own pacing is backend.test.ts's.
 

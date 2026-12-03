@@ -828,8 +828,7 @@ case "${2:-}" in
     # orca CLI 1.4.188 - its own help calls the default unsuitable for
     # verifying rendered output). <h>.screen models the rendered surface.
     if [ "$screen" = 1 ] && [ -f "$d/terminals/$term.screen" ]; then src="$term.screen"; fi
-    # Orca's own composer draft field (probe, evidence/*.json under
-    # data/send-waits-for-captain-draft/): present with the literal
+    # Orca's own composer draft field (measured): present with the literal
     # unsubmitted text whenever <h>.in (the SAME composer `send --text`
     # writes and `--enter` clears) is non-empty - absent otherwise, exactly
     # the shape orcaDraft/orca_draft read.
@@ -859,10 +858,9 @@ case "${2:-}" in
       # own paste-collapse placeholder (agy's measured shape), .prompt-
       # blocked-landed means the literal text landed, neither (the
       # default) means nothing did. This is a SIDE EFFECT of THIS send,
-      # never pre-seeded: the draft gate's own leading read
-      # (send-waits-for-captain-draft) runs before any send is even
-      # attempted, so it must see the composer exactly as empty as it
-      # really was at that moment.
+      # never pre-seeded: the draft gate's own leading read runs before any
+      # send is even attempted, so it must see the composer exactly as
+      # empty as it really was at that moment.
       if [ -s "$d/terminals/$term.prompt-blocked-paste" ]; then cat "$d/terminals/$term.prompt-blocked-paste" >>"$d/terminals/$term.in"
       elif [ -e "$d/terminals/$term.prompt-blocked-landed" ]; then printf '%s' "$text" >>"$d/terminals/$term.in"
       fi

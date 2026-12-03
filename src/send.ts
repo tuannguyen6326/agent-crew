@@ -160,7 +160,7 @@
 // 13. backendCall("send_line") - --force (step 9) skips only the
 //     BLOCKED/bare-shell refusals above, never the arrival proof below. A
 //     route refusal is its line, exit 1 (V12); 0 goes on;
-//     3 is DEFERRED (send-waits-for-captain-draft, TN 2026-12-03): a foreign
+//     3 is DEFERRED: a foreign
 //     draft - composer text that is NOT this send's own - occupied the
 //     target's composer past orcaPromptSend's bounded wait
 //     (config/send-draft-wait, docs/configuration.md); nothing was typed,
@@ -355,8 +355,8 @@ function refuted(id: string, sent: string, got: string): never {
 }
 
 // code: 0 for every ordinary delivered line (every existing caller); 3 for
-// the one new `deferred to <target>` line (send-waits-for-captain-draft) -
-// still the one line on stdout, still EPIPE-silent at 141.
+// the one new `deferred to <target>` line - still the one line on stdout,
+// still EPIPE-silent at 141.
 function say(line: string, code = 0): never {
   const b = Buffer.from(`${line}\n`, "latin1");
   try {

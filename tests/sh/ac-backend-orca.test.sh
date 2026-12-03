@@ -128,8 +128,8 @@ case "$(cat "$FAKE_ORCA/log")" in
   *"terminal switch"*) fail "an observed prompt needs no focus" ;;
 esac
 # ONE "terminal read" - the draft gate's own leading check
-# (orca_prompt_send_pane, send-waits-for-captain-draft), paid before every
-# send whether or not anything is ever found there; an OBSERVED prompt
+# (orca_prompt_send_pane), paid before every send whether or not anything
+# is ever found there; an OBSERVED prompt
 # still needs no SECOND read (the composer-pending check only a blind one
 # pays for).
 assert_eq "$(grep -c 'terminal read' "$FAKE_ORCA/log" || true)" "1" "an observed prompt pays only the draft gate's own read, never a pending check too"
@@ -205,9 +205,9 @@ rm -f "$FAKE_ORCA/terminals/term1.dialog"
 # agy's own paste-collapse marker lands in the composer (.in) as a SIDE
 # EFFECT of the blocked combined send itself (helpers.sh's own
 # .prompt-blocked-paste), never pre-seeded: the composer must still read
-# genuinely EMPTY to the draft gate's own leading check
-# (send-waits-for-captain-draft, orca_prompt_send_pane), which runs before
-# any send is attempted - one recovery Enter then finishes the already-
+# genuinely EMPTY to the draft gate's own leading check (orca_prompt_send_
+# pane), which runs before any send is attempted - one recovery Enter then
+# finishes the already-
 # pasted marker, never a retype. .in is the same render path
 # orca_composer_pending's own rule-row reading already renders through on
 # every read (the LAST TWO rules the region check needs come from the fixed

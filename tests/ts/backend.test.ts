@@ -794,9 +794,9 @@ test("23. send_line orca: one prompt send behind the dialog guard - an observed 
   OSL("no receipt, the caller's stderr dropped: silent", 2, { err: "" }, { seed: and(OUI, (s) => sent(s, "send-fails")), io: { stdout: "inherit", stderr: "ignore" } });
   // "old draft" here is text sitting in the RENDERED composer region
   // (ocmp-h1, composerRegion's own read) - not Orca's own .draft JSON field,
-  // which orcaDraft's gate alone reads (send-waits-for-captain-draft test 28
-  // below) and this stub never emits. composerRegion stays untouched and
-  // byte-identical by design, so this unrelated text still lands unguarded.
+  // which orcaDraft's gate alone reads (test 28 below) and this stub never
+  // emits. composerRegion stays untouched and byte-identical by design, so
+  // this unrelated text still lands unguarded.
   const draft = OSL("a claude meta and composer-region text (not Orca's draft field): the text lands after it, unguarded", 0, { log: OSENT() + OREAD() }, { seed: and(OUI, CLAUDE, (s) => sent(s, "ocmp-h1", "old draft")) });
   expect(draft.oui).toBe("> earlier turn\n> old drafthello world\n");
 }, 120000);
@@ -996,9 +996,9 @@ test("27. send_line orca: AC_SEND_SETTLE is the pause after a retry Enter, read 
   OSL("abc and a strand, the caller's stderr dropped: silent", 1, { err: "" }, { env: { ...ORCA_, AC_SEND_SETTLE: "abc" }, seed: and(OUI, (s) => sent(s, "drop-enters", "99")), io: { stdout: "inherit", stderr: "ignore" } });
 }, 60000);
 
-// send-waits-for-captain-draft: the draft gate (orcaDraft/orca_draft,
-// foreignDraftBlocks/orca_foreign_draft_blocks) and its durable per-target
-// queue. A record's own name embeds a timestamp and this process's pid, so
+// The draft gate (orcaDraft/orca_draft, foreignDraftBlocks/orca_foreign_
+// draft_blocks) and its durable per-target queue. A record's own name
+// embeds a timestamp and this process's pid, so
 // it differs between the two sides and between runs - normalized out before
 // an exact-text comparison, asserted by SHAPE everywhere else.
 const RECORD_RE = /[0-9]{10,}\.[0-9]+\.[0-9]{6}/;
@@ -1144,7 +1144,7 @@ test("28. send_line orca: the per-target queue flushes FIFO - by the next send t
   }
 }, 60000);
 
-test("28. send_line orca: FIFO holds even when the draft clears DURING the new send's own wait, not before it (verify-requirements fix)", () => {
+test("28. send_line orca: FIFO holds even when the draft clears DURING the new send's own wait, not before it", () => {
   // R1 already queued (pre-seeded directly, a name that sorts before any
   // real timestamp) when a NEW send starts: the queue's OWN pre-check
   // (flushSendQueue's bound-0 read) sees the draft still there and stops,
@@ -1202,7 +1202,7 @@ test("28. send_line orca: the draft gate excludes the message's OWN text - a pri
   expect(p.t.out).toBe("|rc=0");
 }, 30000);
 
-test("28. send_line orca: a SHORT message is never excluded by a longer foreign draft that merely CONTAINS it (round-2 review finding 2)", () => {
+test("28. send_line orca: a SHORT message is never excluded by a longer foreign draft that merely CONTAINS it", () => {
   // Without the fix (a substring match of the message's own 60-char head
   // against the draft) sending "yes" while the captain's real draft is
   // "yes I think we should wait" would match - typing over and SUBMITTING
@@ -1216,14 +1216,13 @@ test("28. send_line orca: a SHORT message is never excluded by a longer foreign 
   expect(p.t.out).toBe("|rc=3");
 }, 30000);
 
-test("28. send_line orca: the own-text exclusion holds for non-ASCII text too - TS and bash agree (round-3 review finding 1)", () => {
-  // Round-2's fix compared wantHead(draft) to wantHead(ownText) - but
+test("28. send_line orca: the own-text exclusion holds for non-ASCII text too - TS and bash agree", () => {
   // orcaDraft's own draft is ALREADY in the byte-form wantHead's own lat()
-  // step produces, so re-running wantHead on it UTF-8-re-encodes every
-  // byte >=128 a SECOND time, corrupting it - the TS side then NEVER
-  // matches non-ASCII content and defers where bash (no such double
-  // encoding) still sends. A non-ASCII draft identical to the text being
-  // sent must be excluded (sent, not deferred) on BOTH sides alike.
+  // step produces - re-running wantHead on it would UTF-8-re-encode every
+  // byte >=128 a SECOND time, corrupting it and making the TS side defer
+  // where bash (no such double encoding) still sends. A non-ASCII draft
+  // identical to the text being sent must be excluded (sent, not
+  // deferred) on BOTH sides alike.
   const nonAscii = "đã xong rồi, gửi tiếp nhé";
   // sent() writes its body via Buffer.from(body, "latin1") - the fake
   // stub's own byte-form convention (one char per raw byte, matching how
@@ -1241,7 +1240,7 @@ test("28. send_line orca: the own-text exclusion holds for non-ASCII text too - 
   expect(p.t.out).toBe("|rc=0");
 }, 30000);
 
-test("28. send_line orca: a .failed record or a stale claiming-<pid> left by a dead claimant never blocks a later send forever (round-2 review finding 1)", () => {
+test("28. send_line orca: a .failed record or a stale claiming-<pid> left by a dead claimant never blocks a later send forever", () => {
   // sendQueueHasAny must count only CLAIMABLE records: a .failed record
   // (a prior flush that may already have typed something) and a stale
   // <name>.claiming-<pid> (a claimant that died mid-send) can never be

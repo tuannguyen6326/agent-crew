@@ -25,8 +25,7 @@
 #                                     would ANSWER it, never submit the
 #                                     text), exit 2 Orca gave no delivery
 #                                     receipt, so whether the text was
-#                                     submitted is unknown, exit 3 DEFERRED
-#                                     (send-waits-for-captain-draft): a
+#                                     submitted is unknown, exit 3 DEFERRED: a
 #                                     FOREIGN draft - composer text that is
 #                                     not this send's own - occupied the
 #                                     composer past config/send-draft-wait's

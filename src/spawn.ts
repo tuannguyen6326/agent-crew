@@ -512,8 +512,8 @@
 // both into one bad /effort argument): backend_send_line verifies its own
 // submit (Orca's delivery receipt, else the composer-pending check and its
 // bounded retry Enters - contract: ac-backend.sh); a DEFERRED kickoff
-// (send-waits-for-captain-draft: a foreign draft occupied the target's
-// composer past its bound, sendLine's own status 3) is kickoffAcked's OWN
+// (a foreign draft occupied the target's composer past its bound,
+// sendLine's own status 3) is kickoffAcked's OWN
 // "deferred" outcome, checked before any retry Enter - never confused with
 // a strand, since a retry here presses a BARE Enter (backendSubmitVerified)
 // that would submit the captain's draft if the composer still held it;
@@ -1165,7 +1165,7 @@ type KickoffAck = "delivered" | "deferred" | "unverified";
 // Deliver one kickoff line with a positive acknowledgement: a strand leaves
 // the text in the composer, so the bounded retry re-SUBMITS - never re-types -
 // at most twice, a settle apart (errexit asleep: the settle's status is unread).
-// DEFERRED (sendLine's own status 3, send-waits-for-captain-draft) is its OWN
+// DEFERRED (sendLine's own status 3) is its OWN
 // outcome, checked before any retry: a foreign draft occupies the composer,
 // nothing was typed, and the retry's own bare `--enter` (backendSubmitVerified)
 // would SUBMIT that draft if pressed - the exact harm the gate exists to
@@ -1284,11 +1284,10 @@ async function deliverKickoff(id: string, h: string, prompt: string): Promise<vo
       // Nothing was typed (the draft gate caught it before any keystroke) -
       // unlike a strand, the composer holds only the captain's own
       // unrelated draft, never a garbled partial of ours, so it is SAFE to
-      // go on and deliver the actual kickoff below (round-3 review finding
-      // 2: returning here left the kickoff file/pointer never written or
-      // queued at all, so the crewmate sat idle despite the "will
-      // redeliver" wording - the pointer kickoff's own tri-state handling
-      // covers a still-foreign draft there the same way).
+      // go on and deliver the actual kickoff below - the pointer kickoff's
+      // own tri-state handling covers a still-foreign draft there the same
+      // way, and leaving the kickoff file/pointer unwritten here would
+      // strand the crewmate despite this warning's own "will redeliver".
       tell(`WARNING: '/effort ultracode' DEFERRED for ${target(id)} - a foreign draft occupies the composer; nothing was typed, it is durably queued and will be redelivered once the composer clears (the next send to ${id}, or the watcher) - delivering the kickoff pointer below anyway, since nothing was typed\n`);
       kickoffUnverified(id, "ultracode effort deferred (a foreign draft occupies the composer)", "wait for it to redeliver on its own (the next send, or the watcher) - never --key Enter, which would submit the draft");
     } else if (ack !== "delivered") {

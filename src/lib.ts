@@ -2731,9 +2731,9 @@ function sendDraftWaitSeconds(): number {
   return /^[0-9]+$/.test(raw) ? Number(raw) : 5;
 }
 
-// Orca's own composer draft (probe: Orca 1.4.287, claude and codex alike -
-// evidence/*.json under data/send-waits-for-captain-draft/): the SAME
-// `terminal read --screen` orcaScreen below reads carries a top-level
+// Orca's own composer draft (measured on Orca 1.4.287, claude and codex
+// alike): the SAME `terminal read --screen` orcaScreen below reads carries
+// a top-level
 // .result.terminal.draft holding the literal unsubmitted text the instant
 // ANYTHING sits in the composer, even though the rendered screen this same
 // call returns never echoes it back. ABSENT (not "") for an empty composer,
@@ -2755,35 +2755,23 @@ function orcaDraft(h: string): string | null {
 
 // Polls orcaDraft up to boundSecs: a foreign draft still there at the bound
 // answers true (the caller defers); no draft, an unreadable one, or one
-// whose OWN head EQUALS ownText's head (the brief's own definition: "a
-// draft is ... text that is NOT the message being sent", never a prior
-// attempt's own kick already sitting there) answers false the FIRST time
-// it is seen, paying no sleep at all - the common case (nothing typed in
-// the composer) is exactly as fast as before this gate existed. EQUALITY,
-// never a substring match: round-2 review finding 2 - a SHORT ownText
-// (e.g. "yes") would otherwise match any longer captain draft that merely
-// CONTAINS that word anywhere, typing over and submitting a real draft,
-// exactly the harm this gate exists to prevent. `own` is `wantHead(ownText)`
-// - squeezed, then LAT-ENCODED to the same byte-form `orcaDraft` already
-// reads `draft` in (jqOver's own capturedText-style decode) - `draft`
-// itself must NEVER be re-run through `wantHead` (round-3 review finding
-// 1: `wantHead` calls `lat()`, which UTF-8-encodes its input; applied to a
-// string ALREADY in byte form, a non-ASCII byte gets encoded a SECOND
-// time and never matches `own` again, so TS silently defers forever on
-// anything non-ASCII where bash's own single-representation squeeze still
-// correctly sends). Comparing draft's own squeezed, 60-BYTE-sliced head
-// (never re-encoded) against `own` keeps both sides in the SAME byte space
-// without re-touching either one a second time - a FULL 60-slice, never a
-// slice to `own`'s own (shorter) length: slicing to `own.length` is a
-// prefix check in disguise, reproducing round-2's finding 2 under a new
-// name ("yes".length === 3, so draft.slice(0,3) of "yes I think we should
-// wait" IS "yes" - a false match). A draft longer than its own 60-unit
-// head never equals a shorter `own`, which is the correct, safe miss
-// (treated as foreign) rather than a dangerous false hit. boundSecs
-// 0 (a redelivery's own re-check, never a second wait on top of the bound
-// its record already paid once) answers on the one read. ownText ""
-// (flushSendQueue's own pre-check, before it has claimed a record to
-// compare against) never matches.
+// whose own head EQUALS ownText's head (a draft is text that is NOT the
+// message being sent, never a prior attempt's own kick already sitting
+// there) answers false the FIRST time it is seen, paying no sleep at all.
+// EQUALITY, never a substring match - a SHORT ownText (e.g. "yes") would
+// otherwise match any longer captain draft that merely CONTAINS that word
+// anywhere, typing over and submitting a real draft. `own` is
+// `wantHead(ownText)` - squeezed, then lat-encoded to the same byte form
+// `orcaDraft` already reads `draft` in; `draft` itself must NEVER be
+// re-run through `wantHead` (its own `lat()` call would UTF-8-re-encode an
+// already-byte-form string, corrupting any byte >=128 a second time).
+// Comparing draft's own squeezed, 60-byte-sliced head directly against
+// `own` keeps both sides in the same byte space without re-touching
+// either - a FULL 60-slice, never a slice to `own`'s own length (that is a
+// prefix check in disguise: "yes".length === 3 would then match "yes I
+// think we should wait"). boundSecs 0 (a redelivery's own re-check) answers
+// on the one read. ownText "" (flushSendQueue's own pre-check, before it
+// has claimed a record to compare against) never matches.
 function foreignDraftBlocks(h: string, boundSecs: number, stderr: "inherit" | "ignore", ownText = ""): boolean {
   const own = ownText === "" ? "" : wantHead(ownText);
   const deadline = Date.now() + boundSecs * 1000;
@@ -2817,7 +2805,7 @@ const sendQueueDir = (sd: string, h: string): string => `${sd}/.send-queue.${h}`
 // claimant can never be claimed again, so counting it here would make
 // orcaPromptSend's post-wait re-check (below) see "still queued" forever
 // and defer every later send to this handle even once the composer is
-// genuinely empty (round-2 review finding 1).
+// genuinely empty.
 function sendQueueHasAny(sd: string, h: string): boolean {
   try {
     return readdirSync(sendQueueDir(sd, h)).some((n) => !n.startsWith(".") && !n.includes(".claiming-") && !n.endsWith(".failed"));
@@ -3031,7 +3019,7 @@ export function takeLastDeferredRecord(): string {
 // - this one is). A queue that cannot be written (no state dir, a disk
 // failure) refuses instead of either losing the text or typing over the
 // draft: the SAME verdict (1) a stranded send already uses, its message
-// imprecise for this one rare corner (documented, not fixed - report.md).
+// imprecise for this one rare corner, left as-is.
 export function orcaPromptSend(h: string, text: string, stdin: "inherit" | "ignore", stderr: "inherit" | "ignore"): number {
   if (orcaDialog(h)) return 3;
   // report=false: the caller's own handle() resolution (orcaVerb, send.ts's

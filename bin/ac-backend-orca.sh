@@ -645,10 +645,10 @@ orca_draft() {
 # text that is NOT the message being sent, never a prior attempt's own kick
 # already sitting there) the FIRST time it is seen, 1 (not blocking); still
 # a FOREIGN non-empty draft at the bound, 0 (blocking, the caller defers).
-# EQUALITY, never a substring match: round-2 review finding 2 - a SHORT
-# <own-text> (e.g. "yes") would otherwise match any longer captain draft
-# that merely CONTAINS that word anywhere, typing over and submitting a
-# real draft, exactly the harm this gate exists to prevent. <own-text> ""
+# EQUALITY, never a substring match - a SHORT <own-text> (e.g. "yes")
+# would otherwise match any longer captain draft that merely CONTAINS that
+# word anywhere, typing over and submitting a real draft, exactly the harm
+# this gate exists to prevent. <own-text> ""
 # (orca_send_queue_flush's own pre-check, before it has claimed a record to
 # compare against) never matches.
 orca_foreign_draft_blocks() {
@@ -703,7 +703,7 @@ AC_SEND_QUEUE_SEQ=0
 # can never be claimed again, so counting it here would make
 # orca_prompt_send_pane's post-wait re-check see "still queued" forever and
 # defer every later send to this pane even once the composer is genuinely
-# empty (round-2 review finding 1).
+# empty.
 ac_send_queue_has_any() {
   local dir
   dir="$(ac_send_queue_dir "$1" "$2")"

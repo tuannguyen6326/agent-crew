@@ -1075,8 +1075,8 @@
 //   answering `already running` (AN ORPHANED AUTOARM INCUMBENT, above).
 // - COMPACT AUTO: under config/compact-auto=on the adviser call for a
 //   crewmate carries `--auto <id>` (COMPACT NOTE, above).
-// - THE SEND-QUEUE FLUSH (send-waits-for-captain-draft, sendQueueFlushAll,
-//   src/lib.ts orcaPromptSend's own header): every state/.send-queue.<handle>
+// - THE SEND-QUEUE FLUSH (sendQueueFlushAll, src/lib.ts orcaPromptSend's
+//   own header): every state/.send-queue.<handle>
 //   this poll finds, tried in FIFO order once, fleet-wide - ANY watcher that
 //   polls covers EVERY pending target, not only its own family's, since a
 //   captain's draft is a property of the pane, never of which chief's scope
@@ -2917,9 +2917,9 @@ await topLevel(async () => {
     if (pushed !== null) await finish(`push:${pushed}\n`);
     publishBeacon(nowRaw());
     brainFreshen();
-    // The watcher's own covering path for a deferred send
-    // (send-waits-for-captain-draft): every state/.send-queue.<handle> this
-    // poll finds, tried once - fleet-wide, not scoped to this watcher's own
+    // The watcher's own covering path for a deferred send: every
+    // state/.send-queue.<handle> this poll finds, tried once - fleet-wide,
+    // not scoped to this watcher's own
     // family, since a draft gate is a property of the PANE, not of who is
     // covering it. Best-effort and silent (sendQueueFlushAll's own header).
     sendQueueFlushAll(sd, "inherit", "inherit");
