@@ -1216,6 +1216,31 @@ test("28. send_line orca: a SHORT message is never excluded by a longer foreign 
   expect(p.t.out).toBe("|rc=3");
 }, 30000);
 
+test("28. send_line orca: the own-text exclusion holds for non-ASCII text too - TS and bash agree (round-3 review finding 1)", () => {
+  // Round-2's fix compared wantHead(draft) to wantHead(ownText) - but
+  // orcaDraft's own draft is ALREADY in the byte-form wantHead's own lat()
+  // step produces, so re-running wantHead on it UTF-8-re-encodes every
+  // byte >=128 a SECOND time, corrupting it - the TS side then NEVER
+  // matches non-ASCII content and defers where bash (no such double
+  // encoding) still sends. A non-ASCII draft identical to the text being
+  // sent must be excluded (sent, not deferred) on BOTH sides alike.
+  const nonAscii = "đã xong rồi, gửi tiếp nhé";
+  // sent() writes its body via Buffer.from(body, "latin1") - the fake
+  // stub's own byte-form convention (one char per raw byte, matching how
+  // orcaDraft really reads a captured draft). A genuine JS string with
+  // code points over 255 must be pre-encoded to that same byte form first
+  // (lat's own idiom) - passed raw, latin1 truncates each code point to
+  // its low byte, corrupting the seeded draft into something neither
+  // twin's own real behavior is being tested against at all.
+  const draftBytes = Buffer.from(nonAscii, "utf8").toString("latin1");
+  const p = pair(
+    { fn: "send_line", args: ["x", nonAscii], env: { ...OQUICK, AC_SEND_DRAFT_WAIT: "0" }, seed: and(OUI, (s) => sent(s, "draft", draftBytes)) },
+    "a non-ASCII draft identical to the text being sent is excluded on both twins",
+  );
+  expect(p.o.out).toBe("|rc=0");
+  expect(p.t.out).toBe("|rc=0");
+}, 30000);
+
 test("28. send_line orca: a .failed record or a stale claiming-<pid> left by a dead claimant never blocks a later send forever (round-2 review finding 1)", () => {
   // sendQueueHasAny must count only CLAIMABLE records: a .failed record
   // (a prior flush that may already have typed something) and a stale

@@ -1281,15 +1281,22 @@ async function deliverKickoff(id: string, h: string, prompt: string): Promise<vo
   if (ultracode && h === "claude" && (resumeSid !== "" || !isFile(`${configDir()}/launch-claude`))) {
     const ack = await kickoffAcked(id, "/effort ultracode");
     if (ack === "deferred") {
-      tell(`WARNING: '/effort ultracode' DEFERRED for ${target(id)} - a foreign draft occupies the composer; nothing was typed, it is durably queued and will be redelivered once the composer clears (the next send to ${id}, or the watcher) - kickoff prompt WITHHELD until then, never --key Enter (that would submit the draft)\n`);
+      // Nothing was typed (the draft gate caught it before any keystroke) -
+      // unlike a strand, the composer holds only the captain's own
+      // unrelated draft, never a garbled partial of ours, so it is SAFE to
+      // go on and deliver the actual kickoff below (round-3 review finding
+      // 2: returning here left the kickoff file/pointer never written or
+      // queued at all, so the crewmate sat idle despite the "will
+      // redeliver" wording - the pointer kickoff's own tri-state handling
+      // covers a still-foreign draft there the same way).
+      tell(`WARNING: '/effort ultracode' DEFERRED for ${target(id)} - a foreign draft occupies the composer; nothing was typed, it is durably queued and will be redelivered once the composer clears (the next send to ${id}, or the watcher) - delivering the kickoff pointer below anyway, since nothing was typed\n`);
       kickoffUnverified(id, "ultracode effort deferred (a foreign draft occupies the composer)", "wait for it to redeliver on its own (the next send, or the watcher) - never --key Enter, which would submit the draft");
-      return;
-    }
-    if (ack !== "delivered") {
+    } else if (ack !== "delivered") {
       tell(`WARNING: '/effort ultracode' NOT acknowledged by ${target(id)} - kickoff prompt WITHHELD (typing it now would append to the stranded line and garble both); peek (bin/ac-peek.sh ${id}), resubmit with bin/ac-send.sh ${id} --key Enter, then deliver the brief prompt via bin/ac-send.sh ${id}\n`);
       return;
+    } else {
+      ee(await sleepFor(ultracodeSettle));
     }
-    ee(await sleepFor(ultracodeSettle));
   }
   // FILE-DELIVERED KICKOFF: the full prompt lands on disk and the pane gets a
   // short pointer - a typed multi-KB prompt lost its head in transit.
