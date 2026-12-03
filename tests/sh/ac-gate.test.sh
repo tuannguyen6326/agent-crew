@@ -1148,8 +1148,8 @@ case "$armline" in *profile-model*) fail "a profile model must never travel to a
 rm -f "$AC_HOME/config/crew-dispatch.json" "$AC_HOME/config/gate-agent" "$AC_HOME/config/gate-model"
 
 # ============================================================================
-# 10b. a ROUTED panes.gate resolves its MANDATORY default
-#: ac-gate.sh
+# 10b. a ROUTED panes.gate resolves its MANDATORY default:
+# ac-gate.sh
 # passes NO selector, so this is exactly the no-agent-in-the-loop shape the
 # mandatory default exists to serve. Before this fix a routed panes.gate died
 # at emit ("dispatch profile has no harness") because the routed form was

@@ -150,9 +150,7 @@
 #                     colocated-test/split_map rule as any other changed
 #                     file - one hop, not chased into a sourcer's own
 #                     sourcers) plus the lib's own colocated test when it has
-#                     one. Verified against the real dependency graph
-#                     (family
-#                     ):
+#                     one. Verified against the real dependency graph:
 #                     no sourcer of any shared lib in this repo is itself a
 #                     shared lib, so one hop already closes the graph here -
 #                     a future lib-sourcing-a-lib would need the closure
@@ -349,8 +347,7 @@ sourcers_of() {
   # missed bin/ac-backend.sh, sourced by 14 scripts). This used to answer
   # only true/false and throw the sourcer set away; the caller now needs the
   # set itself to select those sourcers' own tests instead of blindly
-  # widening (family
-  #).
+  # widening.
   local root="$1" relpath="$2" base base_re f
   base="${relpath##*/}"
   case "$relpath" in
@@ -924,7 +921,7 @@ fi
 
 total=${#tests[@]}
 
-# Parallel-mode decision (brief): read, not
+# Parallel-mode decision: read, not
 # guessed. tests/sh/helpers.sh gives every test its OWN mktemp AC_HOME, so
 # file/state collisions across concurrently-run tests are structurally ruled
 # out. But tests/sh/helpers.test.sh calls load_hogs(4), spinning real CPU

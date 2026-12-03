@@ -233,8 +233,8 @@ assert_contains "$buf" \
   "handback fam1" "kickoff prompt carries the handback verb"
 # The arm instruction computes the watch set (its own family + in-flight
 # stories) instead of a bare single-family AC_WATCH_ONLY=$fam, so an epic
-# roomchief's scoped watcher covers its story crewmate panes
-#. The command substitution must
+# roomchief's scoped watcher covers its story crewmate panes.
+# The command substitution must
 # reach the pane LITERAL (the roomchief runs it each re-arm), not be expanded
 # by the spawn.
 assert_contains "$buf" \
@@ -314,8 +314,8 @@ rm -f "$AC_HOME/config/crew-dispatch.json"
 
 # (5) EVIDENCE: the real Learning-shaped call - --system-initiated with NO
 # --harness at all (bin/ac-learn.sh cmd_autoroom's exact shape) - against a ROUTED
-# panes.roomchief carrying the now-MANDATORY `default`
-#. It must
+# panes.roomchief carrying the now-MANDATORY `default`.
+# It must
 # resolve the default DETERMINISTICALLY and must NOT die: this is precisely
 # the caller the mandatory default exists to serve - no agent anywhere in the
 # loop to read the routed rule's `when` clause.

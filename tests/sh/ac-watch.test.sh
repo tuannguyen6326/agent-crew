@@ -744,8 +744,7 @@ rm -rf "$state"/.wake-spool*
 # CONTAIN AC_SCOPE or those wakes land under a consumer that never drains them.
 # An AC_WATCH_ONLY that does NOT contain AC_SCOPE is refused (exit 2); the
 # single-family case (the HARD FENCE) and AC_WATCH_ONLY holding AC_SCOPE plus
-# extra story families (an epic roomchief) both arm
-#.
+# extra story families (an epic roomchief) both arm.
 arm() { AC_WATCH_ONLY="$1" AC_SCOPE="$2" bash "$BIN/ac-watch.sh" 2>&1; }
 rc=0; out="$(arm fam1 fam2)" || rc=$?
 assert_eq "$rc" "2" "AC_WATCH_ONLY not containing AC_SCOPE refuses to arm"
@@ -1159,8 +1158,7 @@ rm -f "$state/.session-lock" "$state/.watcher-owner" "$state"/.last-watcher-beat
 # FILES for (AC_SCOPE), not the full set - so its name stays
 # .watch-only-<epic>.lock.d and ac-done's push (ac_watcher_pid, which rebuilds
 # that name from AC_FLEET_SCOPE) still finds it to nudge, and the name never
-# shifts as the story set evolves across re-arms
-#.
+# shifts as the story set evolves across re-arms.
 rm -f "$state"/*.meta "$state"/.last-watcher-beat*
 AC_SCOPE=ep AC_WATCH_ONLY='ep,st1,st2' AC_POLL=30 AC_HEARTBEAT=300 bash "$BIN/ac-watch.sh" \
   >"$sigout" 2>/dev/null &
@@ -1421,7 +1419,7 @@ rm -f "$hook" "$state/.remote-poll-failed" "$state/.remote-poll-timeout" "$state
 rm -rf "$state"/.wake-spool* "$state/remote-inbox"
 rm -f "$state/.session-lock" "$state/.watcher-owner" "$state"/.last-watcher-beat*
 
-# --- owner-marked release (behavior) --------------
+# --- owner-marked release --------------
 # Every TERM used to read `watcher killed externally`, whatever the sender - so
 # the OWNER'S OWN config-swap release (read the live watcher's pid, TERM it,
 # re-arm a different AC_WATCH_SKIP) was indistinguishable in the log from a
@@ -1630,8 +1628,8 @@ wait "$wpid" 2>/dev/null || true
 rm -f "$state/.session-lock" "$state/.watcher-owner" "$state"/.last-watcher-beat* \
   "$state/.watcher-arm.log"
 
-# (8f) The scoped refusal covers the WRAPPER too (behavior:
-#). The harness arms a watcher inside a wrapper
+# (8f) The scoped refusal covers the WRAPPER too.
+# The harness arms a watcher inside a wrapper
 # shell it tracks (`chain=<watcher>(bash) < <wrapper>(zsh) < ...`), so a release
 # aimed at the WRAPPER pid slipped past (8e)'s guard: the wrapper died, the real
 # watcher lived on reparented to PPID=1, still polling but with an exit that
@@ -1703,8 +1701,8 @@ wait "$wrapper" 2>/dev/null || true
 rm -f "$state/.session-lock" "$state/.watcher-owner" "$state"/.last-watcher-beat* \
   "$state/.watcher-arm.log" "$state/.watcher-release-$wrapper"
 
-# (8h) HOME-CROSSING REFUSAL (behavior:
-#) - a REAL 2026-08-05 incident: an
+# (8h) HOME-CROSSING REFUSAL
+# - a REAL 2026-08-05 incident: an
 # operator pattern-matched the process list for a watcher pid, released it by
 # exact number, and could not prove afterward which home it belonged to (every
 # home on the box runs the same command line). --release must refuse ANY pid
@@ -2142,8 +2140,8 @@ assert_contains "$out" "already running" "an identical second arm stays idempote
 assert_eq "$(cat "$state/.watcher-config")" "ska" "a refused/idempotent arm leaves the singleton's config intact"
 hold_close cfg-hold "$cfgpid"
 
-# --- (2a) AC_WATCH_SKIP is compared as a SET, not a string (behavior:
-#): the two producers of this list
+# --- (2a) AC_WATCH_SKIP is compared as a SET, not a string:
+# the two producers of this list
 # disagree on ORDER by construction (a chief types its own order,
 # src/watch-autoarm.ts's promotedFamilies() lists the chief metas in byte
 # order), so a same-membership re-arm in a different order
@@ -3275,8 +3273,8 @@ assert_contains "$out" "stale:scq-t1" "a crewmate pane is untouched by the chief
 case "$out" in *scq-chief*) fail "the supervising chief still must not wake" ;; esac
 
 # (4) `ended:` IS SUPPRESSED TOO - a deliberate REVERSAL of what this case
-# asserted before ("an ended turn is never suppressed by a live crewmate",
-#). The reversal closes a RULE CONFLICT: the roomchief
+# asserted before ("an ended turn is never suppressed by a live crewmate").
+# The reversal closes a RULE CONFLICT: the roomchief
 # charter injected into every chief prompt (the bin/ac-spawn.sh roomchief
 # prompt) ORDERS the chief to keep AC_CAPTAIN_RE marker verbs out of its pane
 # prose, while the only quiet path an ended turn had - COMPLETION ALREADY

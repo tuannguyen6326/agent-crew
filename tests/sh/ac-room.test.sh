@@ -837,7 +837,7 @@ assert_fails "$BIN/ac-room.sh" post ownfam crewchief "SELF-APPROVED: spec - grou
 assert_fails "$BIN/ac-room.sh" post ownfam crewchief "LANDED: shipped to main"
 assert_fails "$BIN/ac-room.sh" handback ownfam "landed, please close"
 # DECIDED is guarded too (occurrence 3's shape: two DECIDED for one choice,
-# 93 seconds apart, family) -
+# 93 seconds apart) -
 # a real captain-answer DECIDED posted unscoped, with NO
 # AC_ROOM_PROMOTE_RECEIPT declaration, must be refused exactly like TRIAGE.
 assert_fails "$BIN/ac-room.sh" post ownfam crewchief "DECIDED: approve, duplicate captain answer"

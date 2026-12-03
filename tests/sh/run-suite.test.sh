@@ -240,8 +240,7 @@ assert_eq "$rc" "2" "a malformed --jobs must refuse (exit 2), never read as gree
 # what prove a shared-lib change selects EXACTLY its sourcers' tests, not
 # "the whole suite happens to include them": a fixture with only one sourcer
 # cannot tell "selected the sourcer's test" apart from "widened to
-# everything, which happens to contain it" (family
-#    ).
+# everything, which happens to contain it".
 # bin/ac-util.sh also has its own colocated tests/sh/ac-util.test.sh, mirroring
 # the real repo (every real shared library here - ac-lib.sh,
 # ac-backend.sh - has one too): it is part of the
@@ -300,8 +299,7 @@ git -C "$changedrepo" checkout -q -- bin/ac-foo.sh
 #    ac-util.sh entirely. TWO sourcers, not one, is what proves this is a
 #    selection and not a widen that happens to contain the right names: a
 #    single-sourcer fixture cannot distinguish "selected the sourcer" from
-#    "widened to everything, which includes it" (family
-#    ).
+#    "widened to everything, which includes it".
 printf '#!/usr/bin/env bash\n# touched shared util\n' >"$changedrepo/bin/ac-util.sh"
 res="$(run_runner --changed "$changedrepo/tests/sh")"
 rc="${res%%|*}"; out="${res#*|}"
@@ -961,7 +959,7 @@ git -C "$dashrepo" checkout -q -- dashboard/app.test.ts
 # state a chief verifies in (a crewmate commits before handback), so the
 # ALLOWED narrow mode (captain.md's NO BARE FULL-SUITE RUN standing order)
 # reliably re-triggered the FORBIDDEN full run in the single most common verify
-# situation (family).
+# situation.
 # Neither exit-0-silent nor widen-to-full is honest here: an empty mapped
 # selection means --changed has nothing safe to narrow ON, so it exits
 # non-zero (2, same family as "no *.test.sh files found" - the runner itself
@@ -1016,7 +1014,7 @@ assert_contains "$out" "2/2 passed" "a repo with no HEAD yet must fall back to r
 # `set -m`/`set +m` fix.
 #
 # The fixture itself needs the SAME two safeguards, or it flakes even under a
-# correct runner (held-constant repro, family):
+# correct runner (held-constant repro):
 #   1. `set -m` here too. The runner's `set -m` does NOT propagate into this
 #      `bash "$f"` - it starts as a fresh non-interactive shell with job control
 #      OFF ($- lacks 'm', SHELLOPTS lacks 'monitor'), so its OWN `( sleep ) &`

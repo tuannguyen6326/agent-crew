@@ -393,8 +393,8 @@ case "$(cat "$HDLOG")" in *"--model haiku"*) fail "config/codereview-model must 
 rm -f "$AC_HOME/config/codereview-model"
 
 # A ROUTED panes.codereview resolves its MANDATORY default when the caller
-# (this pane agent) passes no selector - captain ruling,
-#. Before this fix a routed
+# (this pane agent) passes no selector - captain ruling.
+# Before this fix a routed
 # panes.codereview died at emit ("dispatch profile has no harness") because
 # the routed form was gated behind `[ "$k" = qa ]`. Restores the previous
 # config verbatim afterwards - later cases in this file depend on the

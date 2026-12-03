@@ -32,7 +32,7 @@
 // told to rebase and re-run the plain land, or hand the landing back to the
 // crewchief. This path never falls back to `--no-ff` on its own; that would
 // change the default and is a captain decision (a conflict-free branch is
-// never rebased; family).
+// never rebased).
 //
 // --no-ff path (opt-in): lands a non-fast-forwardable-but-CONFLICT-FREE branch
 // as an ordinary merge commit. It is tried with `git merge --no-ff

@@ -177,8 +177,8 @@ assert_file "$room_pointer" "the pointer the overlap check prints is a path that
 # watch-set: the roomchief's read-only AC_WATCH_ONLY computation - its own
 # family id plus its IN-FLIGHT story family ids (reusing the epic/story
 # grammar), so its scoped watcher covers the story crewmate panes it owns.
-# Recomputed at each re-arm, so it tracks stories as they start and land
-# (behavior). A NON-epic family
+# Recomputed at each re-arm, so it tracks stories as they start and land.
+# A NON-epic family
 # (no stories of its own) computes to EXACTLY its family id - byte-identical to
 # the pre-epic single-family arming.
 cat >"$B" <<'EOF'
@@ -310,7 +310,7 @@ EOF
 
 out="$("$BIN/ac-ready.sh")"
 assert_contains "$out" "HELD   heldcampaign" "(b) a held row still appears in the report, labelled HELD"
-# ROUND 7 (task): round 5 made POSITION
+# ROUND 7: round 5 made POSITION
 # decide authority, but no assertion ever forced `positional = 0` red - every
 # existing HELD assertion above matches on the bare `HELD   <id>` prefix,
 # which a genuine hold and a hold_malformed misdiagnosis both share, so

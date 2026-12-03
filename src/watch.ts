@@ -110,8 +110,8 @@
 // but the real-time gap was real. There is no override knob: nothing in this
 // distro releases a scoped watcher - teardown/demote let it exit on its own
 // heartbeat - and a knob nobody needs is just the mistake with one more step.
-// The refusal covers the whole UNIT, not just the watcher pid
-//: the harness arms a watcher
+// The refusal covers the whole UNIT, not just the watcher pid:
+// the harness arms a watcher
 // inside a WRAPPER shell it tracks (`chain=<watcher>(bun) < <wrapper>(zsh) <
 // ...`), and a release aimed at that wrapper TERM'd the tracked parent while
 // the guard spared the watcher - which survived reparented to PPID=1, still
@@ -174,7 +174,7 @@
 // fleet_scope (the epic, recorded at spawn) instead, and revalidates coverage
 // against that EPIC - so a story pane the epic roomchief owns is skipped while
 // the epic's scoped coverage is live and re-covered when it dies, exactly like
-// an epic's own pane (behavior).
+// an epic's own pane.
 // AC_WATCH_SKIP is REVALIDATED every poll: the skip exists ONLY because the
 // family's OWN scoped watcher covers it, so a skip is honored only while that
 // coverage is LIVE - the <fam>-chief is live (meta + window) AND the family
@@ -183,8 +183,8 @@
 // skip that poll: the fleet watcher covers the family's panes directly and logs
 // the takeover once, until the scoped watcher (or teardown) is back. This is the
 // watcher-skip-staleness fix (a scoped watcher died, its family
-// went ZERO-covered because the fleet trusted the skip forever). RE-ARM GRACE
-//: a LIVE roomchief with a
+// went ZERO-covered because the fleet trusted the skip forever). RE-ARM GRACE:
+// a LIVE roomchief with a
 // merely-stale beacon is almost always mid re-arm - its scoped watcher
 // heartbeat-exits every AC_HEARTBEAT and STANDS ITS BEACON DOWN (below), and the
 // roomchief re-arms it a turn or two later. So the fleet holds the skip through
@@ -288,7 +288,7 @@
 // with the incumbent live -> its beacon stand-down at T+2.513s -> the hook's
 // budget handback at T+2.536s -> the turn-end guard blocking at T+2.602s. The
 // discriminator is OWNERSHIP, never a beacon state: the incumbent is beating
-// normally at arm time (behavior).
+// normally at arm time.
 // But a second arm carrying a DIFFERENT watch-config than the running singleton
 // must WIN, never silently no-op leaving the stale config in charge: the arm
 // that acquires records its AC_WATCH_SKIP to state/.watcher-config[<suffix>],

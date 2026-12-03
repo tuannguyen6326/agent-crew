@@ -220,8 +220,7 @@ ac_chief_busy_path() {
   # blocking caller itself (ac-gate.sh, ac-verify.sh), read by ac-watch.sh's
   # AC_WATCH_SKIP revalidation, cleared on a writer's trappable exit only by
   # the family's last live holder - gate runs and verifier calls of one family
-  # share this one file (ac_chief_busy_held below)
-  # (behavior).
+  # share this one file (ac_chief_busy_held below).
   #
   # DELIBERATELY NOT the beacon (ac_watcher_beat_path above): that file asserts "a
   # scoped WATCHER is covering this family" and is read by ac-guard.sh,

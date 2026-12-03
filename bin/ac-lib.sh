@@ -1660,8 +1660,7 @@ ac_family_of_id() {
   # A plain stage suffix (no -rN) is trusted only when its nested dir
   # data/<family>/<stage> actually exists - a flat id that merely COLLIDES
   # with a stage suffix (dash-review, no data/dash/) stays its own family
-  # instead of reading as a stage of a family nobody ever created
-  #.
+  # instead of reading as a stage of a family nobody ever created.
   #
   # A STAGED revision (foo-spec-r2) checks the BASE stage dir
   # data/<family>/<stage> (the -rN stripped), never the revision-specific

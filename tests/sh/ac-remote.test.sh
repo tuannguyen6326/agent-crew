@@ -578,7 +578,7 @@ assert_eq "$(jq -r .thread "$INBOX/$orid.json")" "local" "the stash names the lo
 assert_eq "$(jq -r .author "$INBOX/$orid.json")" "captain" "the order is the captain's word"
 assert_eq "$(jq -r .text "$INBOX/$orid.json")" "please harden the widget lock in repo demo" "the text is stashed verbatim"
 assert_contains "$(fleet_wakes)" "remote-order $orid" "order queues the chief's durable wake"
-# A2 (family): with no live
+# A2: with no live
 # fleet watcher armed (the ordinary state in this suite), order must not let
 # the solo session read a bare "remote-order <rid>" as proof anything is
 # watching for it - decision 1 keeps publish itself unchanged (still stashed,

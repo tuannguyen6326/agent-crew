@@ -348,7 +348,7 @@ ac_backend >/dev/null
 #   selector - resolved via `panes.roomchief`; it has NO --rule mechanism at
 #   all today.
 #   Three kinds - gate, codereview, roomchief - may ALSO be ROUTED (`rules` +
-#   a MANDATORY `default`,
+#   a MANDATORY `default`
 #   ), so this function always
 #   resolves the mandatory default for them rather than dying when no
 #   selector is at hand - exactly what a mechanism with no chief in the loop

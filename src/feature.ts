@@ -9,8 +9,8 @@
 // (src/backlog.ts's feature field) and land onto the branch through the
 // ordinary ac-merge-local path via the shared resolver (ac_epic_base_for);
 // `ship` publishes the branch ONCE and opens one PR per repo to the recorded
-// target. The design pins: a standalone mechanism reusable by
-//; many tasks per feature; one review/QA gate at the tip
+// target. The design pins: a standalone mechanism reusable;
+// many tasks per feature; one review/QA gate at the tip
 // before push; the target is captain-recorded.
 //
 // The RECORD is data/<feature>/branches - `<repo> <branch> [target=<branch>]

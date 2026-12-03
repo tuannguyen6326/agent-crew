@@ -21,7 +21,7 @@ printf 'orca\n' >"$AC_HOME/config/backend"
 # Deliver the kickoff prompt immediately (default 8s) so the suite stays fast.
 export AC_SPAWN_SETTLE=0
 # Every pane here is a stand-in for a REAL harness that settles to idle almost
-# immediately (repo-knowledge, by) - this suite
+# immediately (repo-knowledge) - this suite
 # is not testing the composer-ready observation itself (tests/sh/ac-spawn-
 # kickoff-ready.test.sh owns that), so seed every pane ready from birth and
 # keep the budget small: still enough for the ~2-3 tick convergence the
