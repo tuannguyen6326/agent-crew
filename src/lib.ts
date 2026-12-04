@@ -14,7 +14,7 @@
 // kept here would make every edit to it select every module's tests.
 
 import { createHash } from "node:crypto";
-import { accessSync, constants, existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
+import { accessSync, constants, existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "..");
@@ -2594,10 +2594,7 @@ const utf8Locale = (): boolean => /utf-?8/i.test(process.env.LC_ALL || process.e
 // status); harness_up 0 up, 1 a bare shell, 2 unreadable (HARNESS CAME-UP
 // PROBE); send_key is one send, 0 or 1. send_line sends its arguments joined
 // by a space as one Orca prompt (orcaPromptSend): 0 sent, 1 stranded or a
-// dialog owns the pane, 2 no delivery receipt, 3 DEFERRED - a foreign draft
-// occupied the composer past sendDraftWaitSeconds, nothing typed, the text
-// durably queued (takeLastDeferredRecord names the record) - the reason on
-// stderr for every non-zero status. orca's
+// dialog owns the pane, 2 no delivery receipt, the reason on stderr. orca's
 // stdin is whatever the call passed as io.stdin, defaulting to inherit when
 // unset. stdout and stderr are where the call site sent them
 // ("pipe" returns the bytes); the jqs whose stderr the bash left open
@@ -2685,10 +2682,6 @@ export function orcaVerb(fn: BackendFn, args: string[], io: VerbIo, say: (b: Buf
       const tell = (msg: string): void => {
         if (report) writeSync(2, Buffer.from(`ac-backend: ${msg}\n`, "latin1"));
       };
-      if (rc === 4) {
-        tell(`a DRAFT that is not the message being sent occupies the composer of ${target} - nothing was typed; queued (record ${lat(lastDeferredRecord)}) for delivery once it clears, on the next send to ${who} or by the watcher`);
-        return 3;
-      }
       if (rc === 3) {
         tell(`a DIALOG owns the pane of ${target} - the text was not submitted and no Enter was pressed into the dialog (an Enter would ACCEPT the highlighted option). Peek it (ac-peek.sh ${who}) and answer deliberately with ac-send.sh ${who} --key <key>`);
         return 1;
@@ -2719,341 +2712,6 @@ const DIALOG_LIVE = /do you trust|trust this|trusted workspace/;
 // own --text half has already landed.
 const PASTED_TEXT = /\[Pasted text #\d+ \d+ chars\]/;
 
-// config/send-draft-wait (TN's decision, 2026-12-03, send-waits-for-captain-
-// draft): bounded seconds orcaPromptSend below waits for a FOREIGN draft to
-// clear before deferring instead of typing over it. AC_SEND_DRAFT_WAIT
-// overrides (a test's own pace); a non-negative integer, else the default -
-// malformed never refuses a send, it only falls back. 5s: long enough that
-// an ordinary mid-keystroke draft almost never gets typed over, short enough
-// that a steer still answers within one captain-visible pause.
-function sendDraftWaitSeconds(): number {
-  const raw = process.env.AC_SEND_DRAFT_WAIT || configReadSoft("send-draft-wait", "5", "ignore");
-  return /^[0-9]+$/.test(raw) ? Number(raw) : 5;
-}
-
-// Orca's own composer draft (measured on Orca 1.4.287, claude and codex
-// alike): the SAME `terminal read --screen` orcaScreen below reads carries
-// a top-level
-// .result.terminal.draft holding the literal unsubmitted text the instant
-// ANYTHING sits in the composer, even though the rendered screen this same
-// call returns never echoes it back. ABSENT (not "") for an empty composer,
-// for one showing only the dimmed placeholder hint ("Try ...") and for a
-// pane with no composer concept at all - measured, never a guess: a ghost
-// hint never reads as a draft here. This is the gate's ONLY read -
-// composerRegion below (the RENDERED screen's own rule-framed text) is
-// untouched by it, so orcaPending, kickInRegion and the blocked-recovery
-// path below stay on their existing read, byte-identical. null = unreadable
-// (no handle, orca or jq down, the pane gone) - the gate's fail-direction is
-// "send", never "wait on an unknowable composer".
-function orcaDraft(h: string): string | null {
-  if (h === "") return null;
-  const out = orcaJson(["terminal", "read", "--terminal", h, "--limit", "15", "--screen"], "ignore");
-  if (out === null) return null;
-  const r = jqOver(["-r", ".result.terminal.draft // empty"], out, "pipe", "ignore");
-  return r.status === 0 ? capturedText(r.out) : null;
-}
-
-// Polls orcaDraft up to boundSecs: a foreign draft still there at the bound
-// answers true (the caller defers); no draft, an unreadable one, or one
-// whose own head EQUALS ownText's head (a draft is text that is NOT the
-// message being sent, never a prior attempt's own kick already sitting
-// there) answers false the FIRST time it is seen, paying no sleep at all.
-// EQUALITY, never a substring match - a SHORT ownText (e.g. "yes") would
-// otherwise match any longer captain draft that merely CONTAINS that word
-// anywhere, typing over and submitting a real draft. `own` is
-// `wantHead(ownText)` - squeezed, then lat-encoded to the same byte form
-// `orcaDraft` already reads `draft` in; `draft` itself must NEVER be
-// re-run through `wantHead` (its own `lat()` call would UTF-8-re-encode an
-// already-byte-form string, corrupting any byte >=128 a second time).
-// Comparing draft's own squeezed, 60-byte-sliced head directly against
-// `own` keeps both sides in the same byte space without re-touching
-// either - a FULL 60-slice, never a slice to `own`'s own length (that is a
-// prefix check in disguise: "yes".length === 3 would then match "yes I
-// think we should wait"). boundSecs 0 (a redelivery's own re-check) answers
-// on the one read. ownText "" (flushSendQueue's own pre-check, before it
-// has claimed a record to compare against) never matches.
-function foreignDraftBlocks(h: string, boundSecs: number, stderr: "inherit" | "ignore", ownText = ""): boolean {
-  const own = ownText === "" ? "" : wantHead(ownText);
-  const deadline = Date.now() + boundSecs * 1000;
-  for (;;) {
-    const draft = orcaDraft(h);
-    if (!draft || (own !== "" && draft.replace(/\n/g, " ").replace(/ +/g, " ").slice(0, 60) === own)) return false;
-    if (Date.now() >= deadline) return true;
-    stage(["sleep", "1"], "ignore", "ignore", stderr);
-  }
-}
-
-// The durable per-target FIFO queue, state/.send-queue.<handle>/ - one file
-// per record, written and claimed the way wakePublish and the wake-spool
-// drain (src/lib.ts above, src/wake-drain.ts) do: a private temp file
-// committed by ONE link(2), a claim by ONE rename(2) - whichever of a
-// redelivering sender and the watcher renames a record first owns typing
-// it, so a race between them delivers it AT MOST once, never twice (the
-// brief's own bound). Unlike the wake spool, this queue sweeps no dead
-// claim: a claimant that dies mid-send leaves its record under its own
-// <name>.claiming-<pid> forever, lost rather than risked double-typed - a
-// deliberate, smaller mechanism than the wake-spool's, since losing a
-// deferred steer is recoverable (the captain can resend) where losing a
-// wake notification is not.
-const sendQueueDir = (sd: string, h: string): string => `${sd}/.send-queue.${h}`;
-
-// A pure filesystem check (never an orca call) so the steady state - nothing
-// ever deferred for this handle - pays NOTHING extra to look: orcaPromptSend
-// below only calls flushSendQueue when this says there is something to
-// flush. Counts only CLAIMABLE records (sendQueueClaimOldest's own filter) -
-// a `.failed` record or a stale `<name>.claiming-<pid>` left by a dead
-// claimant can never be claimed again, so counting it here would make
-// orcaPromptSend's post-wait re-check (below) see "still queued" forever
-// and defer every later send to this handle even once the composer is
-// genuinely empty.
-function sendQueueHasAny(sd: string, h: string): boolean {
-  try {
-    return readdirSync(sendQueueDir(sd, h)).some((n) => !n.startsWith(".") && !n.includes(".claiming-") && !n.endsWith(".failed"));
-  } catch {
-    return false;
-  }
-}
-
-let sendQueueSeq = 0;
-// null on any failure to persist the record - the caller's own fail-closed
-// floor (never silently drop the text, never silently type it over the
-// draft either).
-function sendQueueEnqueue(sd: string, h: string, text: string): string | null {
-  const dir = sendQueueDir(sd, h);
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  let tmp = "";
-  for (let tries = 0; tmp === ""; tries++) {
-    let suffix = "";
-    for (let i = 0; i < 8; i++) suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
-    const candidate = `${sd}/.send-queue-tmp.${suffix}`;
-    try {
-      writeFileSync(candidate, Buffer.from(text, "latin1"), { flag: "wx", mode: 0o600 });
-      tmp = candidate;
-    } catch (e) {
-      if ((e as { code?: string }).code !== "EEXIST" || tries >= 100) return null;
-    }
-  }
-  let isDir = false;
-  try {
-    isDir = statSync(dir).isDirectory();
-  } catch {}
-  if (!isDir) {
-    try {
-      if (spawnShellSync(["mkdir", "-p", dir], { stdin: "ignore", stdout: "inherit", stderr: "inherit" }).exitCode !== 0) {
-        try {
-          rmSync(tmp, { force: true });
-        } catch {}
-        return null;
-      }
-    } catch {
-      try {
-        rmSync(tmp, { force: true });
-      } catch {}
-      return null;
-    }
-  }
-  let tsNs = "";
-  try {
-    tsNs = capturedText(spawnShellSync(["date", "+%s%N"], { stdout: "pipe", stderr: "inherit" }).stdout);
-  } catch {}
-  if (!/^[0-9]{10}/.test(tsNs)) tsNs = `${String(Date.now()).padStart(13, "0")}000000`;
-  for (;;) {
-    const name = `${tsNs}.${process.pid}.${String(sendQueueSeq).padStart(6, "0")}`;
-    try {
-      linkSync(tmp, `${dir}/${name}`);
-    } catch {
-      if (!existsSync(`${dir}/${name}`)) {
-        try {
-          rmSync(tmp, { force: true });
-        } catch {}
-        return null;
-      }
-      sendQueueSeq++;
-      continue;
-    }
-    try {
-      rmSync(tmp, { force: true });
-    } catch {}
-    sendQueueSeq++;
-    return name;
-  }
-}
-
-// Claims the OLDEST unclaimed record for h, by renaming it to its own
-// <name>.claiming-<pid> - atomic, so two racing claimants (a redelivering
-// sender and the watcher) can never both win the same record. null when the
-// queue is empty of claimable records: none at all, or every one already
-// claimed by a live or dead racer - left for the NEXT flush either way (the
-// no-dead-claim-sweep tradeoff above).
-function sendQueueClaimOldest(sd: string, h: string): { claimed: string; text: string } | null {
-  const dir = sendQueueDir(sd, h);
-  let names: string[] = [];
-  try {
-    names = readdirSync(dir);
-  } catch {
-    return null;
-  }
-  const records = names.filter((n) => !n.startsWith(".") && !n.includes(".claiming-") && !n.endsWith(".failed")).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
-  for (const name of records) {
-    const dest = `${dir}/${name}.claiming-${process.pid}`;
-    try {
-      renameSync(`${dir}/${name}`, dest);
-    } catch {
-      continue; // gone - another racer's claim, or a concurrent commit
-    }
-    try {
-      return { claimed: dest, text: readFileSync(dest, "latin1") };
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-function sendQueueCommit(claimed: string): void {
-  try {
-    rmSync(claimed, { force: true });
-  } catch {}
-}
-// A send that reached orca's own `terminal send` may already have typed
-// something - rc 1 (a text proven still pending, or a recovery's own retry
-// Enters exhausted after its evidence already showed the kick landed), rc 2
-// (issued, no receipt - submitted or not, unknown) and every rc 3 past the
-// very FIRST check are all states orcaPromptSendRaw's own header already
-// names as "text may already be in the composer". None of those are ever
-// safe to retype: marked .failed (excluded from sendQueueClaimOldest above,
-// so it is never retried automatically again) instead of restored or
-// dropped - a human still has it, under its own now-visible name, and the
-// rest of the queue is tried on the NEXT flush. report=false mirrors
-// orcaPromptSend's own homeless lookup above: the caller's own send (or the
-// watcher) already owns its OWN stderr line, this is a SEPARATE record's
-// failure, named by handle since flushSendQueue has no crewmate id to give it.
-function sendQueueMarkFailed(h: string, claimed: string, rc: number, stderr: "inherit" | "ignore"): void {
-  try {
-    renameSync(claimed, `${claimed}.failed`);
-  } catch {}
-  if (stderr === "inherit") {
-    writeSync(2, Buffer.from(`ac-backend: a queued send to orca:${h} could not be confirmed delivered (status ${rc}) - left at ${claimed}.failed, never auto-retyped; peek it (ac-peek.sh) and resend by hand once the composer is clear\n`, "latin1"));
-  }
-}
-
-// Drains h's queue in FIFO order, oldest first, each re-reading the composer
-// IMMEDIATELY before typing (the brief's own redelivery rule) with an
-// instantaneous check (bound 0) - never a second bounded wait: the bound
-// was already paid once, by whichever send first deferred this record.
-// Stops the moment a dialog owns the pane, the draft is still foreign, or a
-// claimed record's own send fails (sendQueueMarkFailed, never retried blind
-// - preserves FIFO: a later record never jumps ahead of a failed earlier
-// one) - leaving the rest queued for the next flush (the next send to h, or
-// the watcher's own, src/watch.ts). Every OTHER failure here is swallowed,
-// so a flush never turns the caller's own send - whose outcome this
-// function does not touch - into a failure of its own.
-function flushSendQueue(sd: string, h: string, stdin: "inherit" | "ignore", stderr: "inherit" | "ignore"): void {
-  if (sd === "" || h === "") return;
-  for (;;) {
-    if (orcaDialog(h)) return;
-    if (foreignDraftBlocks(h, 0, stderr)) return;
-    const next = sendQueueClaimOldest(sd, h);
-    if (next === null) return;
-    const rc = orcaPromptSendRaw(h, next.text, stdin, stderr);
-    if (rc === 0) {
-      sendQueueCommit(next.claimed);
-      continue;
-    }
-    sendQueueMarkFailed(h, next.claimed, rc, stderr);
-    return;
-  }
-}
-
-// The watcher's own covering path (src/watch.ts, once per poll): every
-// state/.send-queue.<handle> directory, tried in turn - the second of the
-// two redelivery paths the brief asks for (the first is any ordinary send
-// to that same handle, inside orcaPromptSend below). Best-effort and
-// silent: a target this process cannot read or flush is simply left for
-// the next poll.
-export function sendQueueFlushAll(sd: string, stdin: "inherit" | "ignore", stderr: "inherit" | "ignore"): void {
-  let names: string[] = [];
-  try {
-    names = readdirSync(sd);
-  } catch {
-    return;
-  }
-  for (const n of names) {
-    if (!n.startsWith(".send-queue.")) continue;
-    const h = n.slice(".send-queue.".length);
-    if (h === "") continue;
-    try {
-      flushSendQueue(sd, h, stdin, stderr);
-    } catch {}
-  }
-}
-
-// The record orcaPromptSend's own rc 4 most recently queued (module-scope:
-// every backendCall runs in-process, never across a process boundary) -
-// orcaVerb's send_line case (below) names it on the ac-backend stderr line;
-// takeLastDeferredRecord lets send.ts (a different module) read it too,
-// once, for its own `deferred` result line.
-let lastDeferredRecord = "";
-export function takeLastDeferredRecord(): string {
-  const r = lastDeferredRecord;
-  lastDeferredRecord = "";
-  return r;
-}
-
-// orca_prompt_send_pane's twin, gated: the dialog guard (3) FIRST and ALONE,
-// exactly as before - a dialog takes priority over a draft (a captain can
-// leave text sitting in the composer the instant a trust dialog appears;
-// that pane is refused as a dialog, never queued as if it were an ordinary
-// draft - measured necessary: tests/sh/ac-backend-orca.test.sh's own
-// "A DIALOG owns the pane" case pre-seeds exactly this composer+dialog
-// combination). Then flushSendQueue when this handle already has something
-// queued (sendQueueHasAny - a pure fs check, so the steady state of nothing
-// ever deferred pays no extra orca call at all) - "the next send to this
-// target flushes it" is this one line; then, ONLY when the composer right
-// now holds a draft that is NOT this text (it has not been typed yet -
-// orcaDraft above, never composerRegion, bounded by sendDraftWaitSeconds:
-// ONE extra `terminal read` the steady state DOES pay, the gate's one
-// unavoidable cost), the message is queued (sendQueueEnqueue) and returned
-// as 4 - DEFERRED, nothing typed - instead of falling through to
-// orcaPromptSendRaw's unchanged body (whose own dialog guard re-confirms,
-// since real time has passed, but is never the FIRST check a send pays for
-// - this one is). A queue that cannot be written (no state dir, a disk
-// failure) refuses instead of either losing the text or typing over the
-// draft: the SAME verdict (1) a stranded send already uses, its message
-// imprecise for this one rare corner, left as-is.
-export function orcaPromptSend(h: string, text: string, stdin: "inherit" | "ignore", stderr: "inherit" | "ignore"): number {
-  if (orcaDialog(h)) return 3;
-  // report=false: the caller's own handle() resolution (orcaVerb, send.ts's
-  // meta read) already reports a homeless AC_HOME once; this internal lookup
-  // never reports it a second time.
-  const sd = softSubdir("state", false);
-  if (sd !== "") {
-    if (sendQueueHasAny(sd, h)) flushSendQueue(sd, h, stdin, stderr);
-    if (foreignDraftBlocks(h, sendDraftWaitSeconds(), stderr, text)) {
-      const rec = sendQueueEnqueue(sd, h, text);
-      if (rec === null) return 1;
-      lastDeferredRecord = rec;
-      return 4;
-    }
-    // The wait above can see the draft clear WHILE it was polling - but the
-    // flush before it may have stopped EARLIER, while that same draft still
-    // blocked it, leaving older records queued. Flushing once more now that
-    // the draft is confirmed gone keeps FIFO (an older record must go out
-    // before this NEW text); anything still queued after that (a flush
-    // failure just marked .failed, or a dialog that appeared in between)
-    // means THIS text queues behind it too, rather than jumping the line.
-    if (sendQueueHasAny(sd, h)) {
-      flushSendQueue(sd, h, stdin, stderr);
-      if (sendQueueHasAny(sd, h)) {
-        const rec = sendQueueEnqueue(sd, h, text);
-        if (rec === null) return 1;
-        lastDeferredRecord = rec;
-        return 4;
-      }
-    }
-  }
-  return orcaPromptSendRaw(h, text, stdin, stderr);
-}
-
 // orca_prompt_send_pane's twin: the dialog guard (3), then ONE `terminal send
 // --text --enter --wait-submit 3` whose envelope is read whatever orca's
 // status - seen 0, anything but blind or blocked 2 - and for blind, while
@@ -3068,10 +2726,8 @@ export function orcaPromptSend(h: string, text: string, stdin: "inherit" | "igno
 // supports - confirmed the same bounded two-retry way the blind path below
 // already is. Any other condition is the SAME refusal as before, nothing
 // typed or pressed. Every non-blocked send path (seen/blind and their own
-// retry loop) is untouched, byte-identical for every harness - orcaPromptSend
-// above is the only caller, and only once its OWN draft gate has already let
-// this text through (or a queued record's redelivery, through flushSendQueue).
-function orcaPromptSendRaw(h: string, text: string, stdin: "inherit" | "ignore", stderr: "inherit" | "ignore"): number {
+// retry loop) is untouched, byte-identical for every harness.
+export function orcaPromptSend(h: string, text: string, stdin: "inherit" | "ignore", stderr: "inherit" | "ignore"): number {
   if (orcaDialog(h)) return 3;
   const out = capturedText(stage(["orca", "terminal", "send", "--terminal", h, "--text", text, "--enter", "--wait-submit", "3", "--json"], stdin, "pipe", "ignore").out);
   const verdict = capturedText(jqOver(["-r", PROMPT_VERDICT], out, "pipe", "ignore").out);

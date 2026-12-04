@@ -1655,8 +1655,6 @@ async function run(args: string[]): Promise<never> {
     const sent = backendSendLinePane(P, kick, { stderr: "inherit" });
     if (sent.exited) process.exit(sent.status);
     if (sent.status === 2) emit('{"event":"note","path":"prompt delivery UNVERIFIED - the backend gave no delivery receipt, so the submit is neither confirmed nor refuted"}');
-    else if (sent.status === 4)
-      fail(`the verification prompt was DEFERRED: a foreign draft occupies the composer of a just-launched pane of '${HARNESS}', nothing was typed - no turn will ever start on this call; REFUSED rather than waited out`);
     else if (sent.status !== 0)
       fail(`the verification prompt was NOT accepted by the pane of '${HARNESS}' (stranded in its composer, or a dialog owns the pane), so no turn will ever start - REFUSED rather than waited out`);
   }

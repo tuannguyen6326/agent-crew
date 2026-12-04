@@ -511,12 +511,7 @@
 // first Enter, the next send-text APPENDED to the stranded line and garbled
 // both into one bad /effort argument): backend_send_line verifies its own
 // submit (Orca's delivery receipt, else the composer-pending check and its
-// bounded retry Enters - contract: ac-backend.sh); a DEFERRED kickoff
-// (a foreign draft occupied the target's composer past its bound,
-// sendLine's own status 3) is kickoffAcked's OWN
-// "deferred" outcome, checked before any retry Enter - never confused with
-// a strand, since a retry here presses a BARE Enter (backendSubmitVerified)
-// that would submit the captain's draft if the composer still held it;
+// bounded retry Enters - contract: ac-backend.sh);
 // when it still reports a strand the text already SITS in the composer, so the
 // retry re-SUBMITS - never re-types - at most 2 more times, AC_SPAWN_SETTLE
 // apart (a booting TUI drops Enter until it is up), then warns LOUDLY naming
@@ -1161,34 +1156,22 @@ function crewLaunchEnv(c: CrewEnv): string {
 
 // --- the kickoff ---------------------------------------------------------------
 
-type KickoffAck = "delivered" | "deferred" | "unverified";
 // Deliver one kickoff line with a positive acknowledgement: a strand leaves
 // the text in the composer, so the bounded retry re-SUBMITS - never re-types -
 // at most twice, a settle apart (errexit asleep: the settle's status is unread).
-// DEFERRED (sendLine's own status 3) is its OWN
-// outcome, checked before any retry: a foreign draft occupies the composer,
-// nothing was typed, and the retry's own bare `--enter` (backendSubmitVerified)
-// would SUBMIT that draft if pressed - the exact harm the gate exists to
-// prevent. Never retried, never confused with a strand.
-async function kickoffAcked(id: string, text: string): Promise<KickoffAck> {
-  const rc = sendLine(id, text);
-  if (rc === 0) return "delivered";
-  if (rc === 3) return "deferred";
+async function kickoffAcked(id: string, text: string): Promise<boolean> {
+  if (sendLine(id, text) === 0) return true;
   for (let t = 0; t < 2; t++) {
     await sleepFor(settle);
-    if (ended(backendSubmitVerified(id, text, { stderr: "inherit" })) === 0) return "delivered";
+    if (ended(backendSubmitVerified(id, text, { stderr: "inherit" })) === 0) return true;
   }
-  return "unverified";
+  return false;
 }
 
 // The DURABLE half of a fail-open delivery: the status line with its own
 // reason (best-effort), and ONE kickoff-unverified wake per spawn.
-// remedy defaults to the strand/unverified advice ("resubmit with --key
-// Enter" is safe there - the pane holds only the agent's own stale render,
-// never a foreign draft); a DEFERRED caller passes its OWN remedy, since
-// --key Enter here would SUBMIT the captain's draft that caused the defer.
-function kickoffUnverified(id: string, what: string, remedy = `resubmit with bin/ac-send.sh ${id} --key Enter if the pane sits idle`): void {
-  statusSoft(id, `warn: kickoff ${what} - delivery unverified; peek (bin/ac-peek.sh ${id}) and ${remedy}`);
+function kickoffUnverified(id: string, what: string): void {
+  statusSoft(id, `warn: kickoff ${what} - delivery unverified; peek (bin/ac-peek.sh ${id}) and resubmit with bin/ac-send.sh ${id} --key Enter if the pane sits idle`);
   if (unverifiedWaked) return;
   unverifiedWaked = true;
   try {
@@ -1279,23 +1262,11 @@ async function deliverKickoff(id: string, h: string, prompt: string): Promise<vo
   }
   await kickoffWaitInputReady(id, h);
   if (ultracode && h === "claude" && (resumeSid !== "" || !isFile(`${configDir()}/launch-claude`))) {
-    const ack = await kickoffAcked(id, "/effort ultracode");
-    if (ack === "deferred") {
-      // Nothing was typed (the draft gate caught it before any keystroke) -
-      // unlike a strand, the composer holds only the captain's own
-      // unrelated draft, never a garbled partial of ours, so it is SAFE to
-      // go on and deliver the actual kickoff below - the pointer kickoff's
-      // own tri-state handling covers a still-foreign draft there the same
-      // way, and leaving the kickoff file/pointer unwritten here would
-      // strand the crewmate despite this warning's own "will redeliver".
-      tell(`WARNING: '/effort ultracode' DEFERRED for ${target(id)} - a foreign draft occupies the composer; nothing was typed, it is durably queued and will be redelivered once the composer clears (the next send to ${id}, or the watcher) - delivering the kickoff pointer below anyway, since nothing was typed\n`);
-      kickoffUnverified(id, "ultracode effort deferred (a foreign draft occupies the composer)", "wait for it to redeliver on its own (the next send, or the watcher) - never --key Enter, which would submit the draft");
-    } else if (ack !== "delivered") {
+    if (!(await kickoffAcked(id, "/effort ultracode"))) {
       tell(`WARNING: '/effort ultracode' NOT acknowledged by ${target(id)} - kickoff prompt WITHHELD (typing it now would append to the stranded line and garble both); peek (bin/ac-peek.sh ${id}), resubmit with bin/ac-send.sh ${id} --key Enter, then deliver the brief prompt via bin/ac-send.sh ${id}\n`);
       return;
-    } else {
-      ee(await sleepFor(ultracodeSettle));
     }
+    ee(await sleepFor(ultracodeSettle));
   }
   // FILE-DELIVERED KICKOFF: the full prompt lands on disk and the pane gets a
   // short pointer - a typed multi-KB prompt lost its head in transit.
@@ -1308,12 +1279,8 @@ async function deliverKickoff(id: string, h: string, prompt: string): Promise<vo
   }
   const pointer = `Read and follow your kickoff order at ${kfile} NOW - it is this session's contract. Start by reading that file in full.`;
   const arrivalStart = Date.now();
-  const pointerAck = await kickoffAcked(id, pointer);
-  if (pointerAck === "delivered") kickoffArrivalCheck(id, h, launchSessionId(launch).out, pointer, arrivalStart);
-  else if (pointerAck === "deferred") {
-    tell(`WARNING: kickoff pointer DEFERRED for ${target(id)} - a foreign draft occupies the composer; nothing was typed (the kickoff itself is durable at ${kfile}), it is durably queued and will be redelivered once the composer clears - never --key Enter (that would submit the draft)\n`);
-    kickoffUnverified(id, "pointer deferred (a foreign draft occupies the composer)", "wait for it to redeliver on its own (the next send, or the watcher) - never --key Enter, which would submit the draft");
-  } else {
+  if (await kickoffAcked(id, pointer)) kickoffArrivalCheck(id, h, launchSessionId(launch).out, pointer, arrivalStart);
+  else {
     tell(`WARNING: kickoff pointer NOT acknowledged by ${target(id)} - it may sit unsubmitted in the composer; peek (bin/ac-peek.sh ${id}), then resubmit manually with bin/ac-send.sh ${id} --key Enter (the kickoff itself is durable at ${kfile})\n`);
     kickoffUnverified(id, "pointer not acknowledged (may sit unsubmitted in the composer)");
   }
