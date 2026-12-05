@@ -200,7 +200,7 @@ The non-claude wirings ship with live probes pending, and `tests/sh/ac-harness-h
 `records/backlog.md` is the fleet-wide task index and `data/<family>/room.md` is one family's narrative; they never merge.
 A story of an epic lives at `data/<epic>/<story>/` (marked `.family`), so `data/<family>/` throughout means the family's dir as `ac_fam_dir` / `famDir` resolve it; the header of `src/brief.ts` owns the layout.
 
-`bin/ac-room.sh` owns rooms: `post`, `show`, `list`, `close`, `open`, `pending`, `handback`, and the gate-receipt verbs `gate-route`, `gate-verify`, `disposition`.
+`bin/ac-room.sh` owns rooms: `post`, `show`, `list`, `close`, `open`, `pending`, `handback`, `standing`, and the gate-receipt verbs `gate-route`, `gate-verify`, `disposition`.
 `post` refuses a malformed `GATE:`/`ASK:`/`DECIDED:` opening (the grammar of `ac_room_marker_malformed`).
 The captain's inbox count is one matcher, `ac_room_pending`, and the HANDBACK state another, `ac_room_handback_families`, both in `bin/ac-wake-lib.sh`; their readers run `src/room.ts`'s copy, which `tests/sh/ac-room.test.sh` holds to them - the digest and the dashboard through `ac-room.sh list`, the turn-end guard in-process.
 

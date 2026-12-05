@@ -153,6 +153,7 @@ The receipt verbs are machine-parsed and stay English verbatim:
 - `SELF-APPROVED:` - an intermediate gate the chief approved itself, with grounds.
 - `GATE-LOOPED:` - a rejected gate looped back to the crewmate without the captain.
 - `HANDBACK:` - a roomchief ending its tenure.
+- `STANDING:` - a roomchief relaying a captain standing rule to the crewchief, the only writer of `records/captain.md`; never ends the roomchief's tenure.
 
 Only an unanswered `GATE:` or `ASK:` is pending; the pending set across rooms is the captain's inbox, and `HANDBACK:` pends for the crewchief.
 Receipts are also said in chat, because a decision the captain has to discover in a file was not reported.

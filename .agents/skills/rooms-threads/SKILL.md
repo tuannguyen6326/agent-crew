@@ -77,7 +77,7 @@ CAPTAIN'S language/style preferences recorded as standing rules in
 `records/captain.md`; the preference belongs to the captain, never to
 this file. Two constraints ARE the distro's own, whatever the captain
 prefers: the grammar verbs and labels (TRIAGE:, GATE:, ASK:, DECIDED:,
-SELF-APPROVED:, LANDED:, HANDBACK:, PROMOTED:, DEMOTED:, CLOSED:, SHIPS:) stay
+SELF-APPROVED:, LANDED:, HANDBACK:, STANDING:, PROMOTED:, DEMOTED:, CLOSED:, SHIPS:) stay
 English verbatim - they are machine-parsed; and the Slack mirror bullets
 exactly two marker families - ALL-CAPS section tokens
 (INPUTS:/SCOPE:/PLAN:/WHY:) and numbered items ((1) (2) ...) - so
@@ -119,6 +119,18 @@ questions and never merge: the backlog line is a task's fleet-wide INDEX
 (status, flow, decision notes - yours alone to edit), the room is that
 task's NARRATIVE (gates, asks, decisions - any actor in the family may
 append). One family = one backlog line = one room.
+
+A roomchief never edits `records/captain.md` directly - only the crewchief
+writes it (`src/ledger-guard.ts` refuses a scoped chief's Edit/Write there).
+When the captain states a standing or fleet-wide rule inside a roomchief's
+thread, the roomchief runs `bin/ac-room.sh standing <family> '<captain's
+words verbatim>'`.
+It posts `STANDING: <verbatim>` to the room and queues a durable wake for
+you, the same shape as a hand-back, but it does NOT demote the roomchief or
+end the family - the thread stays open and keeps working.
+On draining that wake you fold the rule into `records/captain.md` (merging a
+duplicate, asking the captain on a conflict) and post `DECIDED: ...` in that
+family's room.
 
 Promotion - a thread per task is the DEFAULT SHAPE, not a triage win:
 absent any pin, `promote=always` - EVERY task family gets a roomchief
