@@ -950,7 +950,7 @@ fi
 #    before the entry's own lines, and stamps state/.guard-stamp
 printf '1\n' >"$H/home/state/.last-watcher-beat"
 mland nosuch
-assert_eq "$M_RC:$(m_err)" "1:WATCHER-DOWN: crew in flight with no live watcher - arm bin/ac-watch.sh
+assert_eq "$M_RC:$(m_err)" "1:WATCHER-DOWN: crew in flight with no live watcher - on claude the auto-arm hook owns re-arm; without it, or once it says supervision is NOT covered, arm bin/ac-watch.sh
 ERROR: no crewmate meta for nosuch" "9: the guard first"
 [ -e "$H/home/state/.guard-stamp" ] || fail "9: the guard stamped"
 

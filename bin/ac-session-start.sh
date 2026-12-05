@@ -534,11 +534,13 @@ fi
 
 printf -- '-- supervision --\n'
 cat <<'EOF'
-While ANY crewmate is in flight, keep exactly one watcher armed as a
-background task: run `bin/ac-watch.sh` in the background; when it exits it
+On claude the Stop hook owns re-arm while ANY crewmate is in flight;
+without it, or once it says supervision is NOT covered, keep exactly one watcher armed yourself
+as a background task: run `bin/ac-watch.sh` in the background; when it exits it
 prints one reason line (the full set is owned by the header of
 src/watch.ts, which bin/ac-watch.sh starts).
 On wake: run bin/ac-wake-drain.sh, handle each wake (peek, steer, teardown,
-escalate to the captain), then re-arm the watcher. Never end a turn with
-crew in flight and no armed watcher - the Stop hook enforces this.
+escalate to the captain), then re-arm the watcher if it has not already.
+Never end a turn with crew in flight and no armed watcher - the Stop hook
+enforces this.
 EOF

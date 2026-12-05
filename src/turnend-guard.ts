@@ -31,8 +31,11 @@
 // holds the live session lock, and no live watcher beacon exists (absent or
 // older than AC_GUARD_GRACE) - remote orders are wired but nothing is
 // polling, so the lock holder must arm bin/ac-watch.sh (its idle mode keeps
-// the poll slot running) before parking. Without the remote hook an idle
-// fleet may park unwatched.
+// the poll slot running) before parking - on claude the auto-arm hook already
+// owns this (its own SUPERVISION IS OWED condition covers standing remote-poll
+// coverage too), so this is the fallback for a session without it or once it
+// hands back. Without the remote hook AND this fallback an idle fleet may
+// park unwatched.
 //
 // RELATION TO ac-watch-autoarm.sh (the sibling Stop hook, asyncRewake): that
 // one ARMS, this one OBJECTS. They are deliberately not merged and not
@@ -554,7 +557,9 @@ if (queued) {
 
 if (inflight === 0) {
   if (holdsLock && accessOk(`${home}/config/remote-poll`) && stale()) {
-    say("agent-crew: remote orders are wired but nothing is polling - arm bin/ac-watch.sh as a background task (it stays up when idle).\n");
+    say(
+      "agent-crew: remote orders are wired but nothing is polling - on claude the auto-arm hook owns this too; without it, or once it says supervision is NOT covered, arm bin/ac-watch.sh as a background task (it stays up when idle).\n",
+    );
     handbackNote();
     trace("blocked", "standing-coverage", "no", "0");
     process.exit(2);
@@ -567,7 +572,9 @@ if (inflight === 0) {
 }
 
 if (stale()) {
-  say(`agent-crew: ${inflight} crewmate(s) in flight but ${beatNote || `the watcher beacon is stale (${age}s)`}. Arm bin/ac-watch.sh as a background task before ending the turn.\n`);
+  say(
+    `agent-crew: ${inflight} crewmate(s) in flight but ${beatNote || `the watcher beacon is stale (${age}s)`}. On claude the auto-arm hook owns re-arm at this turn's end; without it, or once it says supervision is NOT covered, arm bin/ac-watch.sh as a background task before ending the turn.\n`,
+  );
   handbackNote();
   trace("blocked", "stale-watcher", "no", String(inflight));
   process.exit(2);

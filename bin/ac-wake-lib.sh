@@ -176,7 +176,7 @@ ac_watcher_beat_read() {
     # into a plausible number and print an age from it.
     beat="$(cat "$f" 2>/dev/null || true)"
     case "$beat" in
-      0) note='no beat on record (a watcher stood its beacon down on exit - drain and re-arm)' ;;
+      0) note='no beat on record (a watcher stood its beacon down on exit)' ;;
       ''|0?*|*[!0-9]*) beat=0; note='no beat on record (the beacon is unreadable)' ;;
     esac
   fi

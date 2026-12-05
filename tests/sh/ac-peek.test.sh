@@ -229,7 +229,7 @@ rm -f "$H/stdin.log" "$H/stdin-skip-show"
 # 10. the guard: a stale beat with crew in flight prints WATCHER-DOWN ahead of
 #     the usage line; a guard that is not executable stays silent.
 rm -f "$H/home/state/.last-watcher-beat"
-peek; prefuse "WATCHER-DOWN: crew in flight with no live watcher - arm bin/ac-watch.sh
+peek; prefuse "WATCHER-DOWN: crew in flight with no live watcher - on claude the auto-arm hook owns re-arm; without it, or once it says supervision is NOT covered, arm bin/ac-watch.sh
 $PUSAGE" "10: the guard's block precedes the usage line"
 mkdir -p "$TMP/pshimlab"
 cp -R "$BIN" "$TMP/pshimlab/bin"; ln -s "$ROOT/src" "$TMP/pshimlab/src"

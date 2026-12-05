@@ -147,6 +147,11 @@ assert_contains "$cbuf" "AC_SCOPE=famr" "the roomchief resumes under its own sco
 assert_contains "$cbuf" "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=85" "the resumed roomchief keeps config/compact-pct"
 assert_contains "$cbuf" "claude --permission-mode auto --resume $csid" "the roomchief's session is resumed"
 assert_contains "$cbuf" 'AC_WATCH_ONLY=$(bin/ac-ready.sh watch-set famr)' "the roomchief is told to re-arm its family watcher, which died with the tab"
+# --recover is claude-only (gated above), so the hook resumes with the
+# session and re-arms at the next turn end - the rebind notice must say so,
+# with hand-arm as the fallback (same defect as the charter above).
+assert_contains "$cbuf" "the auto-arm hook re-arms it at your next turn end; hand-arm it yourself only if it has not by then" \
+  "the rebind notice defers to the hook, hand-arm as the fallback"
 assert_contains "$(tail -n 1 "$AC_HOME/state/famr-chief.status")" "recovered:" "the roomchief status log gains a recovered: line"
 
 # --- claude-teams: a claude crewmate launched through `orca claude-teams` ------------
