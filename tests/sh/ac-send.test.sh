@@ -1006,7 +1006,7 @@ rm -f "$H/orca/.unreachable"
 #     run with SIGPIPE's 141; a stdout closed outright ends it 1 after the
 #     delivery.
 rm -f "$H/home/state/.last-watcher-beat"
-srun; assert_eq "$SN_RC:$(serr)" "1:WATCHER-DOWN: crew in flight with no live watcher - arm bin/ac-watch.sh
+srun; assert_eq "$SN_RC:$(serr)" "1:WATCHER-DOWN: crew in flight with no live watcher - on claude the auto-arm hook owns re-arm; without it, or once handed back, arm bin/ac-watch.sh
 $SUSAGE" "11: the guard's block precedes the usage line"
 assert_file "$H/home/state/.guard-stamp" "11: ... and stamps"
 mkdir -p "$TMP/sshimlab"

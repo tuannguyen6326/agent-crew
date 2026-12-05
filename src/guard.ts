@@ -37,8 +37,8 @@
 //    `$(( <clock> - <beat> ))` `[ -gt ]` AC_GUARD_GRACE (unset or empty:
 //    300). <clock> is ac_now's text (nowRaw, src/lib.ts): an exported
 //    non-empty EPOCHSECONDS less trailing LFs (bash 3.2 has no such builtin,
-//    so the variable was the clock - W11, kept), else `date +%s`. Line: `WATCHER-DOWN: crew in flight with no live watcher - arm
-//    bin/ac-watch.sh`; token ` watcher-down`.
+//    so the variable was the clock - W11, kept), else `date +%s`. Line: `WATCHER-DOWN: crew in flight with no live watcher - on claude the auto-arm
+//    hook owns re-arm; without it, or once handed back, arm bin/ac-watch.sh`; token ` watcher-down`.
 // 3. QUEUED WAKES when a store this session drains holds a record (a non-dot
 //    entry `[ -e ]` finds - a subdirectory counts; a dotfile, a dangling link
 //    or a spool that is a plain file do not): a non-empty <scope> asks only
@@ -215,7 +215,7 @@ let sig = "";
 
 try {
   if (await watcherDown(sd, scope)) {
-    warnings += "WATCHER-DOWN: crew in flight with no live watcher - arm bin/ac-watch.sh\n";
+    warnings += "WATCHER-DOWN: crew in flight with no live watcher - on claude the auto-arm hook owns re-arm; without it, or once handed back, arm bin/ac-watch.sh\n";
     sig += " watcher-down";
   }
 } catch (e) {

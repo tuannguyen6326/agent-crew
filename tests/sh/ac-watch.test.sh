@@ -5026,7 +5026,7 @@ assert_contains "$(wsnap)" "orca terminal send --terminal pfamk-chief --text wak
 # watcher's takeover nudge must defer to the hook too, not hand-arm it
 # unconditionally - a roomchief's Stop hook also owns re-arming ITS OWN
 # scoped watcher.
-assert_contains "$(wsnap)" "act on each; the hook re-arms it at your next turn end, so hand-arm bin/ac-watch.sh as a background task only if it has not by then" "row 4: the typed line defers to the roomchief's own hook"
+assert_contains "$(wsnap)" "act on each; on claude the hook re-arms it at your next turn end (hand-arm only if it has not by then), without it hand-arm bin/ac-watch.sh as a background task now" "row 4: the typed line defers to the roomchief's own hook, or hand-arms now on a harness without one"
 wa_at rm -f '$H/home/state/famk-chief.meta' '$H/home/state/famk-t1.meta'
 wa_at put clock "$WA_T\n"
 reset_wa

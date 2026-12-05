@@ -335,7 +335,7 @@ te_room() {  # te_room <home> <family> <entry...> - a room holding these entries
 }
 TE_TS="2027-01-15T08:00:00Z hook=turnend-guard"
 TE_QUEUED="agent-crew: queued wakes are pending. Run bin/ac-wake-drain.sh and handle them before ending the turn."
-TE_ARM="On claude the auto-arm hook owns re-arm at this turn's end; elsewhere, or once it hands back, arm bin/ac-watch.sh as a background task before ending the turn."
+TE_ARM="On claude the auto-arm hook owns re-arm at this turn's end; without it, or once handed back, arm bin/ac-watch.sh as a background task before ending the turn."
 te_handback() { printf 'agent-crew: room(s) in HANDBACK - a roomchief reported back and is still waiting: %s. Demote it' "$1"; }
 
 # 1. idle and parked; the stop_hook_active text; a payload of nothing; a
@@ -456,7 +456,7 @@ printf 'pid=%s\nsince=now\n' "$$" >"$h/state/.session-lock"
 printf '#!/bin/sh\nexit 0\n' >"$h/config/remote-poll"
 chmod +x "$h/config/remote-poll"
 te_verdict 2 "$h" '{}'
-assert_eq "$te_err" "agent-crew: remote orders are wired but nothing is polling - on claude the auto-arm hook owns this too; elsewhere, or once it hands back, arm bin/ac-watch.sh as a background task (it stays up when idle)." "5: the standing-coverage block"
+assert_eq "$te_err" "agent-crew: remote orders are wired but nothing is polling - on claude the auto-arm hook owns this too; without it, or once handed back, arm bin/ac-watch.sh as a background task (it stays up when idle)." "5: the standing-coverage block"
 printf '1800000000\n' >"$h/state/.last-watcher-beat"
 te_verdict 0 "$h" '{}'
 rm -f "$h/state/.last-watcher-beat"
