@@ -791,11 +791,9 @@ done
 assert_contains "$(aa_sent_orca)" "terminal send --terminal termFAC --text wake: auto-arm budget spent with crew still in flight - coverage handed back - run bin/ac-wake-drain.sh" "the budget handback's nudge names its branch"
 # The nudge is a BACKUP channel (asyncRewake already told the stderr reader
 # the hook re-arms on its own): its typed tail must say so too. nudge() fires
-# on every handback reason, routine ones included (this case: budget-spent),
-# and a routine handback re-arms itself - only the "supervision is NOT
-# covered" no-reason-line close does not - so the tail states that general
-# rule rather than "only if it has not by then", which reads as a hand-arm
-# invitation on every routine handback regardless of reason.
+# on every handback reason, routine ones included (this case: budget-spent);
+# only the "supervision is NOT covered" no-reason-line close needs a hand
+# arm, so the tail states that general rule rather than naming this reason.
 assert_contains "$(aa_sent_orca)" "act on each wake; a routine handback already re-arms itself at your next turn end, so hand-arm bin/ac-watch.sh as a background task only if it said supervision is NOT covered" "the nudge's tail defers to the hook on a routine handback, hand-arm only on the NOT-covered close"
 # Valid UTF-8 reaches the chief pane as its bytes: the watcher's reason, and a
 # scope naming its own chief's pane.
