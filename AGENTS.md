@@ -82,8 +82,8 @@ Every task leases one Orca-managed worktree, created and removed through the Orc
 
 ## 7. Supervision protocol
 
-Arm `bin/ac-watch.sh` whenever crew is in flight, as the harness's OWN background task - NEVER `nohup`/`&`/`disown` it inside a tool call, which orphans it so its exit wakes no one (on claude the Stop hook `bin/ac-watch-autoarm.sh` does this for you).
-On any wake: `bin/ac-wake-drain.sh`, act on each wake, then re-arm before the turn ends; an `unobservable` wake is a backend read failure, never a death.
+On claude the Stop hook `bin/ac-watch-autoarm.sh` owns re-arm; elsewhere, or once it hands coverage back, arm `bin/ac-watch.sh` as the harness's OWN background task whenever crew is in flight - NEVER `nohup`/`&`/`disown` it inside a tool call, which orphans it so its exit wakes no one.
+On any wake: `bin/ac-wake-drain.sh`, act on each wake, then re-arm if the hook does not before the turn ends; an `unobservable` wake is a backend read failure, never a death.
 Wake reasons and the full protocol live in the header of `src/watch.ts` (which `bin/ac-watch.sh` starts) and the `task-lifecycle` skill; a `kind=self` meta is excluded from supervision but stays in accounting - every fleet view lists it.
 Stop and PreToolUse hooks back this up: `ac-turnend-guard.sh`, `ac-watch-policy-hook.sh`, `ac-ledger-guard.sh`, `ac-primary-guard.sh`, `ac-delegation-guard.sh`.
 

@@ -163,7 +163,9 @@
 //    strictDecimal-bound the same way as a stamp above - W16) and <age> =
 //    `$(( <clock> - beat ))` `[ -gt ]` AC_GUARD_GRACE (strictDecimal; a
 //    refusal falls back to the documented default 300 - W15) print
-//      WATCHER-DOWN: <n> crewmate(s) in flight but <note | no fresh beat (age <age>s)>. Arm bin/ac-watch.sh as a background task now.
+//      WATCHER-DOWN: <n> crewmate(s) in flight but <note | no fresh beat (age <age>s)>. On claude
+//      the auto-arm hook owns re-arm at this turn's end; elsewhere, or once it hands back, arm
+//      bin/ac-watch.sh as a background task now.
 // 9. THE RIDE-ALONGS, unscoped only, each <started bin>/<entry> (the bin/ of
 //    the root bun was started in - a lab bin/ drives its own siblings):
 //    ac-ready.sh (stderr dropped; failing: `WARN   scheduler unavailable:
@@ -594,7 +596,9 @@ topLevel(() => {
   const grace = BigInt(strictDecimal(process.env.AC_GUARD_GRACE || "300") ?? 300);
   if (age <= grace) return;
   const note = read.slice(sp + 1) || `no fresh beat (age ${age}s)`;
-  out(`WATCHER-DOWN: ${inflight} crewmate(s) in flight but ${note}. Arm bin/ac-watch.sh as a background task now.\n`);
+  out(
+    `WATCHER-DOWN: ${inflight} crewmate(s) in flight but ${note}. On claude the auto-arm hook owns re-arm at this turn's end; elsewhere, or once it hands back, arm bin/ac-watch.sh as a background task now.\n`,
+  );
 });
 
 if (scope === "") {

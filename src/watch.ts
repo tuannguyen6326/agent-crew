@@ -2341,7 +2341,10 @@ async function checkPane(meta: string): Promise<string | null> {
         try {
           backendCall(
             "send_line",
-            [chief, `wake: your scoped watcher for ${fam} is down and wakes may be pending - run bin/ac-wake-drain.sh, act on each, then re-arm bin/ac-watch.sh as your own background task`],
+            [
+              chief,
+              `wake: your scoped watcher for ${fam} is down and wakes may be pending - run bin/ac-wake-drain.sh, act on each; the hook re-arms it at your next turn end, so hand-arm bin/ac-watch.sh as a background task only if it has not by then`,
+            ],
             { stdin: "inherit", stdout: "ignore", stderr: "ignore", subshell: true },
           );
         } catch {}

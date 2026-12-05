@@ -5022,6 +5022,11 @@ wa_at ptail pfamk-chief 'esc to interrupt\n'; wa_at put clock "$((WA_T + 900))\n
 wa_call --once; assert_eq "$(wout)" "report:famk-t1" "row 4: a beacon stale past the grace revokes the skip"
 assert_contains "$(wsnap)" "coverage"$'\t'"famk-chief"$'\t'"scoped coverage down for famk" "row 4: the coverage record"
 assert_contains "$(wsnap)" "orca terminal send --terminal pfamk-chief --text wake: your scoped watcher for famk is down" "row 4: the typed line"
+# Same defect as the hook's own nudge (ac-watch-autoarm.test.sh): the fleet
+# watcher's takeover nudge must defer to the hook too, not hand-arm it
+# unconditionally - a roomchief's Stop hook also owns re-arming ITS OWN
+# scoped watcher.
+assert_contains "$(wsnap)" "act on each; the hook re-arms it at your next turn end, so hand-arm bin/ac-watch.sh as a background task only if it has not by then" "row 4: the typed line defers to the roomchief's own hook"
 wa_at rm -f '$H/home/state/famk-chief.meta' '$H/home/state/famk-t1.meta'
 wa_at put clock "$WA_T\n"
 reset_wa

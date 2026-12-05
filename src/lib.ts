@@ -639,7 +639,7 @@ export function watcherBeatRead(stateDir: string, scope = ""): string {
   try {
     beat = readFileSync(f, "latin1").replace(/\u0000/g, "").replace(/\n+$/, "");
   } catch {}
-  if (beat === "0") return "0 no beat on record (a watcher stood its beacon down on exit - drain and re-arm)";
+  if (beat === "0") return "0 no beat on record (a watcher stood its beacon down on exit)";
   if (!/^[1-9][0-9]*$/.test(beat)) return "0 no beat on record (the beacon is unreadable)";
   return `${beat} `;
 }
