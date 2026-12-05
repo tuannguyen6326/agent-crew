@@ -173,7 +173,7 @@
 // lanes as its OWN children - a lane is a pane-agent PANE turn where the
 // harness has a crewmate arm (ac_harness_pane_arm), else a one-shot. QUOTA
 // PRE-CHECK: a lane with a `fallback` first reads its OWN harness's provider
-// quota (orcaQuotaWarn, src/lib.ts - the same fixed 90% floor, best-effort);
+// quota (orcaQuotaWarn, src/lib.ts - the same fixed 99% floor, best-effort);
 // a clean low reading starts the lane directly on the fallback (still a pane
 // turn where IT has the crewmate arm), with one pre-seeded warning line ahead
 // of its own ndjson stream, and the primary never runs. An unreadable or
@@ -2117,7 +2117,7 @@ fix delta touches.`;
         if (h === "") continue;
         scoutCount++;
         // QUOTA PRE-CHECK: a lane whose own harness reads low on
-        // orcaQuotaWarn's fixed 90% floor starts on its fallback UP FRONT
+        // orcaQuotaWarn's fixed 99% floor starts on its fallback UP FRONT
         // instead of running into the usage-limit stop it would only find
         // out about later. Best-effort, same as orcaQuotaWarn always was: an
         // unreadable or unmetered quota ("") never redirects, and the

@@ -227,7 +227,7 @@ case "$1 $2" in
     # only the QUOTA PRE-CHECK rows below ever set it, naming the harness
     # whose quota should read low.
     if [ -n "${VERIFY_QUOTA_LOW_HARNESS:-}" ]; then
-      printf '{"ok":true,"result":{"rateLimits":{"%s":{"status":"ok","session":{"usedPercent":95,"resetDescription":"later"}}}}}\n' "$VERIFY_QUOTA_LOW_HARNESS"
+      printf '{"ok":true,"result":{"rateLimits":{"%s":{"status":"ok","session":{"usedPercent":99,"resetDescription":"later"}}}}}\n' "$VERIFY_QUOTA_LOW_HARNESS"
       exit 0
     fi
     printf '{"ok":false,"error":{"message":"unhandled: %s"}}\n' "$*"; exit 1 ;;
@@ -3001,7 +3001,7 @@ rm -rf "$AC_HOME/data/$timeout_family"
 rm -f "$AC_HOME/config/crew-dispatch.json"
 
 # --- QUOTA PRE-CHECK: a lane's own quota chooses the fallback up front -----
-# before the primary ever runs, on the SAME fixed 90% floor orcaQuotaWarn
+# before the primary ever runs, on the SAME fixed 99% floor orcaQuotaWarn
 # (src/lib.ts) always used - reused here, not reread.
 quota_family="$scout_family-quota"
 quota_caller="$quota_family-implement"

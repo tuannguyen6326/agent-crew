@@ -2978,14 +2978,14 @@ rm -f "$state/lim.meta" "$state/lim2.meta"
 printf 'window=crew:limq\nbackend=orca\nharness=claude\n' >"$state/limq.meta"
 seed_pane limq pLIMQ tLIMQ
 printf "  \xe2\x8e\xbf  You've hit your weekly limit \xc2\xb7 resets 10pm (Asia/Saigon)\n" >>"$(fake_orca_buf limq)"
-printf '{"ok":true,"result":{"rateLimits":{"claude":{"status":"ok","weekly":{"usedPercent":93,"resetDescription":"Sun 10:00 PM"}}}}}\n' >"$FAKE_ORCA/account-list.json"
+printf '{"ok":true,"result":{"rateLimits":{"claude":{"status":"ok","weekly":{"usedPercent":99,"resetDescription":"Sun 10:00 PM"}}}}}\n' >"$FAKE_ORCA/account-list.json"
 bash "$BIN/ac-watch.sh" --once >/dev/null
 rm -rf "$state"/.wake-spool*
 printf '%s\n' "$(( $(date +%s) - 1000 ))" >"$state/.change-limq"
 printf '\xe2\x9c\xb3 fake\n' >"$FAKE_ORCA/terminals/pLIMQ.title"
 out="$(bash "$BIN/ac-watch.sh" --once)"
 assert_contains "$out" "limited:limq" "a quota-context pane still wakes as limited: - the reason token is unchanged"
-assert_contains "$(fleet_spool)" "claude quota low: weekly 93% used (resets Sun 10:00 PM)" "the quota reading rides the wake's free text"
+assert_contains "$(fleet_spool)" "claude quota low: weekly 99% used (resets Sun 10:00 PM)" "the quota reading rides the wake's free text"
 assert_contains "$(fleet_spool)" "resets 10pm (Asia/Saigon)" "the usage-limit's own reset text is still there too"
 rm -f "$state/limq.meta" "$FAKE_ORCA/account-list.json"
 

@@ -633,7 +633,7 @@
 // best-effort ` - <harness> quota low: ...` suffix off the same `orca
 // account list --json` reading the spawn preflight makes, when that
 // harness's provider (claude, codex, cursor only) has a window at or above
-// 90% used - free text only, never a second reason token. EXPIRED LOGIN is
+// 99% used - free text only, never a second reason token. EXPIRED LOGIN is
 // the same arm's sibling: claude's `<cause> ·
 // Please run /login` / `· Sign in again` / `· Fix external API key` shapes
 // (2.1.293), or on a codex pane its refresh-token and session-expired

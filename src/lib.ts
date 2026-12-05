@@ -3235,7 +3235,7 @@ export function orcaBoardSet(path: string, args: string[]): void {
 // (opencode, pi, a custom template) gets no read at all.
 const QUOTA_PROVIDERS = ["claude", "codex", "cursor"];
 
-// LOW is a fixed 90%-used floor, no config knob. Best-effort: anything
+// LOW is a fixed 99%-used floor, no config knob. Best-effort: anything
 // short of a clean reading - an unmetered harness, a missing or failing
 // orca, an unparseable or non-ok answer, a provider/window absent from
 // rateLimits - reads as "" rather than throw. The caller's own warn() adds
@@ -3257,7 +3257,7 @@ export function orcaQuotaWarn(harness: string): string {
   let best: { window: string; usedPercent: number; resetDescription: string } | null = null;
   for (const window of ["session", "weekly", "monthly", "fableWeekly"] as const) {
     const w = entry[window] as { usedPercent?: unknown; resetDescription?: unknown } | null | undefined;
-    if (!w || typeof w.usedPercent !== "number" || w.usedPercent < 90) continue;
+    if (!w || typeof w.usedPercent !== "number" || w.usedPercent < 99) continue;
     if (best === null || w.usedPercent > best.usedPercent) best = { window, usedPercent: w.usedPercent, resetDescription: typeof w.resetDescription === "string" ? w.resetDescription : "" };
   }
   return best === null ? "" : `${harness} quota low: ${best.window} ${best.usedPercent}% used (resets ${best.resetDescription})`;
