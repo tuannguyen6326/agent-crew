@@ -93,15 +93,15 @@
 // (empty: worktree= is the list), lease_ids, project_dir, lease_base,
 // lease_sha. With worktree_backend=orca the orca worktree leaves leases (the
 // whole list when it is the only one, else its `<wt>:` prefix) and its id
-// slot is popped from
-// lease_ids ONLY when both lists hold as many `:` (a legacy list is one id
-// short and keeps every id). lease_base (spawn.ts: an explicit --base-branch)
-// is absent on every meta that never named one, and lease_sha (spawn.ts: the
-// commit the lease was cut at) on every meta spawned before it was recorded -
-// older tasks read exactly as before. The branch is crew/<family>.
-// AC_BACKEND becomes the meta's backend= (orca without one) for every child
-// and backend call - validated here, by the shared reader (taskBackend), before any archiving
-// or pane step: an explicit backend= this fleet refuses is
+// slot is popped from lease_ids ONLY when both lists hold as many `:` (a
+// legacy list is one id short and keeps every id). lease_base (spawn.ts: an
+// explicit --base-branch) is absent on every meta that never named one, and
+// lease_sha (spawn.ts: the commit the lease was cut at) on every meta spawned
+// before it was recorded - older tasks read exactly as before. The branch is
+// crew/<family>. AC_BACKEND becomes the meta's backend= (orca without one)
+// for every child and backend call - validated here, by the shared reader
+// (taskBackend), before any archiving or pane step: an explicit backend= this
+// fleet refuses is
 // the same named error as the preamble's own ladder, nothing moved or
 // killed. stdin is never read. Every ERROR is on stderr, exit 1; every WARN
 // is on stderr.
@@ -211,8 +211,9 @@
 //   refs/heads/<branch> in project_dir, else in the worktree (git's own
 //   stderr passes). An UNTOUCHED LEASE passes the scout and ship branch
 //   proofs before "Landed" is asked: a recorded lease_sha the branch head
-//   EQUALS (never an ancestor of it) with a clean worktree. "Landed", in
-//   order: pr_merged=1 with no pr_merged_head, or a head it contains;
+//   EQUALS (never an ancestor of it) that a ref other than <branch> (local or
+//   any remote's) still contains; the dirty refusals around it stand. "Landed",
+//   in order: pr_merged=1 with no pr_merged_head, or a head it contains;
 //   --pr-ready: a head past a recorded pr_head prints `--pr-ready refused:
 //   HEAD <12> is newer than the recorded PR head (<pr_head>) - the captain
 //   accepted the PR, not commits past it. Push and re-record
@@ -316,9 +317,10 @@
 //    instead, never when it carries a commit the base does not, and never when
 //    the base IS the family's own branch (isAncestor(x,x) is always true, which
 //    would -D a live sibling's unlanded work); under that same no-fence
-//    condition, a branch whose head EQUALS the recorded lease_sha. A fence
-//    ledger it cannot read is `WARN: cannot read the ledger to resolve the
-//    epic-branch fence for <id> - <branch> is deleted only if -d proves it merged` (true even with a
+//    condition, an UNTOUCHED LEASE as THE GATE reads it, forced or not - the
+//    worktree's dirt never lives on the branch. A fence ledger it cannot read
+//    is `WARN: cannot read the ledger to resolve the epic-branch fence for
+//    <id> - <branch> is deleted only if -d proves it merged` (true even with a
 //    recorded lease_base). A refusal is `WARN: kept <branch> in <project_dir>:
 //    <git's whole text> - reclaim: <git branch -D <branch> | free it from that
 //    worktree, then git branch -D <branch>>`, the second while `worktree list
@@ -879,7 +881,13 @@ async function main(): Promise<void> {
     return epicBranchContains(projectDir, head) || remoteBranchContains(projectDir, head);
   };
 
-  const untouchedLease = (head: string): boolean => leaseSha !== "" && head === leaseSha && dirtyOf(worktree) === "";
+  // Another ref must still hold the cut: a lease cut from <branch> itself is
+  // a sibling's unlanded commit, and one whose base is gone lives only here.
+  const leaseCutHeldElsewhere = (): boolean => {
+    const refs = git(projectDir, ["for-each-ref", "--contains", leaseSha, "--format=%(refname)"], { out: "pipe", err: "ignore" }).out.toString("latin1").split("\n");
+    return refs.some((r) => r !== "" && r !== `refs/heads/${branch}` && !(r.startsWith("refs/remotes/") && r.split("/").slice(3).join("/") === branch));
+  };
+  const untouchedLease = (head: string): boolean => leaseSha !== "" && head === leaseSha && leaseCutHeldElsewhere();
 
   const worktreeHeadUnlanded = (covering = ""): string | null => {
     if (!isDir(worktree)) return null;
@@ -1419,7 +1427,7 @@ async function main(): Promise<void> {
       // true - without this guard that would -D the WHOLE family branch,
       // including every commit a sibling has not landed yet.
       if (flag === "-d" && e.rc === 1 && leaseBase !== "" && leaseBase !== branch && (isAncestor(projectDir, `refs/heads/${branch}`, `refs/heads/${leaseBase}`) || isAncestor(projectDir, `refs/heads/${branch}`, `refs/remotes/origin/${leaseBase}`))) flag = "-D";
-      if (flag === "-d" && e.rc === 1 && leaseSha !== "" && crewBranchHead() === leaseSha) flag = "-D";
+      if (flag === "-d" && e.rc === 1 && untouchedLease(crewBranchHead())) flag = "-D";
       const del = run(["/bin/sh", "-c", 'exec "$0" "$@" 2>&1', "git", "-C", u8(projectDir), "branch", flag, u8(branch)], { out: "pipe" });
       if (del.status !== 0) {
         const held = git(projectDir, ["worktree", "list", "--porcelain"], { out: "pipe" }).out.toString("latin1").split("\n").includes(`branch refs/heads/${branch}`);

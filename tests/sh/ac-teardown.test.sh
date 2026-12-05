@@ -415,6 +415,25 @@ xdo x2ud
 xrefuse "worktree is dirty: uncommitted changes that crew/t does not hold; commit them or --force to discard
 untracked only, no tracked edits: u.txt
 ERROR: refusing teardown of t (unlanded work); land it or pass --force to discard" t
+# The cut commit must stay held by another ref: a lease cut from the family's
+# OWN branch (a sibling's unlanded commit) or from a base deleted since proves
+# nothing, gated or forced.
+x2us() { x2; git -C "$H/$XS" checkout -q -b crew/t; xcommit "$XS" sib.txt; printf 'lease_sha=%s\n' "$(git -C "$H/$XS" rev-parse crew/t)" >>"$H/home/state/t.meta"; }
+xdo x2us
+xrefuse "branch crew/t ($(git -C "$XH/$XS" rev-parse crew/t | cut -c1-12)) is not landed: not in main (local or origin), no containing remote branch, no merged PR
+ERROR: refusing teardown of t (unlanded work); land it or pass --force to discard" t
+x2usr() { x2us; xorigin r; git -C "$H/r" push -q origin crew/t 2>/dev/null; git -C "$H/r" fetch -q origin; }
+xdo x2usr
+xrefuse "branch crew/t ($(git -C "$XH/$XS" rev-parse crew/t | cut -c1-12)) is not landed: not in main (local or origin), no containing remote branch, no merged PR
+ERROR: refusing teardown of t (unlanded work); land it or pass --force to discard" t
+x2usf() { x2us; git -C "$H/$XS" checkout -q --detach; }
+xdo x2usf
+xrun t --force
+assert_contains "$(xerr)" "WARN: kept crew/t in @H/r: " "2 (UNTOUCHED LEASE): a forced teardown keeps a branch whose lease_sha no other ref holds"
+x2ug() { x2u; git -C "$H/r" branch -q -D docs; }
+xdo x2ug
+xrefuse "branch crew/t ($(git -C "$XH/$XS" rev-parse crew/t | cut -c1-12)) is not landed: not in main (local or origin), no containing remote branch, no merged PR
+ERROR: refusing teardown of t (unlanded work); land it or pass --force to discard" t
 x2uo() { x2u; sed -i '' '/^lease_sha=/d' "$H/home/state/t.meta"; }
 xdo x2uo
 xrefuse "branch crew/t ($(git -C "$XH/r" rev-parse docs | cut -c1-12)) is not landed: not in main (local or origin), no containing remote branch, no merged PR
@@ -474,7 +493,8 @@ xrefuse "scout created crew/s4 with unlanded work; promote it (ac-promote.sh s4)
 ERROR: refusing teardown of s4 (unlanded work); land it or pass --force to discard" s4
 x3ld() { x3l; printf 'x\n' >"$H/$XS/u.txt"; }
 xdo x3ld
-xrefuse "scout created crew/s4 with unlanded work; promote it (ac-promote.sh s4) or --force to discard
+xrefuse "worktree is dirty: uncommitted changes that crew/s4 does not hold; commit them or --force to discard
+untracked only, no tracked edits: u.txt
 ERROR: refusing teardown of s4 (unlanded work); land it or pass --force to discard" s4
 # An ambiguous task dir refuses; W21's second, generic line is left unasserted.
 x3a() { x3 h1; xput home/data/h1/brief.md 'b'; xput home/data/h1/implement/brief.md 'b'; xput home/data/h1/report.md 'r'; }

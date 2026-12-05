@@ -95,7 +95,7 @@ It is regenerated after every slot mutation; never hand-edit it.
 - copies the primary checkout's `node_modules` into the worktree (a clone where the filesystem supports it, never a symlink) when setup did not produce one.
 
 `ac-spawn.sh` records the commit the lease was cut at, read before the crew-branch switch, as `lease_sha=` in the task meta.
-`ac-teardown.sh` accepts a crew branch whose head still EQUALS that commit, with a clean worktree, as holding nothing unlanded and drops it, even when the commit lives only on a local, never-pushed branch; one commit past it keeps the refusal.
+`ac-teardown.sh` accepts a crew branch whose head still EQUALS that commit as holding nothing unlanded, and drops it, as long as another ref (a local, never-pushed branch counts) still contains the commit; one commit past it, or a cut only the crew branch itself holds, keeps the refusal, and a dirty worktree is refused as before.
 
 `orca_worktree_release <path>` removes the worktree through the Orca CLI at teardown; unlike a pool slot, nothing is kept.
 
