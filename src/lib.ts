@@ -4056,8 +4056,10 @@ export function startupDialogs(answer: (h: string) => Ended, send: (h: string, k
 }
 
 // orca_worktree_lease's twin as `$(...)` ran it (errexit asleep): the path of
-// an Orca-managed worktree on crew/<family> as the answer, status 0; 1 for a
-// lease that failed, 2 for the epic-branch fence's refusal (WARNed, nothing
+// an Orca-managed worktree on crew/<family> as the answer, status 0, with sha
+// the commit Orca cut it at - read BEFORE the switch, so an adopted existing
+// crew branch's own commits never pass for the cut (empty when unreadable);
+// 1 for a lease that failed, 2 for the epic-branch fence's refusal (WARNed, nothing
 // created). The fence (epicBaseFor): an unreadable ledger, an <override>
 // naming another branch, or its integration ref missing - after a best-effort
 // fetch when origin exists - refuses; else that branch is the override. The
@@ -4068,7 +4070,7 @@ export function startupDialogs(answer: (h: string) => Ended, send: (h: string, k
 // named); the crew branch is switched to or created - a refused switch
 // releases the worktree, status 1 - the CLI's own branch deleted, and the
 // primary's node_modules carried (cp -Rc, else -R, else WARNed).
-export function orcaWorktreeLease(id: string, repo: string, override = ""): { status: number; out: string } {
+export function orcaWorktreeLease(id: string, repo: string, override = ""): { status: number; out: string; sha?: string } {
   const rname = basename(repo);
   const quiet: [Stdio, "ignore"] = ["ignore", "ignore"];
   const git = (args: string[], out: Stdio = "ignore", err: "inherit" | "ignore" = "ignore"): { status: number; out: Buffer } => stage(["git", "-C", repo, ...args], "inherit", out, err);
@@ -4117,6 +4119,8 @@ export function orcaWorktreeLease(id: string, repo: string, override = ""): { st
   const obranch = field(".result.worktree.branch // empty").replace(/^refs\/heads\//, "");
   const cb = crewBranch(id);
   const inWt = (args: string[], err: "inherit" | "ignore" = "ignore"): number => stage(["git", "-C", path, ...args], "inherit", "ignore", err).status;
+  const cut = stage(["git", "-C", path, "rev-parse", "--verify", "--quiet", "HEAD"], "inherit", "pipe", "ignore");
+  const sha = cut.status === 0 ? capturedText(cut.out) : "";
   const switched = inWt(["show-ref", "--verify", "-q", `refs/heads/${cb}`], "inherit") === 0 ? inWt(["switch", cb]) : inWt(["switch", "-c", cb]);
   if (switched !== 0) {
     orcaWorktreeRelease(path);
@@ -4127,7 +4131,7 @@ export function orcaWorktreeLease(id: string, repo: string, override = ""): { st
     const cp = (flag: string): number => stage(["cp", flag, `${repo}/node_modules`, `${path}/node_modules`], "inherit", "ignore", "ignore").status;
     if (cp("-Rc") !== 0 && cp("-R") !== 0) warn(`node_modules carry failed for ${id} - crewmate installs fresh`);
   }
-  return { status: 0, out: path };
+  return { status: 0, out: path, sha };
 }
 
 // --- partials twins ---

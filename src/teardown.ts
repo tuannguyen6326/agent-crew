@@ -90,15 +90,17 @@
 // entered physically and state/ minted. No regular file state/<id>.meta is
 // `ERROR: no crewmate meta for <id>`; an unreadable one is `WARN: cannot read
 // meta file <meta>`, exit 1. Read: kind, worktree, worktree_backend, leases
-// (empty: worktree= is the list), lease_ids, project_dir, lease_base. With
-// worktree_backend=orca the orca worktree leaves leases (the whole list when
-// it is the only one, else its `<wt>:` prefix) and its id slot is popped from
+// (empty: worktree= is the list), lease_ids, project_dir, lease_base,
+// lease_sha. With worktree_backend=orca the orca worktree leaves leases (the
+// whole list when it is the only one, else its `<wt>:` prefix) and its id
+// slot is popped from
 // lease_ids ONLY when both lists hold as many `:` (a legacy list is one id
 // short and keeps every id). lease_base (spawn.ts: an explicit --base-branch)
-// is absent on every meta that never named one - older tasks
-// read exactly as before. The branch is crew/<family>. AC_BACKEND becomes
-// the meta's backend= (orca without one) for every child and backend call -
-// validated here, by the shared reader (taskBackend), before any archiving
+// is absent on every meta that never named one, and lease_sha (spawn.ts: the
+// commit the lease was cut at) on every meta spawned before it was recorded -
+// older tasks read exactly as before. The branch is crew/<family>.
+// AC_BACKEND becomes the meta's backend= (orca without one) for every child
+// and backend call - validated here, by the shared reader (taskBackend), before any archiving
 // or pane step: an explicit backend= this fleet refuses is
 // the same named error as the preamble's own ladder, nothing moved or
 // killed. stdin is never read. Every ERROR is on stderr, exit 1; every WARN
@@ -207,7 +209,9 @@
 //   is all `??` lines adds `untracked only, no tracked edits: <path>, ...`,
 //   at most ten paths then ` (+<n> more)`. The branch head is
 //   refs/heads/<branch> in project_dir, else in the worktree (git's own
-//   stderr passes). "Landed", in
+//   stderr passes). An UNTOUCHED LEASE passes the scout and ship branch
+//   proofs before "Landed" is asked: a recorded lease_sha the branch head
+//   EQUALS (never an ancestor of it) with a clean worktree. "Landed", in
 //   order: pr_merged=1 with no pr_merged_head, or a head it contains;
 //   --pr-ready: a head past a recorded pr_head prints `--pr-ready refused:
 //   HEAD <12> is newer than the recorded PR head (<pr_head>) - the captain
@@ -311,9 +315,10 @@
 //    from a base the primary's own HEAD never covers is proven merged there
 //    instead, never when it carries a commit the base does not, and never when
 //    the base IS the family's own branch (isAncestor(x,x) is always true, which
-//    would -D a live sibling's unlanded work). A fence ledger it cannot read is
-//    `WARN: cannot read the ledger to resolve the epic-branch fence for <id> -
-//    <branch> is deleted only if -d proves it merged` (true even with a
+//    would -D a live sibling's unlanded work); under that same no-fence
+//    condition, a branch whose head EQUALS the recorded lease_sha. A fence
+//    ledger it cannot read is `WARN: cannot read the ledger to resolve the
+//    epic-branch fence for <id> - <branch> is deleted only if -d proves it merged` (true even with a
 //    recorded lease_base). A refusal is `WARN: kept <branch> in <project_dir>:
 //    <git's whole text> - reclaim: <git branch -D <branch> | free it from that
 //    worktree, then git branch -D <branch>>`, the second while `worktree list
@@ -810,6 +815,7 @@ async function main(): Promise<void> {
   }
   const projectDir = pget("project_dir");
   const leaseBase = pget("lease_base");
+  const leaseSha = pget("lease_sha");
   const branch = b8(crewBranch(u8(id)));
   process.env.AC_BACKEND = u8(cutNul(taskBackend(u8(id))));
 
@@ -872,6 +878,8 @@ async function main(): Promise<void> {
     for (const ref of [b8(defaultBranch(u8(projectDir), true)), b8(defaultRef(u8(projectDir), true))]) if (isAncestor(projectDir, head, ref)) return true;
     return epicBranchContains(projectDir, head) || remoteBranchContains(projectDir, head);
   };
+
+  const untouchedLease = (head: string): boolean => leaseSha !== "" && head === leaseSha && dirtyOf(worktree) === "";
 
   const worktreeHeadUnlanded = (covering = ""): string | null => {
     if (!isDir(worktree)) return null;
@@ -1014,7 +1022,7 @@ async function main(): Promise<void> {
         return false;
       }
       const shead = crewBranchHead();
-      if (shead !== "" && !headLanded(shead)) {
+      if (shead !== "" && !untouchedLease(shead) && !headLanded(shead)) {
         raw(`scout created ${branch} with unlanded work; promote it (ac-promote.sh ${id}) or --force to discard`);
         return false;
       }
@@ -1056,7 +1064,7 @@ async function main(): Promise<void> {
       dirty(`worktree is dirty: uncommitted changes that ${branch} does not hold; commit them or --force to discard`, wd);
       return false;
     }
-    if (!headLanded(head)) {
+    if (!untouchedLease(head) && !headLanded(head)) {
       raw(`branch ${branch} (${short(head)}) is not landed: not in ${b8(defaultBranch(u8(projectDir), true))} (local or origin), no containing remote branch, no merged PR`);
       return false;
     }
@@ -1411,6 +1419,7 @@ async function main(): Promise<void> {
       // true - without this guard that would -D the WHOLE family branch,
       // including every commit a sibling has not landed yet.
       if (flag === "-d" && e.rc === 1 && leaseBase !== "" && leaseBase !== branch && (isAncestor(projectDir, `refs/heads/${branch}`, `refs/heads/${leaseBase}`) || isAncestor(projectDir, `refs/heads/${branch}`, `refs/remotes/origin/${leaseBase}`))) flag = "-D";
+      if (flag === "-d" && e.rc === 1 && leaseSha !== "" && crewBranchHead() === leaseSha) flag = "-D";
       const del = run(["/bin/sh", "-c", 'exec "$0" "$@" 2>&1', "git", "-C", u8(projectDir), "branch", flag, u8(branch)], { out: "pipe" });
       if (del.status !== 0) {
         const held = git(projectDir, ["worktree", "list", "--porcelain"], { out: "pipe" }).out.toString("latin1").split("\n").includes(`branch refs/heads/${branch}`);

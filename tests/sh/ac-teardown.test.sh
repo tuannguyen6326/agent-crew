@@ -391,6 +391,34 @@ xdo x2nb
 xrun t
 assert_eq "$XRC:$(xout)" "1:" "2: a worktree git cannot read is refused with a branch head too"
 assert_contains "$(xerr)" "worktree @H/$XS cannot be read by git, so its contents cannot be checked; repair it or --force to discard" "2: ...naming it"
+# UNTOUCHED LEASE: a lease cut from a branch that lives only in the primary
+# (never pushed, not the default branch), with the primary since moved back to
+# main. A head EQUAL to the recorded lease_sha on a clean tree lands and its
+# branch drops; one commit past it, a dirty tree at it, or a meta that never
+# recorded one keeps today's refusal.
+xlocal() { git -C "$H/r" checkout -q -b docs; xcommit r docs.txt; git -C "$H/r" checkout -q main; }
+x2u() { xseed; xrepo r; xlocal; xlease r t; xtab t 1; git -C "$H/$XS" checkout -q -b crew/t docs; printf 'lease_sha=%s\n' "$(git -C "$H/r" rev-parse docs)" >>"$H/home/state/t.meta"; }
+xdo x2u
+xrun t
+assert_eq "$XRC:$(xout)" "0:teardown t complete" "2 (UNTOUCHED LEASE): a 0-commit clean lease from a local-only base lands"
+assert_eq "$(git -C "$XH/r" branch --list crew/t)" "" "2 (UNTOUCHED LEASE): ...and its branch is dropped although -d cannot prove it merged"
+x2u1() { x2u; xcommit "$XS" work.txt; }
+xdo x2u1
+xrefuse "branch crew/t ($(git -C "$XH/$XS" rev-parse crew/t | cut -c1-12)) is not landed: not in main (local or origin), no containing remote branch, no merged PR
+ERROR: refusing teardown of t (unlanded work); land it or pass --force to discard" t
+x2u1f() { x2u1; git -C "$H/$XS" checkout -q --detach; }
+xdo x2u1f
+xrun t --force
+assert_contains "$(xerr)" "WARN: kept crew/t in @H/r: " "2 (UNTOUCHED LEASE): a forced teardown still keeps a branch one commit past lease_sha"
+x2ud() { x2u; printf 'x\n' >"$H/$XS/u.txt"; }
+xdo x2ud
+xrefuse "worktree is dirty: uncommitted changes that crew/t does not hold; commit them or --force to discard
+untracked only, no tracked edits: u.txt
+ERROR: refusing teardown of t (unlanded work); land it or pass --force to discard" t
+x2uo() { x2u; sed -i '' '/^lease_sha=/d' "$H/home/state/t.meta"; }
+xdo x2uo
+xrefuse "branch crew/t ($(git -C "$XH/r" rev-parse docs | cut -c1-12)) is not landed: not in main (local or origin), no containing remote branch, no merged PR
+ERROR: refusing teardown of t (unlanded work); land it or pass --force to discard" t
 
 # 3. scouts: the report missing (flat, nested, merged design) and present at
 #    each of those; an unlanded crew branch; dirty; HEAD past the branch.
@@ -436,6 +464,18 @@ x3p() { x3u; git -C "$H/r" merge -q --ff-only crew/s2; git -C "$H/$XS" checkout 
 xdo x3p
 xrefuse "worktree HEAD $(git -C "$XH/$XS" rev-parse HEAD | cut -c1-12) holds commits nothing landed contains; put them on crew/s2 and promote it (ac-promote.sh s2), or --force to discard
 ERROR: refusing teardown of s2 (unlanded work); land it or pass --force to discard" s2
+x3l() { x3 s4; xput home/data/s4/report.md 'r'; xlocal; git -C "$H/$XS" checkout -q -b crew/s4 docs; printf 'lease_sha=%s\n' "$(git -C "$H/r" rev-parse docs)" >>"$H/home/state/s4.meta"; }
+xdo x3l
+xrun s4
+assert_eq "$XRC:$(xout)" "0:teardown s4 complete" "3 (UNTOUCHED LEASE): a scout's 0-commit clean lease from a local-only base lands"
+x3l1() { x3l; xcommit "$XS" w.txt; }
+xdo x3l1
+xrefuse "scout created crew/s4 with unlanded work; promote it (ac-promote.sh s4) or --force to discard
+ERROR: refusing teardown of s4 (unlanded work); land it or pass --force to discard" s4
+x3ld() { x3l; printf 'x\n' >"$H/$XS/u.txt"; }
+xdo x3ld
+xrefuse "scout created crew/s4 with unlanded work; promote it (ac-promote.sh s4) or --force to discard
+ERROR: refusing teardown of s4 (unlanded work); land it or pass --force to discard" s4
 # An ambiguous task dir refuses; W21's second, generic line is left unasserted.
 x3a() { x3 h1; xput home/data/h1/brief.md 'b'; xput home/data/h1/implement/brief.md 'b'; xput home/data/h1/report.md 'r'; }
 xdo x3a
