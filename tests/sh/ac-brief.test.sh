@@ -55,6 +55,13 @@ assert_contains "$(cat "$brief")" "Only when no applicable plugin exists, manual
   "manual full-diff review is the fallback"
 assert_contains "$(cat "$brief")" "Do not run a second manual full-diff review after the plugin" \
   "self-review does not duplicate plugin work"
+# A plugin target of a bare base sha is read as the one commit to review (the
+# built-in /code-review's own argument meaning), not a diff - the self-review
+# line must name the branch against its merge-base, never a bare sha.
+assert_contains "$(cat "$brief")" "against its merge-base with the target base" \
+  "self-review names the branch-against-merge-base review target"
+assert_contains "$(cat "$brief")" "never a bare base sha" \
+  "self-review forbids a bare base sha as the review target"
 assert_contains "$(cat "$brief")" "run-suite.sh" "execution brief names the full suite"
 assert_contains "$(cat "$brief")" "per-change" \
   "execution brief marks the full suite as never the per-change verify"
@@ -103,6 +110,14 @@ assert_contains "$(cat "$brief")" "git reset --hard" \
 # `git worktree remove --force` or prune bypasses every lease guard the pool has.
 assert_contains "$(cat "$brief")" "Never administer the worktree pool" \
   "execution brief forbids administering the pool"
+# Harness memory (e.g. a Claude Code auto-memory directory) is not a fleet
+# channel: a repo fact has its own sanctioned write (record:), a lesson its
+# own sink (report.md's ## Lessons) - a crewmate that writes harness memory
+# instead loses the fact when the session ends.
+assert_contains "$(cat "$brief")" "never writes its harness's own memory" \
+  "execution brief forbids writing harness memory as a fleet channel"
+assert_contains "$(cat "$brief")" "not a fleet channel" \
+  "execution brief states harness memory is not a fleet channel"
 assert_contains "$(cat "$brief")" "Captain: captain" "captain defaults to the role word"
 assert_fails "$BIN/ac-brief.sh" task-1 myproj
 
@@ -173,6 +188,10 @@ scout="$AC_HOME/data/scout-1/brief.md"
 assert_contains "$(cat "$scout")" "report.md" "scout brief demands a report"
 assert_contains "$(cat "$scout")" "NEVER open a PR" "scout brief forbids PRs"
 assert_contains "$(cat "$scout")" "Never administer the worktree pool" "scout brief forbids administering the pool"
+assert_contains "$(cat "$scout")" "never writes its harness's own memory" \
+  "scout brief forbids writing harness memory as a fleet channel too"
+assert_contains "$(cat "$scout")" "not a fleet channel" \
+  "scout brief states harness memory is not a fleet channel too"
 
 # Completion discipline: every brief teaches BOTH channels - the printed marker
 # line (the watcher's backup) and the push that wakes the chief now. The push

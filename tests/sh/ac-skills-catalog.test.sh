@@ -205,6 +205,16 @@ for rel in "${skills[@]}"; do
 done
 [ "$found_debrief" = 1 ] || fail "catalog scan did not reach the real .agents/skills (debrief missing)"
 
+# --- Supervision prose: a usage percentage never gates work, beside limited: -
+# A chief sees a percentage on many surfaces (a status line, a usage banner, a
+# spawn warning) but only the limited: wake itself is a stop; the Supervision
+# section states that distinction next to the limited: wake entry.
+tl_skill="$ROOT/.agents/skills/task-lifecycle/SKILL.md"
+assert_contains "$(cat "$tl_skill")" "limited:" \
+  "task-lifecycle Supervision still names the limited: wake"
+assert_contains "$(cat "$tl_skill")" "never a reason to hold, serialize, throttle or ask the captain" \
+  "task-lifecycle Supervision states a usage percentage never gates work"
+
 # --- Listing budget: the catalog's descriptions fit Claude Code's listing -----
 # Claude Code lists every skill name but keeps descriptions only within a
 # character budget of 1% of the context window, dropping the least-invoked

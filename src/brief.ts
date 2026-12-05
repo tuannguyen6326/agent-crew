@@ -797,7 +797,8 @@ resets from a REF. Leave the edit where it is; the captain owns that tree.`;
 a slot (\`git worktree add|remove|prune\`, \`bin/ac-tree.sh\`), and never write into
 a sibling slot. Verifier and qa checkouts come only through \`bin/ac-verify.sh\` /
 \`bin/ac-qa.sh\`; needing any other checkout is a \`blocked:\` line saying why.
-Keep proof and scratch output (logs, evidence, screenshots, notes) under \`${taskDir}/\` or a temp dir, never inside the worktree, and leave the worktree clean before \`done:\`.`;
+Keep proof and scratch output (logs, evidence, screenshots, notes) under \`${taskDir}/\` or a temp dir, never inside the worktree, and leave the worktree clean before \`done:\`.
+A crewmate never writes its harness's own memory (e.g. a Claude Code auto-memory directory) - it is not a fleet channel: a verified repo fact goes through the brief's \`record:\` command, a lesson into \`report.md\`'s \`## Lessons\`.`;
 
   // Baked as RUNNABLE lines carrying --home: the crewmate's pane has no
   // AC_HOME, so its own ac-know.sh would resolve - and write - another record.
@@ -1201,7 +1202,7 @@ resets from a REF. Leave the edit where it is; the captain owns that tree.
 IMPLEMENT with TDD: add a failing regression test, make the smallest code change,
 run focused checks, then use exactly one implementer self-review path.
 Prefer an applicable code-review plugin, with project-provided plugins first, and
-give the selected plugin the full current diff.
+give the selected plugin \`${branch}\` against its merge-base with the target base (or \`<merge-base>..HEAD\`), never a bare base sha - a review plugin reads a bare sha as the one commit to review.
 Only when no applicable plugin exists, manually self-review the full diff.
 Do not run a second manual full-diff review after the plugin.
 Repair its findings, rerun affected focused checks, then commit.
