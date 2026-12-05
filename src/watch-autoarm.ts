@@ -147,9 +147,10 @@
 // unreadable one warned (`WARN: cannot read meta file <path>`) and counted.
 //
 // THE NUDGE. A SCOPED handback (exit 2) first types `wake: <reason> - run
-// bin/ac-wake-drain.sh, act on each wake; the hook re-arms at your next turn
-// end, so hand-arm bin/ac-watch.sh as a background task only if it has not by
-// then` into its own chief pane, <scope>-chief through the
+// bin/ac-wake-drain.sh, act on each wake; a routine handback already re-arms
+// itself at your next turn end, so hand-arm bin/ac-watch.sh as a background
+// task only if it said supervision is NOT covered` into its own chief pane,
+// <scope>-chief through the
 // backend its meta names (orca without one), stdout and stderr dropped, its
 // failure ignored. asyncRewake delivery is a harness contract (measured on
 // Claude Code 2.1.220; hosts move on): when the rewake is swallowed the chief
@@ -533,7 +534,7 @@ function nudge(why: string): void {
       [
         `${scope}-chief`,
         Buffer.from(
-          `wake: ${why} - run bin/ac-wake-drain.sh, act on each wake; the hook re-arms at your next turn end, so hand-arm bin/ac-watch.sh as a background task only if it has not by then`,
+          `wake: ${why} - run bin/ac-wake-drain.sh, act on each wake; a routine handback already re-arms itself at your next turn end, so hand-arm bin/ac-watch.sh as a background task only if it said supervision is NOT covered`,
           "latin1",
         ).toString("utf8"),
       ],

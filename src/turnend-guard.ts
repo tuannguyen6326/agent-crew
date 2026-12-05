@@ -558,7 +558,7 @@ if (queued) {
 if (inflight === 0) {
   if (holdsLock && accessOk(`${home}/config/remote-poll`) && stale()) {
     say(
-      "agent-crew: remote orders are wired but nothing is polling - on claude the auto-arm hook owns this too; without it, or once handed back, arm bin/ac-watch.sh as a background task (it stays up when idle).\n",
+      "agent-crew: remote orders are wired but nothing is polling - on claude the auto-arm hook owns this too; without it, or once it says supervision is NOT covered, arm bin/ac-watch.sh as a background task (it stays up when idle).\n",
     );
     handbackNote();
     trace("blocked", "standing-coverage", "no", "0");
@@ -573,7 +573,7 @@ if (inflight === 0) {
 
 if (stale()) {
   say(
-    `agent-crew: ${inflight} crewmate(s) in flight but ${beatNote || `the watcher beacon is stale (${age}s)`}. On claude the auto-arm hook owns re-arm at this turn's end; without it, or once handed back, arm bin/ac-watch.sh as a background task before ending the turn.\n`,
+    `agent-crew: ${inflight} crewmate(s) in flight but ${beatNote || `the watcher beacon is stale (${age}s)`}. On claude the auto-arm hook owns re-arm at this turn's end; without it, or once it says supervision is NOT covered, arm bin/ac-watch.sh as a background task before ending the turn.\n`,
   );
   handbackNote();
   trace("blocked", "stale-watcher", "no", String(inflight));

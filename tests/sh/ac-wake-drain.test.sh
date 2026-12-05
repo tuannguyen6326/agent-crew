@@ -1431,7 +1431,7 @@ fresh
 m t1 'kind=x\n'; m v1 'kind=verify-x\n'; m s1 'kind=self\n'; chief cf; mkdir -p "$H/home/state/d.meta"
 beat "$((WT - 1000))"
 wd
-assert_contains "$(wout)" "WATCHER-DOWN: 3 crewmate(s) in flight but no fresh beat (age 1000s). On claude the auto-arm hook owns re-arm at this turn's end; without it, or once handed back, arm bin/ac-watch.sh as a background task now." "row 10: the tally and the line"
+assert_contains "$(wout)" "WATCHER-DOWN: 3 crewmate(s) in flight but no fresh beat (age 1000s). On claude the auto-arm hook owns re-arm at this turn's end; without it, or once it says supervision is NOT covered, arm bin/ac-watch.sh as a background task now." "row 10: the tally and the line"
 WD_ENV=(AC_GUARD_GRACE=2000); wd; case "$(wout)" in *WATCHER-DOWN*) fail "row 10: an age under AC_GUARD_GRACE is covered" ;; esac
 WD_ENV=(EPOCHSECONDS=1700000000+1); wd; WD_ENV=()
 assert_contains "$(wout)" "no fresh beat (age 1001s)" "row 10: an expression clock is evaluated"

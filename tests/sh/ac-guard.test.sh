@@ -386,7 +386,7 @@ chief() {  # chief <fam> <meta body> [<pane>] - a family's chief meta and pane h
 }
 win() { : >"$H/stub/win-$1"; }
 
-WD='WATCHER-DOWN: crew in flight with no live watcher - on claude the auto-arm hook owns re-arm; without it, or once handed back, arm bin/ac-watch.sh'
+WD='WATCHER-DOWN: crew in flight with no live watcher - on claude the auto-arm hook owns re-arm; without it, or once it says supervision is NOT covered, arm bin/ac-watch.sh'
 QW='QUEUED WAKES: run bin/ac-wake-drain.sh'
 
 # 1. the run: all clear is silent, exit 0, whatever the arguments (none are

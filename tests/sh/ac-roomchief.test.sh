@@ -212,10 +212,9 @@ assert_contains "$buf" \
   "You are the ROOMCHIEF of family fam1" "kickoff prompt content"
 # On claude the Stop hook already re-arms the roomchief's OWN scoped watcher
 # at each turn end - the charter must say so, with the hand-arm as the
-# fallback, not an unconditional "arm it yourself" (the hand-arm takeover
-# defect: autoarm-owns-rearm).
+# fallback, not an unconditional "arm it yourself".
 assert_contains "$buf" \
-  "On claude the auto-arm hook already re-arms your family watcher at each turn's end; without it, or once handed back, arm it yourself" \
+  "On claude the auto-arm hook already re-arms your family watcher at each turn's end; without it, or once it says supervision is NOT covered, arm it yourself" \
   "kickoff prompt defers scoped re-arm to the hook, hand-arm as the fallback"
 # An ordinary roomchief (no domain) must read the fleet's own standing rules
 # at intake, not learn of that duty only from the domainchief section below it.

@@ -164,7 +164,7 @@
 //    `$(( <clock> - beat ))` `[ -gt ]` AC_GUARD_GRACE (strictDecimal; a
 //    refusal falls back to the documented default 300 - W15) print
 //      WATCHER-DOWN: <n> crewmate(s) in flight but <note | no fresh beat (age <age>s)>. On claude
-//      the auto-arm hook owns re-arm at this turn's end; without it, or once handed back, arm
+//      the auto-arm hook owns re-arm at this turn's end; without it, or once it says supervision is NOT covered, arm
 //      bin/ac-watch.sh as a background task now.
 // 9. THE RIDE-ALONGS, unscoped only, each <started bin>/<entry> (the bin/ of
 //    the root bun was started in - a lab bin/ drives its own siblings):
@@ -597,7 +597,7 @@ topLevel(() => {
   if (age <= grace) return;
   const note = read.slice(sp + 1) || `no fresh beat (age ${age}s)`;
   out(
-    `WATCHER-DOWN: ${inflight} crewmate(s) in flight but ${note}. On claude the auto-arm hook owns re-arm at this turn's end; without it, or once handed back, arm bin/ac-watch.sh as a background task now.\n`,
+    `WATCHER-DOWN: ${inflight} crewmate(s) in flight but ${note}. On claude the auto-arm hook owns re-arm at this turn's end; without it, or once it says supervision is NOT covered, arm bin/ac-watch.sh as a background task now.\n`,
   );
 });
 

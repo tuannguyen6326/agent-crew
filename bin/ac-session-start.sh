@@ -535,7 +535,7 @@ fi
 printf -- '-- supervision --\n'
 cat <<'EOF'
 On claude the Stop hook owns re-arm while ANY crewmate is in flight;
-without it, or once handed back, keep exactly one watcher armed yourself
+without it, or once it says supervision is NOT covered, keep exactly one watcher armed yourself
 as a background task: run `bin/ac-watch.sh` in the background; when it exits it
 prints one reason line (the full set is owned by the header of
 src/watch.ts, which bin/ac-watch.sh starts).
