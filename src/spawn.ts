@@ -197,7 +197,10 @@
 // recorded in the task meta so every later script drives the same backend.
 // An explicit --base-branch is recorded too (lease_base=), absent otherwise,
 // so ac-teardown.sh can prove a 0-commit crew/<family> branch merged into
-// THAT base when the primary's own HEAD/upstream never covers it.
+// THAT base when the primary's own HEAD/upstream never covers it. Every lease
+// records the commit Orca cut it at (lease_sha=, orcaWorktreeLease), so
+// ac-teardown.sh can prove a branch nobody committed to holds nothing
+// unlanded even when that commit lives only on a local, never-pushed branch.
 // When config/crew-dispatch.json exists, crew spawns REFUSE to guess the
 // harness: pick a profile with ac-dispatch-select.sh (--list / --rule) and
 // pass --harness/--model/--effort explicitly.
@@ -2079,6 +2082,7 @@ then spawn again`);
     metaSetHard(S.meta, "worktree_backend", "orca");
     if (baseBranchSet) metaSetHard(S.meta, "lease_base", baseBranch);
   }
+  if (ls.sha) metaSetHard(S.meta, "lease_sha", ls.sha);
   metaSetHard(S.meta, "leases", worktree);
   // lease_ids: the per-ACQUISITION identity of each leases= entry, read from
   // the slot meta (empty when the pool predates lease ids).

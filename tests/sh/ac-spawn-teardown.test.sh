@@ -2297,6 +2297,44 @@ assert_eq "$(git -C "$repo" branch --list crew/lb3)" "  crew/lb3" \
   "the WHOLE family branch survives - isAncestor(x,x) must never read as proof of containment"
 git -C "$repo" branch -D crew/lb3 >/dev/null 2>&1
 
+# Every lease records the commit it was cut at (lease_sha=), --base-branch or
+# not. A lease cut from the primary's live, never-pushed branch that nobody
+# committed to tears down WITHOUT --force once the primary has moved on, and
+# its branch drops.
+git -C "$repo" checkout -qb ulocal
+printf 'ulocal marker\n' >"$repo/ulocal.txt"
+git -C "$repo" add ulocal.txt
+git -C "$repo" -c user.email=t@t -c user.name=t commit -qm "ulocal marker"
+"$BIN/ac-brief.sh" ul1 proj --mode local-only >/dev/null
+"$BIN/ac-spawn.sh" ul1 "$repo" --harness fake --mode local-only >/dev/null 2>&1 \
+  || fail "an orca-backend crew spawn from the live local branch must succeed on the fake orca"
+assert_eq "$(sed -n 's/^lease_sha=//p' "$AC_HOME/state/ul1.meta")" "$(git -C "$repo" rev-parse ulocal)" \
+  "the commit the lease was cut at is recorded in the meta"
+git -C "$repo" checkout -q main
+err="$("$BIN/ac-teardown.sh" ul1 2>&1)" || fail "an untouched lease from a local-only base must tear down without --force: $err"
+assert_eq "$(git -C "$repo" branch --list crew/ul1)" "" \
+  "the untouched lease's branch is dropped, not kept as 'not fully merged'"
+
+# A revision lease that adopts its live sibling's EXISTING crew branch records
+# the cut commit, never that branch's head - the sibling's commits are not
+# proven untouched.
+git -C "$repo" branch crew/ul2 ulocal
+git -C "$repo" checkout -q crew/ul2
+printf 'ul2 earlier work\n' >"$repo/ul2.txt"
+git -C "$repo" add ul2.txt
+git -C "$repo" -c user.email=t@t -c user.name=t commit -qm "ul2 earlier work"
+git -C "$repo" checkout -q main
+printf 'kind=ship\n' >"$AC_HOME/state/ul2.meta"
+"$BIN/ac-brief.sh" ul2-r2 proj --mode local-only >/dev/null
+"$BIN/ac-spawn.sh" ul2-r2 "$repo" --harness fake --mode local-only >/dev/null 2>&1 \
+  || fail "an orca-backend revision spawn onto its live sibling's crew branch must succeed on the fake orca"
+assert_eq "$(sed -n 's/^lease_sha=//p' "$AC_HOME/state/ul2-r2.meta")" "$(git -C "$repo" rev-parse main)" \
+  "an adopted crew branch's head is never recorded as the lease commit"
+"$BIN/ac-teardown.sh" ul2-r2 >/dev/null 2>&1 && fail "a lease on a branch holding a sibling's unlanded work must still refuse teardown"
+"$BIN/ac-teardown.sh" ul2-r2 --force >/dev/null 2>&1
+rm -f "$AC_HOME/state/ul2.meta"
+git -C "$repo" branch -D crew/ul2 ulocal >/dev/null 2>&1
+
 # --- landed proof: PR merged OR the captain's pr-ready acceptance -------------
 # Done does not wait for the merge: a ready-to-merge PR the captain accepts in
 # chat lands the task via --pr-ready '<the captain's words>'; the merge stays
