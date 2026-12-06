@@ -153,6 +153,7 @@ The receipt verbs are machine-parsed and stay English verbatim:
 - `SELF-APPROVED:` - an intermediate gate the chief approved itself, with grounds.
 - `GATE-LOOPED:` - a rejected gate looped back to the crewmate without the captain.
 - `HANDBACK:` - a roomchief ending its tenure.
+- `STANDING:` - a roomchief relaying a captain standing rule to the crewchief, the only writer of `records/captain.md`; never ends the roomchief's tenure.
 
 Only an unanswered `GATE:` or `ASK:` is pending; the pending set across rooms is the captain's inbox, and `HANDBACK:` pends for the crewchief.
 Receipts are also said in chat, because a decision the captain has to discover in a file was not reported.
@@ -183,6 +184,7 @@ Owners: `src/done.ts` (the `bin/ac-done.sh` entry execs it) and `bin/ac-wake-lib
 
 Harness hooks turn the most-violated rules into mechanical checks; on claude they are wired in `.claude/settings.json`.
 - Stop: `bin/ac-turnend-guard.sh` blocks a turn end that would leave crew in flight unwatched or wakes undrained; `bin/ac-watch-autoarm.sh` keeps a watcher armed; `bin/ac-compact-advise.sh --hook` may advise a `/compact`.
+- StopFailure (a turn that ended on an API error, which runs no Stop hook): `bin/ac-watch-autoarm.sh` keeps a watcher armed there too.
 - PreToolUse: `bin/ac-delegation-guard.sh` refuses harness-native subagents from a chief-shaped session; `bin/ac-ledger-guard.sh` refuses a scoped session writing the fleet ledgers; `bin/ac-primary-guard.sh` refuses a crewmate or roomchief editing the primary checkout; `bin/ac-watch-policy-hook.sh` denies broad pattern-based watcher kills.
 - UserPromptSubmit: `bin/ac-prompt-recall.sh` hands a human-driven session the top fleet-memory hits before the model reads the prompt.
 - SessionStart: `bin/ac-sessionstart-nudge.sh` reminds a fresh chief session to run `bin/ac-session-start.sh`, and re-orients a compacted one.

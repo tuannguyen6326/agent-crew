@@ -621,7 +621,7 @@ printf '%s\treport\tfam1-t1\tdone: orphaned record\n' "$(date +%s)" >"$state/.wa
 assert_eq "$(guard '')" "2" "fleet turn blocks on an orphaned family's spool record"
 # A LIVE family's spool is NOT the fleet's to drain, so it must not pin the
 # fleet's turn. (Fresh fleet beat: isolate the queued predicate from the
-# watcher-liveness one, which the chief meta would otherwise trip.)
+# one, which the chief meta would otherwise trip.)
 printf 'window=crew:fam1-chief\nbackend=orca\n' >"$state/fam1-chief.meta"
 seed_pane fam1-chief pG1 tG1
 date +%s >"$state/.last-watcher-beat"
@@ -744,8 +744,7 @@ rm -rf "$state"/.wake-spool*
 # CONTAIN AC_SCOPE or those wakes land under a consumer that never drains them.
 # An AC_WATCH_ONLY that does NOT contain AC_SCOPE is refused (exit 2); the
 # single-family case (the HARD FENCE) and AC_WATCH_ONLY holding AC_SCOPE plus
-# extra story families (an epic roomchief) both arm
-# (epic-roomchief-watch-only-omits-story-ids).
+# extra story families (an epic roomchief) both arm.
 arm() { AC_WATCH_ONLY="$1" AC_SCOPE="$2" bash "$BIN/ac-watch.sh" 2>&1; }
 rc=0; out="$(arm fam1 fam2)" || rc=$?
 assert_eq "$rc" "2" "AC_WATCH_ONLY not containing AC_SCOPE refuses to arm"
@@ -1159,8 +1158,7 @@ rm -f "$state/.session-lock" "$state/.watcher-owner" "$state"/.last-watcher-beat
 # FILES for (AC_SCOPE), not the full set - so its name stays
 # .watch-only-<epic>.lock.d and ac-done's push (ac_watcher_pid, which rebuilds
 # that name from AC_FLEET_SCOPE) still finds it to nudge, and the name never
-# shifts as the story set evolves across re-arms
-# (epic-roomchief-watch-only-omits-story-ids).
+# shifts as the story set evolves across re-arms.
 rm -f "$state"/*.meta "$state"/.last-watcher-beat*
 AC_SCOPE=ep AC_WATCH_ONLY='ep,st1,st2' AC_POLL=30 AC_HEARTBEAT=300 bash "$BIN/ac-watch.sh" \
   >"$sigout" 2>/dev/null &
@@ -1421,7 +1419,7 @@ rm -f "$hook" "$state/.remote-poll-failed" "$state/.remote-poll-timeout" "$state
 rm -rf "$state"/.wake-spool* "$state/remote-inbox"
 rm -f "$state/.session-lock" "$state/.watcher-owner" "$state"/.last-watcher-beat*
 
-# --- owner-marked release (behavior: watcher-owner-term-quiet) --------------
+# --- owner-marked release --------------
 # Every TERM used to read `watcher killed externally`, whatever the sender - so
 # the OWNER'S OWN config-swap release (read the live watcher's pid, TERM it,
 # re-arm a different AC_WATCH_SKIP) was indistinguishable in the log from a
@@ -1630,8 +1628,8 @@ wait "$wpid" 2>/dev/null || true
 rm -f "$state/.session-lock" "$state/.watcher-owner" "$state"/.last-watcher-beat* \
   "$state/.watcher-arm.log"
 
-# (8f) The scoped refusal covers the WRAPPER too (behavior:
-# watcher-release-wrapper-orphan). The harness arms a watcher inside a wrapper
+# (8f) The scoped refusal covers the WRAPPER too.
+# The harness arms a watcher inside a wrapper
 # shell it tracks (`chain=<watcher>(bash) < <wrapper>(zsh) < ...`), so a release
 # aimed at the WRAPPER pid slipped past (8e)'s guard: the wrapper died, the real
 # watcher lived on reparented to PPID=1, still polling but with an exit that
@@ -1703,8 +1701,8 @@ wait "$wrapper" 2>/dev/null || true
 rm -f "$state/.session-lock" "$state/.watcher-owner" "$state"/.last-watcher-beat* \
   "$state/.watcher-arm.log" "$state/.watcher-release-$wrapper"
 
-# (8h) HOME-CROSSING REFUSAL (behavior:
-# watcher-release-crosses-home-boundaries) - a REAL 2026-08-05 incident: an
+# (8h) HOME-CROSSING REFUSAL
+# - a REAL 2026-08-05 incident: an
 # operator pattern-matched the process list for a watcher pid, released it by
 # exact number, and could not prove afterward which home it belonged to (every
 # home on the box runs the same command line). --release must refuse ANY pid
@@ -1880,7 +1878,7 @@ out="$(bash "$BIN/ac-watch.sh" --once)"
 assert_file "$state/.captain-wait-w8" "the stamp is DEFERRED to the moment the pane parks, never dropped"
 case "$out" in *report:w8*) fail "the deferred stamp must not re-wake - the marker was already seen" ;; esac
 
-# === supervision-liveness (watcher-liveness, 2026-07-18) ======================
+# === supervision-liveness (2026-07-18) ======================
 # Four surgical fixes for "work goes pending while no live watcher covers it".
 reset_state() {
   rm -f "$state"/*.meta "$state"/.pane-* "$state"/.seen-* \
@@ -1914,7 +1912,7 @@ assert_contains "$out" "check:quiet" "a live scoped family is still skipped (hap
 case "$out" in *report:rf-t1*) fail "a live scoped family must not be watched by the fleet" ;; esac
 assert_no_file "$state/.skip-revoked-rf" "no revoke while coverage is live"
 
-# RE-ARM GRACE (roomchief-scoped-watcher-blindness): a LIVE roomchief whose
+# RE-ARM GRACE: a LIVE roomchief whose
 # scoped watcher just heartbeat-exited stood its beacon DOWN (0) - the normal
 # exit->re-arm gap, not lost coverage. The fleet must HOLD the skip: not cover
 # rf-t1, not touch the shared .seen-rf-t1 dedup marker, not revoke - so the
@@ -2041,8 +2039,7 @@ out="$(AC_WATCH_SKIP=rf bash "$BIN/ac-watch.sh" --once)"
 assert_contains "$out" "report:rf-t1" "a family whose roomchief is gone is covered directly"
 assert_file "$state/.skip-revoked-rf" "a gone roomchief revokes immediately (no grace)"
 
-# --- (1a) BUSY DECLARATION (skip-grace-too-short-for-a-chief-inside-a-long-
-# synchronous-gate): the re-arm grace is sized for a roomchief mid re-arm, but a
+# --- (1a) BUSY DECLARATION: the re-arm grace is sized for a roomchief mid re-arm, but a
 # roomchief blocked inside ONE synchronous ac-gate.sh call cannot take a turn at
 # all for up to AC_GATE_TIMEOUT (600s) - longer than AC_GUARD_GRACE (300s) - so a
 # HEALTHY chief used to lose its skip merely for being busy. The gate DECLARES
@@ -2086,7 +2083,7 @@ out="$(AC_WATCH_SKIP=bf bash "$BIN/ac-watch.sh" --once)"
 assert_contains "$out" "report:bf-t1" "a GONE roomchief is covered directly whatever it declared"
 assert_file "$state/.skip-revoked-bf" "a gone roomchief revokes immediately despite a live declaration"
 
-# --- (1b) STORY-PANE skip (epic-roomchief-watch-only-omits-story-ids): an EPIC
+# --- (1b) STORY-PANE skip: an EPIC
 # roomchief's scoped watcher covers its STORY crewmate panes, whose family ids
 # DIFFER from the epic's. A story pane matches the fleet's skip by its meta
 # fleet_scope (the epic), not by the <fam>/<fam>-* id grammar - so the fleet
@@ -2134,7 +2131,7 @@ assert_contains "$out" "ska" "... names the running config"
 assert_contains "$out" "skb" "... and the new config"
 # The remedy names the OWNER-MARKED release command, not a bare `kill` - the
 # log a bare kill produces says `killed externally`, which is what sent two
-# families chasing a hostile actor (watcher-owner-term-quiet).
+# families chasing a hostile actor.
 assert_contains "$out" "--release $cfgpid" "... and the exact single-target release command (named-release-target)"
 assert_contains "$out" "pkill" "... warning that a pattern kill reaps other homes' watchers"
 assert_contains "$(cat "$state/.watcher-arm.log")" "--release $cfgpid" "the arm log records the named release target too"
@@ -2143,8 +2140,8 @@ assert_contains "$out" "already running" "an identical second arm stays idempote
 assert_eq "$(cat "$state/.watcher-config")" "ska" "a refused/idempotent arm leaves the singleton's config intact"
 hold_close cfg-hold "$cfgpid"
 
-# --- (2a) AC_WATCH_SKIP is compared as a SET, not a string (behavior:
-# watch-skip-compared-as-a-string-not-a-set): the two producers of this list
+# --- (2a) AC_WATCH_SKIP is compared as a SET, not a string:
+# the two producers of this list
 # disagree on ORDER by construction (a chief types its own order,
 # src/watch-autoarm.ts's promotedFamilies() lists the chief metas in byte
 # order), so a same-membership re-arm in a different order
@@ -2180,7 +2177,7 @@ assert_contains "$out" "ska,skc" "... and the new config"
 
 hold_close set-hold "$setpid"
 
-# --- (2b) arm-refusal-says-nothing-about-pending-work: a re-arm refusal must
+# --- (2b) a re-arm refusal must
 # say whether the arming session's own inbox is non-empty, on the REAL
 # concurrent situation - a LIVE watcher holding the lock CONCURRENTLY with a
 # wake record sitting in the spool. Coverage-exists must not read as
@@ -2232,7 +2229,7 @@ assert_contains "$out" "empty" "an empty inbox is stated plainly, not left to in
 hold_close pend-hold "$pendpid"
 rm -rf "$state/.wake-spool"
 
-# --- (2c) rearm-stands-aside-for-a-watcher-that-then-exits: a HAND arm must not
+# --- (2c) a HAND arm must not
 # report coverage that belongs to the auto-arm hook's own watcher.
 # THE MEASURED ORDER behind this, one instrumented run with per-process stamps
 # (2026-08-06): the hand arm printed `already running` with the incumbent LIVE at
@@ -2452,7 +2449,7 @@ printf '{}' | "$BIN/ac-turnend-guard.sh" || fail "a Done family without a room o
 
 # A new Done line whose family IS stamped -> silent (staged: audit-ship -> audit).
 # ac_family_of_id trusts a stage suffix only once its nested brief dir exists
-# (family-of-id-suffix-collision) - a real audit-ship task always has one,
+# - a real audit-ship task always has one,
 # since ac-brief.sh mkdirs it before any crewmate can commit.
 mkdir -p "$AC_HOME/data/audit/ship"
 : >"$AC_HOME/data/audit/room.md"
@@ -2624,7 +2621,7 @@ assert_eq "$(printf '{}' | AC_SCOPE=pkfam "$BIN/ac-turnend-guard.sh")" "" \
 rm -f "$pkbacklog"
 reset_state
 
-# --- artifact wake channel (watch-artifact-wake) ------------------------------
+# --- artifact wake channel ------------------------------
 # A stage's report.md appearing or ADVANCING is a completion in its own right,
 # so the watcher must wake on it WITHOUT any pane cooperation - the channel the
 # drain's report_completions could only report at a turn boundary. Dedup is by
@@ -2671,7 +2668,7 @@ out="$(bash "$BIN/ac-watch.sh" --once)"
 assert_contains "$out" "report:aw-plan" "an already-seen pane marker never suppresses the artifact wake"
 assert_contains "$(fleet_spool)" "report.md" "the suppressed-marker pass still publishes the artifact wake"
 
-# (5) BUSY-PANE DEBOUNCE (watch-artifact-wake-debounce). A real agent revising a
+# (5) BUSY-PANE DEBOUNCE. A real agent revising a
 # long report writes it MANY times - every Edit is a new content hash - so the
 # per-write wake cost the chief a drain, a re-arm and a turn PER EDIT, every one
 # a no-op with the scout mid-sentence. A report only ever changes while an agent
@@ -2747,7 +2744,7 @@ assert_contains "$(bash "$BIN/ac-watch.sh" --once)" "report:aw2-plan" \
 reset_state
 rm -rf "$AC_HOME/data/aw" "$AC_HOME/data/aw2"
 
-# --- marker re-wake channel (watch-marker-rewake) -----------------------------
+# --- marker re-wake channel -----------------------------
 # A pane that re-announces the SAME marker AFTER doing new work is new news:
 # that is the shape of every gate loop past round 1, where the crewmate revises
 # and re-prints a byte-identical `done:`. The discriminator is the pane-tail
@@ -2898,7 +2895,7 @@ assert_contains "$(fleet_spool)" "paused: waiting on CI (pane advanced since the
 reset_state
 rm -rf "$AC_HOME/data/mrb"
 
-# --- ended-turn loud wake (watch-idle-loud-wake) ------------------------------
+# --- ended-turn loud wake ------------------------------
 # A pane past AC_STALE with no marker is TWO situations, and one stale: signal
 # for both is precisely what chiefs learn to discount: a pane that ENDED ITS
 # TURN is waiting on the chief (the live case: a real decision raised as PROSE
@@ -2966,12 +2963,31 @@ assert_contains "$out" "limited:lim" "a pane stopped by the usage limit wakes as
 case "$out" in *ended:lim*) fail "a limited pane is not an ended turn waiting on the chief" ;; esac
 assert_contains "$(fleet_spool)" "resets 10pm (Asia/Saigon)" "the reset time rides the wake"
 assert_contains "$(cat "$state/lim.status")" "usage limit" "the limit is in the task's status log"
+case "$(fleet_spool)" in *"quota low"*) fail "a pane with no harness= meta has no provider to map - it must never carry a quota reading" ;; esac
 rm -rf "$state"/.wake-spool*
 printf '%s\n' "$(( now - 1000 ))" >"$state/.change-lim2"
 printf '\xe2\x9c\xb3 fake\n' >"$FAKE_ORCA/terminals/pLIM2.title"
 out="$(bash "$BIN/ac-watch.sh" --once)"
 assert_contains "$out" "ended:lim2" "the limit's words in prose are an ordinary ended turn"
 rm -f "$state/lim.meta" "$state/lim2.meta"
+
+# QUOTA CONTEXT: a limited: wake on a metered harness (claude/codex/cursor)
+# also carries the same `orca account list --json` reading the spawn
+# preflight makes - free text only, the reason token stays limited:<id>
+# unchanged.
+printf 'window=crew:limq\nbackend=orca\nharness=claude\n' >"$state/limq.meta"
+seed_pane limq pLIMQ tLIMQ
+printf "  \xe2\x8e\xbf  You've hit your weekly limit \xc2\xb7 resets 10pm (Asia/Saigon)\n" >>"$(fake_orca_buf limq)"
+printf '{"ok":true,"result":{"rateLimits":{"claude":{"status":"ok","weekly":{"usedPercent":99,"resetDescription":"Sun 10:00 PM"}}}}}\n' >"$FAKE_ORCA/account-list.json"
+bash "$BIN/ac-watch.sh" --once >/dev/null
+rm -rf "$state"/.wake-spool*
+printf '%s\n' "$(( $(date +%s) - 1000 ))" >"$state/.change-limq"
+printf '\xe2\x9c\xb3 fake\n' >"$FAKE_ORCA/terminals/pLIMQ.title"
+out="$(bash "$BIN/ac-watch.sh" --once)"
+assert_contains "$out" "limited:limq" "a quota-context pane still wakes as limited: - the reason token is unchanged"
+assert_contains "$(fleet_spool)" "claude quota low: weekly 99% used (resets Sun 10:00 PM)" "the quota reading rides the wake's free text"
+assert_contains "$(fleet_spool)" "resets 10pm (Asia/Saigon)" "the usage-limit's own reset text is still there too"
+rm -f "$state/limq.meta" "$FAKE_ORCA/account-list.json"
 
 # CODEX LIMITS AND EXPIRED LOGINS: codex states its usage limit, capacity and
 # quota in its own sentences (strings of codex-cli 0.160.0), and an expired
@@ -3046,7 +3062,7 @@ reset_state
 rm -f "$state"/.captain-wait-* "$state"/*.status
 rm -rf "$AC_HOME/data/elw"
 
-# --- done-but-unreaped pane goes quiet (stale-signal-costs-a-hard-wake) -------
+# --- done-but-unreaped pane goes quiet -------
 # A DONE-but-not-reaped pane keeps costing a HARD wake once its done: marker
 # scrolls past the bounded 25-line tail: marker goes empty, the pane falls into
 # the ENDED-TURN LOUD WAKE, and its only guard (.stale-<id>) is cleared by any
@@ -3257,8 +3273,8 @@ assert_contains "$out" "stale:scq-t1" "a crewmate pane is untouched by the chief
 case "$out" in *scq-chief*) fail "the supervising chief still must not wake" ;; esac
 
 # (4) `ended:` IS SUPPRESSED TOO - a deliberate REVERSAL of what this case
-# asserted before ("an ended turn is never suppressed by a live crewmate",
-# watch-idle-loud-wake). The reversal closes a RULE CONFLICT: the roomchief
+# asserted before ("an ended turn is never suppressed by a live crewmate").
+# The reversal closes a RULE CONFLICT: the roomchief
 # charter injected into every chief prompt (the bin/ac-spawn.sh roomchief
 # prompt) ORDERS the chief to keep AC_CAPTAIN_RE marker verbs out of its pane
 # prose, while the only quiet path an ended turn had - COMPLETION ALREADY
@@ -3332,7 +3348,7 @@ reset_state
 rm -f "$state"/.captain-wait-* "$state"/*.status
 rm -rf "$AC_HOME/data/scq"
 
-# --- the VERIFICATION-agent class (verify-meta-namespace) ---------------------
+# --- the VERIFICATION-agent class ---------------------
 # A verification pane agent writes a state/<id>.meta so the watcher can
 # supervise it, but it is NOT crew. The split this pins: EXCLUDED FROM
 # ACCOUNTING (ac_chief_child_live), NEVER FROM SUPERVISION (the poll loop).
@@ -3341,7 +3357,7 @@ rm -rf "$AC_HOME/data/scq"
 # supervising a crewmate - it is quiet with nobody working for it, so the
 # stale: wake it needs must still fire.
 # ac_family_of_id trusts a stage suffix only once its nested brief dir exists
-# (family-of-id-suffix-collision) - a real vfy-review task always has one,
+# - a real vfy-review task always has one,
 # since ac-brief.sh mkdirs it before any crewmate can commit.
 mkdir -p "$AC_HOME/data/vfy/review"
 printf 'kind=roomchief\nwindow=crew:vfy-chief\nbackend=orca\n' >"$state/vfy-chief.meta"
@@ -3383,7 +3399,7 @@ assert_contains "$(cat "$state/vfy-review.status")" "failed: window gone" \
 reset_state
 rm -f "$state"/*.status
 
-# --- push channel (agent-done-push) -------------------------------------------
+# --- push channel -------------------------------------------
 # An agent that announces its own completion (bin/ac-done.sh) must wake the
 # chief NOW, not at the next poll tick: the record lands in this watcher's
 # spool and the push kills the poll `sleep` child, so the top-of-cycle check
@@ -3699,7 +3715,7 @@ assert_contains "$out" "gone:ub1" "a reachable backend that does not know the pa
 assert_contains "$(cat "$state/ub1.status")" "failed: window gone" "a real death still records the failure"
 assert_contains "$(fleet_spool)" "gone	ub1" "the gone wake is unchanged"
 
-# F14 (repo-deep-review): `.gone-<id>` must clear on the next ALIVE pass,
+# F14: `.gone-<id>` must clear on the next ALIVE pass,
 # symmetric with `.unobservable-<id>` above - crewdeputy `--recover`
 # deliberately skips teardown (the only OTHER remover of `.gone-<id>`), so a
 # recovered crewdeputy's SECOND death must still wake, not go silent forever.
@@ -3854,7 +3870,7 @@ reset_state
 rm -f "$state"/*.status "$notify_log" "$notify_hook"
 printf 'off\n' >"$AC_HOME/config/wedge-alarm"
 
-# --- ask-alert resume line (ask-alert-never-clears-its-status-line) ----------
+# --- ask-alert resume line ----------
 # The else branch used to do exactly one thing - `rm -f` the .ask-<id> latch -
 # and appended NOTHING on the way back out, so a resumed pane kept rendering
 # its stale needs-decision: line forever (bin/ac-fleets.sh renders tail -n1 of
@@ -3984,7 +4000,7 @@ esac
 rm -rf "$state"/.wake-spool*
 
 # --- BUSY-STALL BOUND: busy is evidence of a process, never of progress ------
-# The defect (code-reviewer-plugin-has-no-self-timeout): a crewmate blocked
+# The defect: a crewmate blocked
 # inside ONE tool call keeps rendering its busy footer, so the busy predicate
 # reads 1 forever and BOTH the artifact channel and the stale/ended arm are
 # gated off - the pane wakes nobody for as long as it hangs, which is how a
@@ -4082,7 +4098,7 @@ reset_state
 rm -f "$state"/*.status
 
 
-# --- STALE DEFERRAL (watch-stale-wakes-unbounded) ----------------------------
+# --- STALE DEFERRAL ----------------------------
 # The stale arm measured idle time alone: a worker that had SAID why it is quiet
 # (its own `paused:`/captain-wait line in state/<id>.status), a backlog row the
 # captain held, or one parked at an undecided `ask-user` review finding was
@@ -4957,7 +4973,7 @@ for wa_bad in '' 0009; do
   wa_call --once; assert_eq "$(wout)" "check:quiet" "row 4: an unreadable idle stamp ('$wa_bad') restarts"
 done
 wa_at rm -f '$H/home/state/us1.meta'
-# Stale deferral (watch-stale-wakes-unbounded): a declared wait, the same a
+# Stale deferral: a declared wait, the same a
 # window later still deferring (not falling through), the AC_PAUSE_RESURFACE
 # cadence resurfacing it, the cadence restarting after that - then
 # gate-parked findings.
@@ -5006,6 +5022,11 @@ wa_at ptail pfamk-chief 'esc to interrupt\n'; wa_at put clock "$((WA_T + 900))\n
 wa_call --once; assert_eq "$(wout)" "report:famk-t1" "row 4: a beacon stale past the grace revokes the skip"
 assert_contains "$(wsnap)" "coverage"$'\t'"famk-chief"$'\t'"scoped coverage down for famk" "row 4: the coverage record"
 assert_contains "$(wsnap)" "orca terminal send --terminal pfamk-chief --text wake: your scoped watcher for famk is down" "row 4: the typed line"
+# Same defect as the hook's own nudge (ac-watch-autoarm.test.sh): the fleet
+# watcher's takeover nudge must defer to the hook too, not hand-arm it
+# unconditionally - a roomchief's Stop hook also owns re-arming ITS OWN
+# scoped watcher.
+assert_contains "$(wsnap)" "act on each; on claude the hook re-arms it at your next turn end (hand-arm only if it has not by then), without it hand-arm bin/ac-watch.sh as a background task now" "row 4: the typed line defers to the roomchief's own hook, or hand-arms now on a harness without one"
 wa_at rm -f '$H/home/state/famk-chief.meta' '$H/home/state/famk-t1.meta'
 wa_at put clock "$WA_T\n"
 reset_wa

@@ -751,8 +751,9 @@ the snapshot directory of THIS repository and commit the chain in order on
 \`${branch}\`, one commit per artifact - in a repository that is not the main
 repository, only its own plan at the layout's repository-plan path. Every path
 and file name follows ${sdlcLayout}. A departure from the plan updates the plan
-in the same commit. The review round reads the intent, the spec and this
-repository's plan as the expected behavior.`
+and adds a dated \`## Departures from plan\` line in the same commit. The review
+round reads the intent, the spec and this repository's plan as the expected
+behavior.`
       : "";
 
   // An unwritable data dir is reported by mkdir below in its own words, as the
@@ -796,7 +797,8 @@ resets from a REF. Leave the edit where it is; the captain owns that tree.`;
 a slot (\`git worktree add|remove|prune\`, \`bin/ac-tree.sh\`), and never write into
 a sibling slot. Verifier and qa checkouts come only through \`bin/ac-verify.sh\` /
 \`bin/ac-qa.sh\`; needing any other checkout is a \`blocked:\` line saying why.
-Keep proof and scratch output (logs, evidence, screenshots, notes) under \`${taskDir}/\` or a temp dir, never inside the worktree, and leave the worktree clean before \`done:\`.`;
+Keep proof and scratch output (logs, evidence, screenshots, notes) under \`${taskDir}/\` or a temp dir, never inside the worktree, and leave the worktree clean before \`done:\`.
+A crewmate never writes its harness's own memory (e.g. a Claude Code auto-memory directory) - it is not a fleet channel: a verified repo fact goes through the brief's \`record:\` command, a lesson into \`report.md\`'s \`## Lessons\`.`;
 
   // Baked as RUNNABLE lines carrying --home: the crewmate's pane has no
   // AC_HOME, so its own ac-know.sh would resolve - and write - another record.
@@ -1162,10 +1164,27 @@ Captain: ${captain}
 ## Deliverable
 
 You owe exactly one artifact next to this brief: ${taskDir}/report.md, a
-handback note whose only required section is \`## Lessons\` - one line per
-durable lesson in your own words, or \`none\` when there genuinely are none.
-This obligation is UNCONDITIONAL: it fires at every ending - \`done:\`,
-\`blocked:\`, \`needs-decision:\`, or \`failed:\` - never only a landed one.
+handback note in this skeleton, in order:
+
+- \`## Intent\` - what the task set out to do, one or two lines.
+- \`## What changed\` - the delivered change (files/behaviour), concise.
+- \`## Verified\` - which tests/checks ran, and why you chose them.
+- \`## Risk\` - what could break, or \`none\`.
+- \`## Not done\` - anything in scope that was NOT delivered, or \`none\`.
+- An after-merge line, exactly \`After merging, the captain must: <actions>\`;
+  with nothing for the captain to do, that line reads exactly
+  \`After merging, the captain must: none\` - the explicit \`none\` is the
+  point, so absence reads as checked, never as forgotten.
+- \`## Lessons\` - one line per durable lesson in your own words, or
+  \`none\` when there genuinely are none.
+
+\`## Lessons\` is the only section of this skeleton that is UNCONDITIONAL:
+it fires at every ending - \`done:\`, \`blocked:\`, \`needs-decision:\`, or
+\`failed:\` - never only a landed one. At a non-\`done:\` ending the sections
+above it report honestly what is known so far - what changed before you
+stopped, what you verified, what could break, what is left, and \`none\` on
+the after-merge line when there is nothing to land yet - never invented
+content to fill a shape you have not earned.
 
 ## Working rules
 
@@ -1183,7 +1202,7 @@ resets from a REF. Leave the edit where it is; the captain owns that tree.
 IMPLEMENT with TDD: add a failing regression test, make the smallest code change,
 run focused checks, then use exactly one implementer self-review path.
 Prefer an applicable code-review plugin, with project-provided plugins first, and
-give the selected plugin the full current diff.
+give the selected plugin \`${branch}\` against its merge-base with the target base (or \`<merge-base>..HEAD\`), never a bare base sha - a review plugin reads a bare sha as the one commit to review.
 Only when no applicable plugin exists, manually self-review the full diff.
 Do not run a second manual full-diff review after the plugin.
 Repair its findings, rerun affected focused checks, then commit.

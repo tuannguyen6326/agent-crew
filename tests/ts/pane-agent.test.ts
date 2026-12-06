@@ -10,7 +10,7 @@ import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, w
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  decodeStrict, dumps, effortFlag, hasFinalText, isoEpoch, loads, mergeStopHook, oneshotLaunch, pidGone, seedTrust, strip, truthy, wrapTranscript,
+  decodeStrict, dumps, effortFlag, fallbackArm, hasFinalText, isoEpoch, loads, mergeStopHook, oneshotLaunch, pidGone, seedTrust, strip, truthy, wrapTranscript,
 } from "../../src/pane-agent.ts";
 
 const MODULE = join(import.meta.dir, "..", "..", "src", "pane-agent.ts");
@@ -304,4 +304,17 @@ test("oneshotLaunch composes each one-shot form, effortFlag maps the tiers", () 
   for (const e of ["", "low", "medium", "high", "xhigh", "max"]) expect(effortFlag(e)).toBe(e);
   expect(effortFlag("ultracode")).toBe("xhigh");
   for (const e of ["bogus", "High", " low"]) expect(effortFlag(e)).toBeNull();
+});
+
+// USAGE-LIMIT FALLBACK's own arm choice (header, tested end to end through a
+// stubbed pane in tests/sh/ac-pane-agent.test.sh): a pane turn only when the
+// run itself was one (no --exec) AND the fallback harness has the crewmate
+// arm - never the SESSION arm (shares the reviewer's own Stop hook, so it is
+// never a lane's), and never when the run itself was --exec.
+test("fallbackArm follows the lane's own arm and the fallback harness's pane capability", () => {
+  expect(fallbackArm(false, "agy")).toBe("pane");
+  expect(fallbackArm(false, "codex")).toBe("pane");
+  expect(fallbackArm(false, "claude")).toBe("oneshot");
+  expect(fallbackArm(true, "agy")).toBe("oneshot");
+  expect(fallbackArm(false, "bogus")).toBe("oneshot");
 });

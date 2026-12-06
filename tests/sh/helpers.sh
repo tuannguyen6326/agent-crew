@@ -523,9 +523,15 @@ make_fake_orca() {
   #                   answers; absent = Orca's measured receipt (probe
   #                   2026-11-17): observation "supported" for a claude/codex
   #                   <h>.agent, "unsupported" for anything else
-  #   <h>.prompt-blocked  present = a `--text --enter` send is refused with
-  #                   error.code agent_prompt_blocked and types nothing (probe
-  #                   2026-11-17: an agent parked on a trust prompt)
+  #   <h>.prompt-blocked  present = a `--text --enter` COMBINED send is
+  #                   refused with error.code agent_prompt_blocked and types
+  #                   nothing (probe 2026-11-17: an agent parked on a trust
+  #                   prompt), EVERY such send while present - a separate
+  #                   `--text` or `--enter` alone is never refused by this
+  #                   knob, the exact shape orca_prompt_send_pane's own
+  #                   recovery uses
+  #   <h>.prompt-blocked-once  the same ONE TIME ONLY, self-clearing - the
+  #                   live, transient shape (Part 5/6's harness-facts.md)
   #   <h>.agentrow    content = one `worktree ps` agent row (JSON object);
   #                   its paneKey defaults to the "pk-<h>" `show` reports as
   #                   recordedPaneKey (probe 2026-11-17); absent = no row
@@ -569,6 +575,9 @@ make_fake_orca() {
   # .create-no-path (worktree create answers ok with an id but NO path - the
   # partial-create shape whose leak the lease must release by id).
   # worktree-list.json (the envelope `worktree list` serves; absent = no entries).
+  # account-list.json (the envelope `account list` serves; absent = ok with
+  # an empty rateLimits - every provider reads as "absent", so orcaQuotaWarn's
+  # own default is silence, no separate knob needed).
   # .ps-fails (`worktree ps` fails with an error envelope).
   # worktree-show-ambiguous (paths, one per line, whose `worktree show`
   # fails selector_ambiguous instead of resolving - and whose `terminal
@@ -748,6 +757,14 @@ case "${1:-}" in
         exit 0 ;;
     esac
     printf '{"ok":true,"result":{}}\n'; exit 0 ;;
+  account)
+    case "${2:-}" in
+      list)
+        if [ -f "$d/account-list.json" ]; then cat "$d/account-list.json"
+        else printf '{"ok":true,"result":{"rateLimits":{}}}\n'; fi
+        exit 0 ;;
+    esac
+    printf '{"ok":true,"result":{}}\n'; exit 0 ;;
   terminal) ;;
   *) printf 'fake-orca: unmodeled verb %s\n' "$*" >&2; exit 2 ;;
 esac
@@ -822,6 +839,10 @@ case "${2:-}" in
         rm -f "$d/terminals/$term.dialog"
       fi
       printf '{"ok":true,"result":{}}\n'; exit 0
+    fi
+    if [ "$has_text" = 1 ] && [ "$enter" = 1 ] && [ -e "$d/terminals/$term.prompt-blocked-once" ]; then
+      rm -f "$d/terminals/$term.prompt-blocked-once"
+      printf '{"ok":false,"error":{"code":"agent_prompt_blocked","message":"The agent is showing a permission or trust prompt"}}\n'; exit 1
     fi
     if [ "$has_text" = 1 ] && [ "$enter" = 1 ] && [ -e "$d/terminals/$term.prompt-blocked" ]; then
       printf '{"ok":false,"error":{"code":"agent_prompt_blocked","message":"The agent is showing a permission or trust prompt"}}\n'; exit 1

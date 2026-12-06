@@ -497,3 +497,80 @@ test("runBounded keeps its deadline while a descendant holds the piped stdout", 
   expect(r).toEqual({ status: 124, out: Buffer.from("started\n") });
   expect(pidAlive(readFileSync(join(d, "grandchild"), "utf8").trim())).toBe(false);
 });
+
+// orcaQuotaWarn (src/spawn.ts's preflight and src/watch.ts's limited-wake
+// context both call this): a stand-alone subprocess per row, its own PATH
+// from scratch (never the host's real orca, never inherited and then
+// mutated - launchArgv's /usr/bin/env rewrap triggers on any env drift from
+// a process's own start, which an in-process PATH mutation would be).
+const QLIB = join(import.meta.dir, "..", "..", "src", "lib.ts");
+function quotaPath(orcaScript: string | null): string {
+  const d = tempDir("ac-quota-bin-");
+  symlinkSync(Bun.which("jq")!, join(d, "jq"));
+  if (orcaScript !== null) writeFileSync(join(d, "orca"), orcaScript, { mode: 0o755 });
+  return d;
+}
+function orcaQuota(harness: string, path: string): string {
+  const proc = Bun.spawnSync([process.execPath, "-e", `const L = await import(${JSON.stringify(QLIB)}); process.stdout.write(L.orcaQuotaWarn(${JSON.stringify(harness)}));`], { env: { PATH: path } });
+  return proc.stdout.toString();
+}
+// printf, never cat/echo external to the shell: this row's PATH holds only
+// jq (and, when the row names one, orca) - no coreutils to resolve "cat".
+const answer = (rateLimits: unknown): string => `#!/bin/sh\nprintf '%s' '${JSON.stringify({ ok: true, result: { rateLimits } }).replace(/'/g, `'\\''`)}'\n`;
+
+test("orcaQuotaWarn: a window at or above 99% used prints the bare WARN body (no 'WARN: ' prefix - the caller's warn() adds it)", () => {
+  const path = quotaPath(answer({ claude: { status: "ok", session: null, weekly: { usedPercent: 99, windowMinutes: 10080, resetsAt: 1, resetDescription: "Sun 10:00 PM" }, monthly: null, fableWeekly: null } }));
+  expect(orcaQuota("claude", path)).toBe("claude quota low: weekly 99% used (resets Sun 10:00 PM)");
+});
+
+test("orcaQuotaWarn: several qualifying windows report the HIGHEST, never a sum", () => {
+  const path = quotaPath(
+    answer({ claude: { status: "ok", session: null, weekly: { usedPercent: 99, resetDescription: "Sun 10:00 PM" }, monthly: null, fableWeekly: { usedPercent: 100, resetDescription: "Sun 11:00 PM" } } }),
+  );
+  expect(orcaQuota("claude", path)).toBe("claude quota low: fableWeekly 100% used (resets Sun 11:00 PM)");
+});
+
+test("orcaQuotaWarn: below 99% on every window prints nothing", () => {
+  const path = quotaPath(answer({ claude: { status: "ok", session: null, weekly: { usedPercent: 50, resetDescription: "x" }, monthly: null, fableWeekly: null } }));
+  expect(orcaQuota("claude", path)).toBe("");
+});
+
+test("orcaQuotaWarn: a window just below the floor (98%) prints nothing", () => {
+  const path = quotaPath(answer({ claude: { status: "ok", session: null, weekly: { usedPercent: 98, resetDescription: "x" }, monthly: null, fableWeekly: null } }));
+  expect(orcaQuota("claude", path)).toBe("");
+});
+
+test("orcaQuotaWarn: the target harness's provider absent from rateLimits prints nothing (never iterates the other keys)", () => {
+  const path = quotaPath(answer({ codex: { status: "ok", weekly: { usedPercent: 99, resetDescription: "x" } }, claudeTarget: "x", inactiveClaudeAccounts: [{ weekly: { usedPercent: 99 } }] }));
+  expect(orcaQuota("claude", path)).toBe("");
+});
+
+test("orcaQuotaWarn: status != 'ok' prints nothing even past 99%", () => {
+  const path = quotaPath(answer({ claude: { status: "error", weekly: { usedPercent: 99, resetDescription: "x" } } }));
+  expect(orcaQuota("claude", path)).toBe("");
+});
+
+test("orcaQuotaWarn: a harness this fleet does not meter prints nothing and never shells out to orca at all", () => {
+  const path = quotaPath(null);
+  expect(orcaQuota("opencode", path)).toBe("");
+});
+
+test("orcaQuotaWarn: orca missing from PATH prints nothing", () => {
+  const path = quotaPath(null);
+  expect(orcaQuota("claude", path)).toBe("");
+});
+
+test("orcaQuotaWarn: orca exiting non-zero prints nothing", () => {
+  const path = quotaPath("#!/bin/sh\nexit 1\n");
+  expect(orcaQuota("claude", path)).toBe("");
+});
+
+test("orcaQuotaWarn: an ok:false answer prints nothing", () => {
+  const path = quotaPath(`#!/bin/sh\necho '{"ok":false}'\n`);
+  expect(orcaQuota("claude", path)).toBe("");
+});
+
+test("orcaQuotaWarn: unparseable JSON prints nothing", () => {
+  const path = quotaPath("#!/bin/sh\necho 'not json'\n");
+  expect(orcaQuota("claude", path)).toBe("");
+});

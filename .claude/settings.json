@@ -84,6 +84,18 @@
           }
         ]
       }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "h=\"$CLAUDE_PROJECT_DIR\"/bin/ac-watch-autoarm.sh; [ -x \"$h\" ] || exit 0; \"$h\"",
+            "asyncRewake": true,
+            "timeout": 3600
+          }
+        ]
+      }
     ]
   }
 }

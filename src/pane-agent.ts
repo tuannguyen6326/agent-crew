@@ -16,7 +16,8 @@
 //                        [--kind K] [--timeout SECS] [--replace-pane ID]
 //                        [--pane-file PATH] [--model M] [--deliverable PATH]
 //                        [--effort E] [--harness H] [--exec] [--observe PATH]
-//                        [--await-file PATH]
+//                        [--await-file PATH] [--fallback-harness H
+//                        [--fallback-model M] [--fallback-effort E]]
 //     --observe PATH: (--exec ONLY) publish a read-only observation descriptor
 //       (pane/tab + the real prompt/stdout/stderr paths) BEFORE launch, so an
 //       observer like ac-gate-watch can tail the ACTIVE one-shot run; the CALLER
@@ -111,8 +112,8 @@
 // through the NDJSON error protocol and BEFORE a pane is placed, unless this
 // module has an implemented arm for it IN THE MODE ASKED FOR:
 //   SESSION (no --exec, harness claude): claude, and only claude.
-//   CREWMATE (no --exec, harness codex | opencode | pi | cursor): the crewmate
-//     contract (harnessPaneArm, the twin of bin/ac-harness.sh's arm map).
+//   CREWMATE (no --exec, harness codex | opencode | pi | cursor | agy): the
+//     crewmate contract (harnessPaneArm, the twin of bin/ac-harness.sh's arm map).
 //   ONE-SHOT (--exec): codex, claude, opencode, pi, cursor, agy - the forms of
 //     ONESHOT below, which also owns the safety boundary each one does NOT
 //     have.
@@ -138,6 +139,30 @@
 // event's `pane` is empty. The SESSION and CREWMATE arms are unchanged: their
 // turn IS a pane, and they place one on the fleet's own backend.
 //
+// USAGE-LIMIT FALLBACK (--fallback-harness): a run the provider usage limit
+// stopped reruns ONCE on the named harness with --fallback-model and
+// --fallback-effort, for what is left of --timeout, carrying this run's --cwd,
+// --prompt-file, --label and --kind and nothing else; that rerun's stream and
+// exit status become this run's. The rerun is a PANE turn, through the
+// CREWMATE arm, when this run itself was one (no --exec) AND the fallback
+// harness has the crewmate arm (fallbackArm) - the only pane arm a lane may
+// use, never the SESSION arm, which shares the reviewer's own Stop hook
+// (SCOUT LANES, src/verify.ts header). Every other case - this run was
+// --exec, or the fallback harness has no crewmate arm - reruns one-shot, as
+// it always did; the warning line below names which form ran. A pane rerun
+// places and then reaps its OWN pane, since no external caller ever learns
+// it exists. The stopped run prints
+// `{"event":"warning","reason":"usage-limit-fallback",...}` and NO done line,
+// so a caller that waits for one reads only the rerun's. The limit is read
+// where the run already looks: a one-shot rung that exited non-zero or printed
+// nothing (its output and the last 25 lines of its stderr), and a pane whose
+// harness exited without a verdict or whose turn ENDED, in the last 25
+// non-blank lines of a 40-line pane read (the watcher's own window) - the lines of lib.ts's USAGE_LIMIT_ERE, plus CODEX_USAGE_LIMIT_ERE on
+// a codex run. Any other failure stays the failure it was, and a harness whose
+// limit line is not among those never falls back. The stopped pane is left to
+// the caller's reap, like any pane this run placed. A fallback harness with
+// NEITHER a crewmate pane arm NOR a one-shot form is refused up front.
+//
 // WHY THE SESSION ARM IS CLAUDE-ONLY - it is the DESIGN, not a gap awaiting an
 // implementer: the pane-agent session is for claude only, and codex and
 // opencode run the crewmate arm instead.
@@ -158,13 +183,13 @@
 //     fine for a one-line verdict, not for the reviewer's JSON-object contract.
 // The CREWMATE arm needs NEITHER: the agent writes its answer to a FILE and
 // announces its own completion, so file exists = turn ended and file contents
-// = the final message. Both codex and opencode are VERIFIED to do exactly that
-// on the brief alone, with no harness-specific mechanism (harness-facts.md,
-// `codex` and `opencode` Completion bullets, each citing its own observations). What the
+// = the final message. codex, opencode and agy are VERIFIED to do exactly
+// that on the brief alone, with no harness-specific mechanism (harness-facts.md,
+// `codex`, `opencode` and `agy` Completion bullets, each citing its own observations). What the
 // crewmate arm gives up is the session: no resume, no session id, and no live
-// composer to steer into, and neither harness pins a caller-minted session id
-// (harness-facts.md Resume bullets), so `--resume` is REFUSED here exactly as
-// under --exec.
+// composer to steer into, and none of the three pins a caller-minted session
+// id (harness-facts.md Resume bullets), so `--resume` is REFUSED here exactly
+// as under --exec.
 //
 // What the CREWMATE arm still owes, and how it discharges it:
 //   1. PROMPT DELIVERY - as its OWN TYPED LINE after the harness comes up, never
@@ -648,7 +673,9 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSy
 import { userInfo } from "node:os";
 import { dirname, isAbsolute } from "node:path";
 import {
+  CODEX_USAGE_LIMIT_ERE,
   STARTED_BIN,
+  USAGE_LIMIT_ERE,
   arithValue,
   backendDialogAnswerPane,
   backendHarnessUpPane,
@@ -1091,7 +1118,8 @@ export const ONESHOT: Record<string, (m: string, e: string, timeout: string) => 
   opencode: (m, e) => `opencode run${opt("-m", m)}${opt("--variant", e)}`,
   pi: (m, e) => `pi -p${opt("--model", m)}${opt("--thinking", e)}`,
   cursor: (m) => `cursor-agent -p --trust${opt("--model", m)}`,
-  agy: (m, _e, timeout) => `agy --mode plan --dangerously-skip-permissions${m === "" ? "" : ` --model "${m}"`} --print-timeout ${timeout}s -p`,
+  // --print-timeout rides only when a caller actually has one (brain.ts's synthesize does not) - an empty value composes an invalid Go duration.
+  agy: (m, _e, timeout) => `agy --mode plan --dangerously-skip-permissions${m === "" ? "" : ` --model "${m}"`}${timeout === "" ? "" : ` --print-timeout ${timeout}s`} -p`,
 };
 
 export function oneshotLaunch(h: string, m = "", e = "", timeout = ""): string | null {
@@ -1105,6 +1133,14 @@ export function oneshotLaunch(h: string, m = "", e = "", timeout = ""): string |
 export function effortFlag(e: string): string | null {
   if (["", "low", "medium", "high", "xhigh", "max"].includes(e)) return e;
   return e === "ultracode" ? "xhigh" : null;
+}
+
+// USAGE-LIMIT FALLBACK's own arm choice (header): a pane turn only when this
+// run was itself one (no --exec) AND the fallback harness has the CREWMATE
+// arm - the one pane arm a lane may use (SESSION shares the reviewer's own
+// Stop hook, so it is never a lane's). Anything else reruns one-shot.
+export function fallbackArm(execArm: boolean, fallbackHarness: string): "pane" | "oneshot" {
+  return !execArm && harnessPaneArm(fallbackHarness) === "crewmate" ? "pane" : "oneshot";
 }
 
 const FAIL_JQ = '{event:"done",status:"error",error:$e}';
@@ -1255,7 +1291,7 @@ function reap(_args: string[]): never {
   process.exit(0);
 }
 
-const RUN_FLAGS =["--cwd", "--prompt-file", "--resume", "--label", "--kind", "--timeout", "--replace-pane", "--pane-file", "--model", "--effort", "--harness", "--observe", "--deliverable", "--await-file"];
+const RUN_FLAGS =["--cwd", "--prompt-file", "--resume", "--label", "--kind", "--timeout", "--replace-pane", "--pane-file", "--model", "--effort", "--harness", "--observe", "--deliverable", "--await-file", "--fallback-harness", "--fallback-model", "--fallback-effort"];
 
 // `ac_state_dir 2>/dev/null`: <physical home>/state, minted when it can be;
 // "" homeless or where cd cannot enter the home.
@@ -1289,6 +1325,7 @@ async function run(args: string[]): Promise<never> {
   const OBSERVE = flag("--observe");
   const DELIVERABLE = flag("--deliverable");
   const AWAITFILE = flag("--await-file");
+  const FALLBACK = flag("--fallback-harness");
   let MODEL = flag("--model");
   let EFFORT = flag("--effort");
 
@@ -1298,6 +1335,8 @@ async function run(args: string[]): Promise<never> {
   if (execArm && SID) fail("--exec runs a one-shot command: there is no session to --resume");
   if (execArm && PANEFILE) fail("--exec places no pane: there is no identity to write to --pane-file");
   if (OBSERVE && !execArm) fail("--observe is only valid with --exec (the one-shot arm)");
+  if (FALLBACK && harnessPaneArm(FALLBACK) !== "crewmate" && oneshotLaunch(FALLBACK) === null)
+    fail(`fallback harness '${FALLBACK}' has no crewmate pane arm and no one-shot form - a fallback reruns the lane as a pane turn when it can, else one-shot`);
   if (KIND === "" || /[^a-z0-9-]/.test(KIND)) fail(`kind must be [a-z0-9-]: ${KIND}`);
   if (!/^[+-]?[0-9]+$/.test(TIMEOUT)) fail(`timeout must be a whole number of seconds: ${TIMEOUT}`);
   // strictDecimal on the digits alone: a leading zero is decimal (never
@@ -1361,6 +1400,15 @@ async function run(args: string[]): Promise<never> {
   // Validated before a pane is placed, so a bad knob fails through the NDJSON
   // protocol instead of leaking a live pane whose claude then refuses the flag.
   let EFFORT_FLAG = effortFlag(EFFORT) ?? fail(`invalid effort: ${EFFORT} (expected low|medium|high|xhigh|max|ultracode)`);
+  // A caller that asked for a tier and got the model's own should hear it
+  // from the run, not infer it from a bill - true of agy on EITHER arm: the
+  // ONE-SHOT form and the CREWMATE launch line both drop the flag the same
+  // way (ONESHOT / buildLaunch, src/lib-spawn.ts), so the warning sits above
+  // the arm split rather than inside just one of its branches.
+  if (HARNESS === "agy" && EFFORT_FLAG) {
+    emit(`{"event":"warning","message":"agy carries its effort tier inside the model name and refuses --effort; the configured effort '${EFFORT_FLAG}' was dropped - pick the model whose name states the tier you want"}`);
+    EFFORT_FLAG = "";
+  }
 
   let ARM: "session" | "crewmate" | "oneshot";
   if (execArm) {
@@ -1369,17 +1417,11 @@ async function run(args: string[]): Promise<never> {
       fail(
         `harness '${HARNESS}' has no one-shot form here (armed for --exec: codex, claude, opencode, pi, cursor, agy) - a one-shot arm owes the command form whose process exit is the turn end and whose stdout is the final message; see HARNESS ARMS in bin/ac-pane-agent.sh`,
       );
-    // A caller that asked for a tier and got the model's own should hear it
-    // from the run, not infer it from a bill.
-    if (HARNESS === "agy" && EFFORT_FLAG) {
-      emit(`{"event":"warning","message":"agy carries its effort tier inside the model name and refuses --effort; the configured effort '${EFFORT_FLAG}' was dropped - pick the model whose name states the tier you want"}`);
-      EFFORT_FLAG = "";
-    }
   } else
     ARM =
       harnessPaneArm(HARNESS) ??
       fail(
-        `harness '${HARNESS}' has no arm here for an interactive turn (armed: claude as a pane SESSION; codex, opencode, pi and cursor through the CREWMATE contract) - arming another means VERIFYING that it writes its final message where its brief tells it to and announces its own completion; see HARNESS ARMS in bin/ac-pane-agent.sh`,
+        `harness '${HARNESS}' has no arm here for an interactive turn (armed: claude as a pane SESSION; codex, opencode, pi, cursor and agy through the CREWMATE contract) - arming another means VERIFYING that it writes its final message where its brief tells it to and announces its own completion; see HARNESS ARMS in bin/ac-pane-agent.sh`,
       );
   if (ARM === "crewmate" && SID) fail(`the crewmate arm runs '${HARNESS}', which Agent Crew cannot resume: there is no session to --resume`);
   if (!isDir(CWD)) fail(`cwd missing: ${CWD}`);
@@ -1399,7 +1441,11 @@ async function run(args: string[]): Promise<never> {
   // Homeless is this module's normal case, and the state dir's refusal is
   // swallowed: ac-verify reads stdout and stderr as ONE stream it jq-parses.
   let MARKDIR = process.env.AC_FLEET_STATE || stateDirQuiet();
-  MARKDIR = MARKDIR ? `${MARKDIR}/.pane-agent-tmp` : "/tmp";
+  // agy's own permission gate asks for approval on any write under a HIDDEN
+  // directory outside its workspace, even once Auto mode's outside-workspace
+  // write relaxation applies (live-probed; harness-facts.md agy section) -
+  // so agy alone gets a non-hidden sibling, never pruned by the same W14 gap.
+  MARKDIR = MARKDIR ? `${MARKDIR}/${HARNESS === "agy" ? "pane-agent-tmp-agy" : ".pane-agent-tmp"}` : "/tmp";
   if (sh(["mkdir", "-p", MARKDIR], "inherit", "inherit", "ignore").status !== 0) MARKDIR = "/tmp";
   const b = baseName(CWD);
   const pid = process.pid;
@@ -1728,6 +1774,40 @@ async function run(args: string[]): Promise<never> {
     process.exit(1);
   };
 
+  // USAGE-LIMIT FALLBACK (header). The stopped run prints no done line: a
+  // caller that waits for one must read only the rerun's.
+  const usageLimit = (text: string): string => {
+    const hits = text.match(new RegExp(HARNESS === "codex" ? `${USAGE_LIMIT_ERE}|${CODEX_USAGE_LIMIT_ERE}` : USAGE_LIMIT_ERE, "g"));
+    return hits ? hits[hits.length - 1]! : "";
+  };
+  const paneLimit = (): string => {
+    const cap = backendCapturePane(P, "40", { stdout: "pipe", stderr: "ignore" });
+    if (cap.exited || cap.status !== 0) return "";
+    // The watcher's window: blank rows go BEFORE the count, or a short screen
+    // in a tall pane pushes its one limit line out of it.
+    return usageLimit(cap.out.toString("utf8").split("\n").filter((l) => l !== "").slice(-25).join("\n"));
+  };
+  const fallBack = (limit: string): never => {
+    const arm = fallbackArm(execArm, FALLBACK);
+    emit(JSON.stringify({ event: "warning", reason: "usage-limit-fallback", message: `${HARNESS} stopped on the provider usage limit (${limit}) - rerunning ${arm === "pane" ? "as a pane turn" : "one-shot"} on ${FALLBACK}` }));
+    const carried = ["--cwd", "--prompt-file", "--label", "--kind"].flatMap((f) => (flag(f) ? [f, flag(f)] : []));
+    const opt = (f: string, v: string): string[] => (v ? [f, v] : []);
+    // No external caller tracks this nested pane - it was never a lane of
+    // its own - so this run places it and reaps it itself.
+    const fbPaneFile = arm === "pane" ? `${MARKDIR}/ac-pane-fallback.${b}.${pid}.pane` : "";
+    const r = sh(
+      [`${STARTED_BIN}/ac-pane-agent.sh`, "run", ...(fbPaneFile ? ["--pane-file", fbPaneFile] : ["--exec"]), "--harness", FALLBACK, ...opt("--model", flag("--fallback-model")), ...opt("--effort", flag("--fallback-effort")), ...carried, "--timeout", minus(dl(), dateS()) ?? "0"],
+      "inherit",
+      "inherit",
+      "inherit",
+    );
+    if (fbPaneFile) {
+      const fbPane = (readText(fbPaneFile) ?? "").split(" ")[0] ?? "";
+      if (fbPane) sh([`${STARTED_BIN}/ac-pane-agent.sh`, "reap-pane", "--pane", fbPane], "ignore", "ignore", "ignore");
+    }
+    process.exit(r.status);
+  };
+
   let awaitSeenAt = "";
   for (let i = 0; test(dateS(), "-lt", dl()); i++) {
     if (ARM === "session") announce();
@@ -1757,6 +1837,10 @@ async function run(args: string[]): Promise<never> {
         // The rung's own exit status decides first; a rung that died, or
         // judged nothing, never falls through to the scrollback floor.
         const rc = readText(RCF) ?? "";
+        if (FALLBACK && (rc !== "0" || !nonEmpty(OUTF))) {
+          const limit = usageLimit(`${(readText(ERRF) ?? "").split("\n").slice(-25).join("\n")}\n${readText(OUTF) ?? ""}`);
+          if (limit) fallBack(limit);
+        }
         if (rc !== "0") fail(`one-shot rung '${HARNESS}' produced no verdict: the one-shot rung exited ${rc || "with no recorded status"} (stderr: ${ERRF})`);
         if (!nonEmpty(OUTF)) fail(`one-shot rung '${HARNESS}' produced no verdict: the one-shot rung exited 0 but printed nothing (stderr: ${ERRF})`);
         if (!harvestFrom(OUTF, `${MARKDIR}/ac-pane-exec.${b}.${pid}.jsonl`, "command")) fail(`one-shot rung '${HARNESS}' produced no verdict: could not wrap the rung's stdout (${OUTF})`);
@@ -1776,6 +1860,10 @@ async function run(args: string[]): Promise<never> {
     }
     // A harness exiting without an announcement is a POSITIVE failure signal;
     // a verdict file left behind is named, the only trace of how far it got.
+    if (FALLBACK && ARM === "crewmate" && isFile(EXITMARK)) {
+      const limit = paneLimit();
+      if (limit) fallBack(limit);
+    }
     if (ARM === "crewmate" && isFile(EXITMARK)) fail(`harness '${HARNESS}' exited (status ${crewRc()}) without announcing a verdict - ${nonEmpty(VERDICT) ? `it did leave one at ${VERDICT}` : "and wrote none"}`);
     if (i % 5 === 4 && ARM === "oneshot") {
       // A one-shot has no pane, so its liveness is the background process -
@@ -1790,6 +1878,12 @@ async function run(args: string[]): Promise<never> {
       if (!live) {
         emit(`{"event":"done","status":"pane_closed","session_id":"${NEWSID}","transcript":"${TRANSCRIPT}","pane":"${P}","error":"pane closed while turn in flight"}`);
         process.exit(1);
+      }
+      // The watcher's rule: a limit line counts only on an ENDED turn, so the
+      // same words scrolling past in a diff the agent is reading never do.
+      if (FALLBACK && ["idle", "done"].includes(agentStatus())) {
+        const limit = paneLimit();
+        if (limit) fallBack(limit);
       }
     }
     if (TRANSCRIPT && i > 45) {

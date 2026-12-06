@@ -77,8 +77,8 @@ case "$out" in *"verification agents, not crew"*) fail "crew-only: no verify sec
 
 assert_fails "$BIN/ac-dash.sh" --bogus
 
-# --- same-done-miscount-in-three-more-surfaces: BACKLOG done means real done -
-# two-dashboards lead (ac-dash-crew-heading-swallows-verifiers): the last bug of
+# --- BACKLOG done means real done -
+# two-dashboards lead: the last bug of
 # this shape had to be fixed in both dashboards, so this terminal one gets its
 # own fixture rather than assuming the bun-side fix covers it.
 cat >"$AC_HOME/records/backlog.md" <<'EOF'

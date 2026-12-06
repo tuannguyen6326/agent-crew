@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ac-review-poll.test.sh - bin/ac-review.sh's req()/cmd_poll, two behaviours
-# from the captain-hold-has-no-machine-representation-wake family, fold (a):
+# from the family, fold (a):
 #
 #   W3 (transport classification): req() must not misdiagnose every curl
 #   failure as "dashboard unreachable ... start it" - a genuine connection

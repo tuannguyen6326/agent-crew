@@ -108,6 +108,13 @@ while IFS= read -r cmd; do
   assert_eq "$rc" "0" "$script is missing and its wiring line reports $rc - a missing hook must never wedge a turn"
 done < <(jq -r '.hooks[][] | .hooks[]?.command' "$cl")
 
+# A turn that ends on an API error runs no Stop phase (measured, claude
+# 2.1.331: StopFailure fires instead), so the watcher auto-arm rides both
+# events with one wiring - a difference between the two is a drift.
+autoarm_wiring() { jq -cS --arg ev "$1" '[.hooks[$ev][]?.hooks[]? | select(.command | contains("ac-watch-autoarm.sh"))]' "$cl"; }
+assert_eq "$(autoarm_wiring Stop | jq -r 'length')" "1" "claude wires the watcher auto-arm under Stop once"
+assert_eq "$(autoarm_wiring StopFailure)" "$(autoarm_wiring Stop)" "and identically under StopFailure - an error-ended turn is a turn end too"
+
 # --- the deny guards without bun: denied or reported, never silently allowed --
 # The four PreToolUse guards start through ac_bun_exec_guard, and a guard shim
 # that cannot source bin/ac-bun.sh denies too.

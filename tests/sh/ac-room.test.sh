@@ -229,7 +229,7 @@ assert_fails "$BIN/ac-room.sh" close widget shipped        # chief not demoted
 rm -f "$AC_HOME/state/widget-chief.meta"
 # Membership is AUTHORITATIVE, never an id prefix - LINK 2 of the cascade that
 # made a chief undemotable: an UNRELATED family whose id merely STARTS WITH this
-# one (the distro's fixed `learning` room against a `learning-curate-automation`
+# one (the distro's fixed `learning` room against an
 # epic) held the room open, so the deadlock outlived the demote fix. An epic
 # STORY still blocks: it belongs by its meta fleet_scope alone.
 printf 'kind=ship\n' >"$AC_HOME/state/widget-curate-automation.meta"
@@ -339,8 +339,7 @@ assert_eq "$("$BIN/ac-room.sh" pending spoof)" "1" \
 "$BIN/ac-room.sh" post spoof captain "DECIDED: approve" >/dev/null
 assert_eq "$("$BIN/ac-room.sh" pending spoof)" "0" "a real DECIDED at the verb position still settles"
 
-# SPOOFING, same shape, two siblings (routed out of ac-lib-shared-helper-
-# hardening rather than fixed inline, per Karpathy): ac_room_pending's actor
+# SPOOFING, same shape, two siblings (routed rather than fixed inline, per Karpathy): ac_room_pending's actor
 # field was position-pinned above, but ac_room_review_rulings and
 # ac_room_handback_families shared the same greedy `.*> ` and were left
 # unpinned. ac_room_handback_families drives `list`'s HANDBACK state directly,
@@ -504,7 +503,7 @@ assert_eq "$("$BIN/ac-room.sh" pending parennocolon)" "1" "paren DECIDED (no col
 "$BIN/ac-room.sh" post twoopen captain "DECIDED twoopen: go" >/dev/null
 assert_eq "$("$BIN/ac-room.sh" pending twoopen)" "1" "attributed DECIDED settles exactly one"
 
-# gate-loop-receipts: GATE-LOOPED: is the roomchief's receipt for a gate its
+# GATE-LOOPED: is the roomchief's receipt for a gate its
 # judge REJECTED and it looped back to the crewmate itself - no captain
 # decision, so it adds NO pending (like GATE-PASSED (auto):, by the same
 # token-boundary rule - GATE-LOOPED is not the counted `GATE:` token).
@@ -524,7 +523,7 @@ assert_eq "$("$BIN/ac-room.sh" pending loop)" "0" "only DECIDED settles the real
 
 # A family whose ONLY gate rounds were chief-internal loops (no open captain
 # gate) has pending 0 and closes - the incident this grammar retires: before
-# it, drain-race-r1 needed fabricated accounting DECIDEDs to unblock close.
+# it, needed fabricated accounting DECIDEDs to unblock close.
 "$BIN/ac-room.sh" post onlyloop crewchief "spawned onlyloop (staged)" >/dev/null
 "$BIN/ac-room.sh" post onlyloop onlyloop-chief "GATE-LOOPED: spec r1 REJECTED, looping" >/dev/null
 "$BIN/ac-room.sh" post onlyloop onlyloop-chief "SELF-APPROVED: spec r2 - gate-agent[codex]: approve + chief concur" >/dev/null
@@ -638,7 +637,7 @@ assert_eq "$(printf '%s\n' "$emptyshow" | grep -c '^- \[' || true)" "0" "an empt
 # Legacy-read carve-out: ac-brief.sh/ac-spawn.sh now MINT only [a-z0-9-], but
 # ac-room.sh (a read/consume-existing path) deliberately keeps the loose
 # [a-zA-Z0-9_-] charset, so a family id already on disk with an underscore
-# (the one real precedent: verify-leaks-pane-tab-lease-on-every-ac_die-path,
+# (the one real precedent:
 # landed and no longer mintable) must stay fully readable.
 "$BIN/ac-room.sh" post "legacy_family" crewchief "spawned legacy_family" >/dev/null
 assert_contains "$("$BIN/ac-room.sh" show legacy_family)" "spawned legacy_family" \
@@ -709,9 +708,8 @@ done
 # `list` must not read `inbox: clear` while a chief pane sits LIVE-BLOCKED on
 # an interactive prompt with ZERO room markers - the SILENT path one rung
 # earlier than the markerless-POST warn above: this chief posts NOTHING AT
-# ALL, so that warn never fires (pane-select-escalation-leaves-the-inbox-
-# reading-zero, observed live 2026-07-28 on family
-# routed-pane-rules-for-gate-codereview-roomchief: both panes stamped
+# ALL, so that warn never fires (observed live 2026-07-28 on family
+# both panes stamped
 # needs-decision while `list`/`pending` read 0). The liveness source is the
 # watcher's OWN stamp (src/watch.ts checkFleet's ask-alert touches state/.ask-<id> the
 # instant backend_agent_blocked is true and rm -f's it the instant it
@@ -839,7 +837,7 @@ assert_fails "$BIN/ac-room.sh" post ownfam crewchief "SELF-APPROVED: spec - grou
 assert_fails "$BIN/ac-room.sh" post ownfam crewchief "LANDED: shipped to main"
 assert_fails "$BIN/ac-room.sh" handback ownfam "landed, please close"
 # DECIDED is guarded too (occurrence 3's shape: two DECIDED for one choice,
-# 93 seconds apart, family pool-health-ignores-the-new-broken-slot-state) -
+# 93 seconds apart) -
 # a real captain-answer DECIDED posted unscoped, with NO
 # AC_ROOM_PROMOTE_RECEIPT declaration, must be refused exactly like TRIAGE.
 assert_fails "$BIN/ac-room.sh" post ownfam crewchief "DECIDED: approve, duplicate captain answer"
@@ -915,7 +913,7 @@ AC_ROOM_PROMOTE_RECEIPT=1 "$BIN/ac-room.sh" post ownfam crewchief \
 assert_contains "$(cat "$AC_HOME/data/ownfam/room.md")" "captain-initiated promote (order ref: x)" \
   "the cap-gate exemption receipt still posts unscoped when it declares AC_ROOM_PROMOTE_RECEIPT=1"
 
-# --- perf (room-list-forks-per-room-while-the-batch-facility-sits-unused) --
+# --- perf --
 # THE decisive test: `list`'s per-room forks (ac_room_pending,
 # ac_room_handback_families, basename/dirname, grep|tail|cut, ac_state_dir)
 # collapse into a batched projection - this proves the output stays
@@ -971,8 +969,7 @@ EOF
 # one failure this task's brief forbids outright. Both with and without a
 # live blocked-chief stamp, per the same finding (the combination is
 # LIVE-VERIFIED in repo-knowledge: "a family with an empty room.md and a
-# live .ask-<fam>-chief stamp", by: pane-select-escalation-leaves-the-inbox-
-# reading-zero).
+# live .ask-<fam>-chief stamp").
 : >"$AC_HOME/data/byteid-empty/room.md"
 : >"$AC_HOME/data/byteid-emptyblocked/room.md"
 touch "$AC_HOME/state/.ask-byteid-emptyblocked-chief"
@@ -1397,12 +1394,12 @@ assert_eq "$(rroom m4)" "# Room: m4
 # 5. the live-roomchief guard: refused unscoped, every guarded receipt; an
 #    unreadable backend, a handle-less meta and a bogus meta backend fail
 #    OPEN; an unreadable meta reads as orca, silently.
-rguard() { printf "ERROR: post: %s has a LIVE roomchief - its own TRIAGE/GATE/ASK/SELF-APPROVED/LANDED/HANDBACK/GATE-ROUTING/R1-DISPOSITION/DECIDED/STAGE-ADMISSION receipts belong to it, never to an unscoped caller (rooms-threads skill: 'Two chiefs on one family is a role violation, not extra help')" "$1"; }
+rguard() { printf "ERROR: post: %s has a LIVE roomchief - its own TRIAGE/GATE/ASK/SELF-APPROVED/LANDED/HANDBACK/GATE-ROUTING/R1-DISPOSITION/DECIDED/STAGE-ADMISSION/STANDING receipts belong to it, never to an unscoped caller (rooms-threads skill: 'Two chiefs on one family is a role violation, not extra help')" "$1"; }
 rat rchief gd
-for rt in 'TRIAGE: dup' 'GATE-ROUTING: x' 'HANDBACK: x' 'DECIDED: dup' 'STAGE-ADMISSION: stage=spec' 'LANDED: x' 'SELF-APPROVED: x' 'R1-DISPOSITION: x'; do
+for rt in 'TRIAGE: dup' 'GATE-ROUTING: x' 'HANDBACK: x' 'DECIDED: dup' 'STAGE-ADMISSION: stage=spec' 'LANDED: x' 'SELF-APPROVED: x' 'R1-DISPOSITION: x' 'STANDING: x'; do
   rrefuse 1 "$(rguard gd)" post gd crewchief "$rt"
 done
-assert_eq "$(cat "$RH/orca.log")" "$(for i in 1 2 3 4 5 6 7 8; do printf 'orca terminal show --terminal pgd --json\n'; done)" "5: each refusal probed the chief's pane"
+assert_eq "$(cat "$RH/orca.log")" "$(for i in 1 2 3 4 5 6 7 8 9; do printf 'orca terminal show --terminal pgd --json\n'; done)" "5: each refusal probed the chief's pane"
 rat touch '$H/orca.unreachable'
 rpost gd crewchief 'TRIAGE: backend unreadable'
 rat rm -f '$H/orca.unreachable'
@@ -1448,7 +1445,7 @@ osascript -e display notification "n6f: GATE: osascript fails" with title "crew 
 # 7. the markerless WARN: a chief actor at 0 pending, not on a recognized verb.
 rrun post w7 w7-chief 'still investigating'
 assert_eq "$RC:$(rout):$(rerr)" "0:posted to HOME/home/data/w7/room.md:WARN: post: w7-chief posted with no marker while w7 has 0 pending - if you are actually waiting on the captain, post an ASK:/GATE: instead" "7: warned"
-for rt in 'TRIAGE: t' 'SELF-APPROVED: s' 'LANDED: l' 'PROMOTED: p' 'DEMOTED: d' 'CORRECTION: c' 'HANDBACK-REFUSED: h' 'CLOSED: c' 'R1-DISPOSITION: r' 'STAGE-ADMISSION: s'; do
+for rt in 'TRIAGE: t' 'SELF-APPROVED: s' 'LANDED: l' 'PROMOTED: p' 'DEMOTED: d' 'CORRECTION: c' 'HANDBACK-REFUSED: h' 'CLOSED: c' 'R1-DISPOSITION: r' 'STAGE-ADMISSION: s' 'STANDING: s'; do
   rpost w7 w7-chief "$rt"
 done
 rpost w7 crewchief 'GATE: open'
@@ -1888,5 +1885,26 @@ fi
 # orca always reads the caller's stdin at every call, regardless of what any
 # call site passes it (backendCall's comment, src/lib.ts), so there is no
 # stdin-by-position distinction left to prove here.
+
+# 19. standing: usage, the room record, the FLEET-spool wake (even scoped,
+#     never the family's own), no pending effect, no hand-back/demote.
+rat rseed
+RSTU="ERROR: usage: ac-room.sh standing <family> <text...>"
+rrefuse 1 "$RSTU" standing; rrefuse 1 "$RSTU" standing st
+rat rchief stg
+rrefuse 1 "$(rguard stg)" standing stg 'an unscoped caller impersonating the live roomchief'
+rat rm -f '$H/home/state/stg-chief.meta' '$H/home/state/.pane-stg-chief'
+rrun standing st 'lint never --all'
+assert_eq "$RC:$(rout):$(rerr)" "0:standing posted and queued for st - $RQUIET:" "19: a standing relay"
+assert_eq "$(rlast st)" "- [$RTS] st-chief> STANDING: lint never --all" "19: the room keeps the verbatim text"
+assert_eq "$(cat "$RH"/home/state/.wake-spool/*)" "1767225600	standing	st-chief	lint never --all" "19: the FLEET-spool record"
+rrun pending st; assert_eq "$(rout)" "0" "19: STANDING: opens no pending item"
+rrun list; assert_contains "$(rout)" "ok                  st" "19: the roomchief is not handed back"
+rat rm -rf '$H/home/state/.wake-spool'
+RENV=(AC_SCOPE=st); rrun standing st 'scoped relay'; RENV=()
+assert_eq "$RC:$(rout)" "0:standing posted and queued for st - $RQUIET" "19: a standing relay from a scoped session"
+assert_eq "$(cat "$RH"/home/state/.wake-spool/*)" "1767225600	standing	st-chief	scoped relay" "19: ...still wakes the FLEET"
+assert_no_file "$RH/home/state/.wake-spool.st" "19: never filed to its own family"
+rat rm -rf '$H/home/state/.wake-spool'
 
 pass

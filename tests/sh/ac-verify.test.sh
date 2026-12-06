@@ -222,6 +222,15 @@ case "$1 $2" in
     printf 'return %s --force\n' "${4#path:}" >>"$VERIFY_TREE_LOG"
     printf '{"ok":true,"result":{}}\n'; exit 0 ;;
   "terminal list") printf '{"ok":true,"result":{"terminals":[]}}\n'; exit 0 ;;
+  "account list")
+    # Unset (every existing row) keeps today's unhandled/ok:false answer -
+    # only the QUOTA PRE-CHECK rows below ever set it, naming the harness
+    # whose quota should read low.
+    if [ -n "${VERIFY_QUOTA_LOW_HARNESS:-}" ]; then
+      printf '{"ok":true,"result":{"rateLimits":{"%s":{"status":"ok","session":{"usedPercent":99,"resetDescription":"later"}}}}}\n' "$VERIFY_QUOTA_LOW_HARNESS"
+      exit 0
+    fi
+    printf '{"ok":false,"error":{"message":"unhandled: %s"}}\n' "$*"; exit 1 ;;
   *) printf '{"ok":false,"error":{"message":"unhandled: %s"}}\n' "$*"; exit 1 ;;
 esac
 EOF
@@ -254,7 +263,7 @@ while [ $# -gt 0 ]; do
     --pane-file) pane_file="$2"; shift ;;
     --kind) kind="$2"; shift ;;
     --label) label="$2"; shift ;;
-    --timeout|--model|--effort|--harness|--await-file) shift ;;
+    --timeout|--model|--effort|--harness|--await-file|--fallback-harness|--fallback-model|--fallback-effort) shift ;;
     --exec) ;;
     *) printf 'unexpected pane arg: %s\n' "$1" >&2; exit 2 ;;
   esac
@@ -748,6 +757,15 @@ rc=0; args_err="$(AC_VERIFY_START_TIMEOUT=08 "$BIN/ac-verify.sh" codereview --re
   --family "$family" --caller "$caller" --intent "$intent" --output "$args_out" 2>&1 >/dev/null)" || rc=$?
 assert_eq "$rc" "1" "a knob with a leading zero exits 1 - \$(( )) reads it as octal, and 08 is no octal number"
 assert_contains "$args_err" "ERROR: AC_VERIFY_START_TIMEOUT must be a non-negative integer without leading zeros: 08" "...naming the knob"
+# config/verify-scout-timeout is AC_VERIFY_SCOUT_TIMEOUT's fleet-wide fallback
+# (env > file > 900) and gets the same validation, naming the file instead of
+# the env var so the refusal points at what to fix.
+printf 'abc\n' >"$AC_HOME/config/verify-scout-timeout"
+rc=0; args_err="$(AC_VERIFY_SCOUT_TIMEOUT= "$BIN/ac-verify.sh" codereview --repo "$repo" --ref "$target" --base "$base" \
+  --family "$family" --caller "$caller" --intent "$intent" --output "$args_out" 2>&1 >/dev/null)" || rc=$?
+assert_eq "$rc" "1" "a non-numeric scout-timeout config value exits 1"
+assert_contains "$args_err" "ERROR: config/verify-scout-timeout must be a non-negative integer without leading zeros: abc" "...naming the file"
+rm -f "$AC_HOME/config/verify-scout-timeout"
 assert_no_file "$tree_log" "a refused flag or knob takes no lease"
 assert_no_file "$args_out" "...and publishes nothing"
 
@@ -1765,8 +1783,8 @@ assert_no_file "$AC_HOME/state/$VERIFY_EXPECT_ID.meta" "invalid ask-user reaps: 
 assert_eq "$(grep -c '^return ' "$tree_log" || true)" "$((before_returns + 1))" "invalid ask-user reaps: lease returned"
 assert_eq "$(grep -c '^reap-pane ' "$pane_log" || true)" "$((before_reaps + 1))" "invalid ask-user reaps: pane reaped"
 
-# The confirmed cleanup-asymmetry leak (family
-# verify-leaks-pane-tab-lease-on-every-ac_die-path): a plain ac_die reachable
+# The confirmed cleanup-asymmetry leak:
+# a plain ac_die reachable
 # once the pane exists - pane_rc!=0, or a non-ok terminal status
 # (pane_closed/timeout/error) - used to leave the pane, its tab, and the
 # leased worktree orphaned, reclaimed only as a side effect of the NEXT
@@ -2611,7 +2629,7 @@ cat >"$AC_HOME/config/crew-dispatch.json" <<'EOF'
   "panes": {
     "codereview-scout": {
       "lanes": [
-        {"harness": "codex", "model": "gpt-5.6-sol"},
+        {"harness": "codex", "model": "gpt-5.6-sol", "fallback": {"harness": "agy", "model": "Gemini 3.8 Flash (Low)"}},
         {"harness": "opencode", "model": "qwen3.7-plus", "effort": "high"},
         {"harness": "agy", "model": "Gemini 3.8 Flash (High)"}
       ]
@@ -2653,8 +2671,9 @@ assert_eq "$(grep -c ' &$' "$sdir/run-lanes.sh")" "3" "every lane starts concurr
 assert_contains "$(cat "$sdir/commands.txt")" "run --harness codex" "lane 1 is a pane turn"
 assert_contains "$(cat "$sdir/commands.txt")" "--label $VERIFY_EXPECT_ID-scout-1" "...labelled as this round's lane"
 assert_contains "$(cat "$sdir/commands.txt")" "--pane-file $sdir/1.pane" "...publishing its pane for the reap"
-assert_contains "$(cat "$sdir/commands.txt")" "run --exec --harness agy" "a harness with no pane arm runs one-shot"
+assert_contains "$(cat "$sdir/commands.txt")" "run --harness agy" "lane 3 is a pane turn too - agy carries the crewmate arm"
 assert_contains "$(cat "$sdir/commands.txt")" "--label $VERIFY_EXPECT_ID-scout-3" "...still labelled as this round's lane"
+assert_contains "$(cat "$sdir/commands.txt")" "--pane-file $sdir/3.pane" "...publishing its pane for the reap"
 assert_contains "$(cat "$sdir/commands.txt")" "--kind codereview-scout" "...under its own kind"
 assert_contains "$(cat "$sdir/commands.txt")" "--model 'qwen3.7-plus'" "a lane's model rides as a quoted flag"
 # Lane 3's model carries SPACES, which this whole wire exists to survive: the
@@ -2664,7 +2683,10 @@ assert_contains "$(cat "$sdir/commands.txt")" "--model 'qwen3.7-plus'" "a lane's
 assert_contains "$(cat "$sdir/commands.txt")" "--model 'Gemini 3.8 Flash (High)'" \
   "a model name with spaces reaches the lane whole"
 assert_contains "$(cat "$sdir/commands.txt")" "--effort high" "a configured effort rides its lane"
-for p in pLane1 pLane2; do
+assert_contains "$(grep -- '--label [^ ]*-scout-1 ' "$sdir/commands.txt")" "--fallback-harness agy --fallback-model 'Gemini 3.8 Flash (Low)'" \
+  "a lane's usage-limit fallback rides its own command"
+case "$(grep -- '--label [^ ]*-scout-2 ' "$sdir/commands.txt")" in *--fallback-*) fail "a lane that declares no fallback must carry none" ;; esac
+for p in pLane1 pLane2 pLane3; do
   assert_contains "$(cat "$pane_log")" "reap-pane --pane $p" "the facade reaps lane pane $p once harvested"
 done
 assert_contains "$(cat "$jp")" "status --porcelain" "...and to check the tree once the lanes are back"
@@ -2934,6 +2956,101 @@ assert_contains "$(cat "$jp")" "Named artifact: $AC_HOME/data/sib-req/plan/repor
 assert_contains "$(cat "$(dirname "$jp")/scouts/commands.txt")" "run --exec --harness claude" \
   "a claude lane runs one-shot, never as a pane session"
 rm -f "$AC_HOME/config/crew-dispatch.json"
+
+# --- PER-FLEET SCOUT TIMEOUT: config/verify-scout-timeout (env > file > 900) -
+# same "no AC_HOME" production shape as the block just above: a crewmate pane
+# carries no AC_HOME, so the config file must resolve against the fleet home
+# the facade derives from AC_FLEET_STATE alone.
+timeout_family="$scout_family-knob"
+timeout_caller="$timeout_family-implement"
+mkdir -p "$AC_HOME/data/$timeout_caller"
+printf '# Brief\n\n## Inputs\n- Accepted plan: %s/data/sib-req/plan/report.md\n' "$AC_HOME" \
+  >"$AC_HOME/data/$timeout_caller/brief.md"
+cat >"$AC_HOME/config/crew-dispatch.json" <<'EOF'
+{"rules": [{"when": "anything", "use": {"harness": "claude"}}],
+ "panes": {"codereview-scout": {"lanes": [{"harness": "codex", "model": "m"}]}}}
+EOF
+
+printf '1800\n' >"$AC_HOME/config/verify-scout-timeout"
+env -u AC_HOME -u AC_VERIFY_SCOUT_TIMEOUT AC_FLEET_STATE="$AC_HOME/state" \
+  VERIFY_EXPECT_ID="$timeout_caller-verify-codereview" "$BIN/ac-verify.sh" codereview --repo "$repo" --ref "$target" \
+  --family "$timeout_family" --caller "$timeout_caller" --base "$base" --intent "$intent" \
+  --output "$TMP/knob-file.json" >/dev/null 2>&1 || fail "a fleet config scout timeout still produces the reviewer's verdict"
+ksd="$(ls -d "$AC_HOME/data/$timeout_family/verify/codereview"/*/ | newest_round_dir)scouts"
+assert_contains "$(cat "$ksd/commands.txt")" "--timeout 1800" \
+  "config/verify-scout-timeout feeds the lane timeout when the env knob is unset"
+rm -rf "$AC_HOME/data/$timeout_family"
+
+env -u AC_HOME AC_VERIFY_SCOUT_TIMEOUT=5 AC_FLEET_STATE="$AC_HOME/state" \
+  VERIFY_EXPECT_ID="$timeout_caller-verify-codereview" "$BIN/ac-verify.sh" codereview --repo "$repo" --ref "$target" \
+  --family "$timeout_family" --caller "$timeout_caller" --base "$base" --intent "$intent" \
+  --output "$TMP/knob-env.json" >/dev/null 2>&1 || fail "the env-knob round still produces the reviewer's verdict"
+ksd="$(ls -d "$AC_HOME/data/$timeout_family/verify/codereview"/*/ | newest_round_dir)scouts"
+assert_contains "$(cat "$ksd/commands.txt")" "--timeout 5" \
+  "AC_VERIFY_SCOUT_TIMEOUT still wins over config/verify-scout-timeout when both are set"
+rm -rf "$AC_HOME/data/$timeout_family"
+
+rm -f "$AC_HOME/config/verify-scout-timeout"
+env -u AC_HOME -u AC_VERIFY_SCOUT_TIMEOUT AC_FLEET_STATE="$AC_HOME/state" \
+  VERIFY_EXPECT_ID="$timeout_caller-verify-codereview" "$BIN/ac-verify.sh" codereview --repo "$repo" --ref "$target" \
+  --family "$timeout_family" --caller "$timeout_caller" --base "$base" --intent "$intent" \
+  --output "$TMP/knob-default.json" >/dev/null 2>&1 || fail "the default scout timeout round still produces the reviewer's verdict"
+ksd="$(ls -d "$AC_HOME/data/$timeout_family/verify/codereview"/*/ | newest_round_dir)scouts"
+assert_contains "$(cat "$ksd/commands.txt")" "--timeout 900" "absent env and config file keep the 900s default"
+rm -rf "$AC_HOME/data/$timeout_family"
+rm -f "$AC_HOME/config/crew-dispatch.json"
+
+# --- QUOTA PRE-CHECK: a lane's own quota chooses the fallback up front -----
+# before the primary ever runs, on the SAME fixed 99% floor orcaQuotaWarn
+# (src/lib.ts) always used - reused here, not reread.
+quota_family="$scout_family-quota"
+quota_caller="$quota_family-implement"
+export VERIFY_EXPECT_ID="$quota_caller-verify-codereview"
+mkdir -p "$AC_HOME/data/$quota_caller"
+printf '# Brief\n\n## Inputs\n- Accepted plan: %s/data/sib-req/plan/report.md\n' "$AC_HOME" \
+  >"$AC_HOME/data/$quota_caller/brief.md"
+cat >"$AC_HOME/config/crew-dispatch.json" <<'EOF'
+{"rules": [{"when": "anything", "use": {"harness": "claude"}}],
+ "panes": {"codereview-scout": {"lanes": [
+   {"harness": "codex", "model": "gpt-5.6-sol", "fallback": {"harness": "agy", "model": "Gemini 3.8 Flash (Low)"}}
+ ]}}}
+EOF
+VERIFY_QUOTA_LOW_HARNESS=codex "$BIN/ac-verify.sh" codereview --repo "$repo" --ref "$target" --family "$quota_family" \
+  --caller "$quota_caller" --base "$base" --intent "$intent" --output "$TMP/quota-low.json" >/dev/null 2>&1 \
+  || fail "a round whose lane harness reads a low quota still produces the reviewer's verdict"
+qsd="$(ls -d "$AC_HOME/data/$quota_family/verify/codereview"/*/ | newest_round_dir)scouts"
+assert_contains "$(cat "$qsd/commands.txt")" "run --harness agy" \
+  "a low-quota lane starts directly on its fallback, as the pane turn agy's crewmate arm allows"
+case "$(cat "$qsd/commands.txt")" in *"--harness codex"*) fail "the primary must never run once the pre-check chose the fallback" ;; esac
+case "$(cat "$qsd/commands.txt")" in *"--fallback-harness"*) fail "a pre-check redirect is terminal - it chains no further fallback" ;; esac
+assert_contains "$(cat "$qsd/1.ndjson")" '"reason":"usage-limit-precheck"' \
+  "the lane's own ndjson is pre-seeded with the pre-check's warning"
+assert_contains "$(cat "$qsd/1.ndjson")" "quota pre-check" "...naming the mechanism, not the usage-limit stop"
+assert_contains "$(cat "$qsd/1.ndjson")" "as a pane turn on agy" "...and which form ran"
+# The reviewer's own prompt names each lane by what ACTUALLY runs, never what
+# a pre-check redirected away from.
+assert_contains "$(cat "$qsd/commands.txt")" "LANE 1 (agy Gemini 3.8 Flash (Low)):" \
+  "the lane's label names the fallback that actually ran, not the primary the pre-check skipped"
+case "$(cat "$qsd/commands.txt")" in *"LANE 1 (codex"*) fail "the label must never show the primary once the pre-check redirected away from it" ;; esac
+rm -rf "$AC_HOME/data/$quota_family"
+
+# A clean reading (no VERIFY_QUOTA_LOW_HARNESS - orcaQuotaWarn's own
+# best-effort "" for this suite's unhandled "account list" stub, same as an
+# unmetered harness or a missing orca) runs the primary unchanged: already
+# proven above by the very first scout-lanes round (lane 1 is "run --harness
+# codex", asserted at "lane 1 is a pane turn") - no VERIFY_QUOTA_LOW_HARNESS
+# was ever set there.
+mkdir -p "$AC_HOME/data/$quota_caller"
+"$BIN/ac-verify.sh" codereview --repo "$repo" --ref "$target" --family "$quota_family" \
+  --caller "$quota_caller" --base "$base" --intent "$intent" --output "$TMP/quota-clean.json" >/dev/null 2>&1 \
+  || fail "a round whose lane quota is unreadable still produces the reviewer's verdict"
+qsd="$(ls -d "$AC_HOME/data/$quota_family/verify/codereview"/*/ | newest_round_dir)scouts"
+assert_contains "$(cat "$qsd/commands.txt")" "run --harness codex" \
+  "an unreadable quota runs the primary as always"
+assert_contains "$(cat "$qsd/commands.txt")" "--fallback-harness agy" \
+  "...with its usage-limit backstop still armed"
+case "$(cat "$qsd/1.ndjson" 2>/dev/null || true)" in *usage-limit-precheck*) fail "no pre-check fired, none may be announced" ;; esac
+rm -rf "$AC_HOME/data/$quota_family"; rm -f "$AC_HOME/config/crew-dispatch.json"
 
 # ============================================================================
 # the facade end to end, row by row, in one rebuilt world

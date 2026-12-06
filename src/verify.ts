@@ -14,7 +14,10 @@
 // Every flag refuses an absent or empty value (`<flag> needs a value`), and
 // AC_VERIFY_TIMEOUT, AC_VERIFY_START_TIMEOUT, AC_VERIFY_CORRECTION_TIMEOUT and
 // AC_VERIFY_SCOUT_TIMEOUT must be non-negative integers without leading zeros,
-// both refused before anything is leased.
+// both refused before anything is leased. AC_VERIFY_SCOUT_TIMEOUT alone also
+// falls back to config/verify-scout-timeout when unset (env > file > 900,
+// the same validation, naming the file on a bad value) - every other knob
+// above stays env-only.
 //
 // --profile (qa only): `<bundle>/profile.json` from the immutable runtime bundle
 // the caller compiled before this facade ran. The facade validates and copies
@@ -168,8 +171,19 @@
 // the INDEPENDENT SCOUT LANES block to the prompt. The reviewer runs
 // launch-lanes.sh (it only drops launch.request); the harvester then runs the
 // lanes as its OWN children - a lane is a pane-agent PANE turn where the
-// harness has a crewmate arm (ac_harness_pane_arm), else a one-shot - polls
-// until each lane's ndjson carries a done line or AC_VERIFY_SCOUT_TIMEOUT+60
+// harness has a crewmate arm (ac_harness_pane_arm), else a one-shot. QUOTA
+// PRE-CHECK: a lane with a `fallback` first reads its OWN harness's provider
+// quota (orcaQuotaWarn, src/lib.ts - the same fixed 99% floor, best-effort);
+// a clean low reading starts the lane directly on the fallback (still a pane
+// turn where IT has the crewmate arm), with one pre-seeded warning line ahead
+// of its own ndjson stream, and the primary never runs. An unreadable or
+// unmetered quota runs the primary as always, and a lane whose config names a
+// `fallback` still hands it to the pane agent, which reruns the lane there
+// when the provider usage limit stops it (the backstop for what the
+// pre-check could not see; USAGE-LIMIT FALLBACK in the src/pane-agent.ts
+// header) - polls
+// until each lane's ndjson carries a done line or the resolved scout timeout
+// (AC_VERIFY_SCOUT_TIMEOUT, else config/verify-scout-timeout, else 900) + 60
 // runs out, harvests each lane's observations into scouts/<n>.json, writes
 // scouts/lanes.tsv atomically (the pane agent's --await-file, so the
 // reviewer's turn cannot end for good before it) and reaps the lane panes.
@@ -313,6 +327,7 @@ import {
   backendName,
   backendRoute,
   chiefBusyPath,
+  configRead,
   crewBranch,
   die,
   enterCaller,
@@ -323,6 +338,7 @@ import {
   lockRelease,
   metaGet,
   nowRaw,
+  orcaQuotaWarn,
   orcaWorktreeLease,
   orcaWorktreeRelease,
   physicalDir,
@@ -1784,6 +1800,27 @@ async function main(argv: string[]): Promise<void> {
   S.dataDir = dataDir;
   must(["mkdir", "-p", dataDir, stateDirP]);
 
+  // Only this one AC_VERIFY_* knob gets a fleet-wide file fallback - a scout
+  // lane can be genuinely slow on a large repo rather than hung, which a
+  // single env var cannot fix per fleet; every other verify timeout stays
+  // env-only.
+  let scoutTimeout = process.env.AC_VERIFY_SCOUT_TIMEOUT || "";
+  if (scoutTimeout === "") {
+    const savedHome = process.env.AC_HOME;
+    process.env.AC_HOME = u8(fleetHome);
+    try {
+      scoutTimeout = configRead("verify-scout-timeout", "");
+    } finally {
+      if (savedHome === undefined) delete process.env.AC_HOME;
+      else process.env.AC_HOME = savedHome;
+    }
+    if (scoutTimeout !== "") {
+      const val = b8(scoutTimeout);
+      if (/[^0-9]/.test(val) || /^0[0-9]/.test(val)) fail(`config/verify-scout-timeout must be a non-negative integer without leading zeros: ${val}`);
+    }
+  }
+  if (scoutTimeout === "") scoutTimeout = "900";
+
   id = `${caller}-verify-${kind}`;
   S.meta = `${stateDirP}/${id}.meta`;
   S.statusFile = `${stateDirP}/${id}.status`;
@@ -2070,23 +2107,46 @@ fix delta touches.`;
       writeOrExit(`${scoutDir}/commands.txt`, "");
       writeOrExit(`${scoutDir}/run-lanes.sh`, "#!/usr/bin/env bash\n# Every lane, concurrent, with one wait - see SCOUT LANES in bin/ac-verify.sh.\n");
       for (const line of lines(`${scoutLanes}\n`)) {
-        let [h, m, e] = tabFields(line, 3) as [string, string, string];
+        let [h, m, e, fh, fm, fe] = tabFields(line, 6) as [string, string, string, string, string, string];
         h = h.replace(/^harness=/, "");
         m = m.replace(/^model=/, "");
         e = e.replace(/^effort=/, "");
+        fh = fh.replace(/^fallback-harness=/, "");
+        fm = fm.replace(/^fallback-model=/, "");
+        fe = fe.replace(/^fallback-effort=/, "");
         if (h === "") continue;
         scoutCount++;
+        // QUOTA PRE-CHECK: a lane whose own harness reads low on
+        // orcaQuotaWarn's fixed 99% floor starts on its fallback UP FRONT
+        // instead of running into the usage-limit stop it would only find
+        // out about later. Best-effort, same as orcaQuotaWarn always was: an
+        // unreadable or unmetered quota ("") never redirects, and the
+        // USAGE-LIMIT FALLBACK backstop (src/pane-agent.ts) stays armed below.
+        const quota = fh === "" ? "" : orcaQuotaWarn(u8(h));
+        const preCheck = quota !== "";
+        const [rh, rm, re] = preCheck ? [fh, fm, fe] : [h, m, e];
         // A model name can carry spaces, so its flag carries real single quotes.
-        const mflag = m === "" ? "" : ` --model '${m}'`;
-        const eflag = e === "" ? "" : ` --effort ${e}`;
-        const label = m === "" ? h : `${h} ${m}`;
+        const mflag = rm === "" ? "" : ` --model '${rm}'`;
+        const eflag = re === "" ? "" : ` --effort ${re}`;
+        const fallback = preCheck || fh === "" ? "" : ` --fallback-harness ${fh}${fm === "" ? "" : ` --fallback-model '${fm}'`}${fe === "" ? "" : ` --fallback-effort ${fe}`}`;
+        // The label the reviewer actually sees (commands.txt, then its own
+        // prompt) names whatever ACTUALLY runs - rh/rm, not the lane's own
+        // h/m the pre-check may have redirected away from.
+        const label = rm === "" ? rh : `${rh} ${rm}`;
         // Only the CREWMATE arm makes a pane lane: a claude pane session shares
         // the lease's Stop hook with the reviewer and every other claude lane.
-        const arm =
-          harnessPaneArm(u8(h)) === "crewmate"
-            ? `run --harness ${h}${mflag}${eflag} --label ${id}-scout-${scoutCount} --pane-file ${scoutDir}/${scoutCount}.pane`
-            : `run --exec --harness ${h}${mflag}${eflag} --label ${id}-scout-${scoutCount}`;
-        const cmd = `GIT_OPTIONAL_LOCKS=0 ${paneBin()} ${arm} --kind codereview-scout --cwd ${lease} --prompt-file ${scoutPromptFile} --timeout ${b8(process.env.AC_VERIFY_SCOUT_TIMEOUT || "900")} > ${scoutDir}/${scoutCount}.ndjson 2>&1`;
+        const pane = harnessPaneArm(u8(rh)) === "crewmate";
+        const arm = pane
+          ? `run --harness ${rh}${mflag}${eflag} --label ${id}-scout-${scoutCount} --pane-file ${scoutDir}/${scoutCount}.pane`
+          : `run --exec --harness ${rh}${mflag}${eflag} --label ${id}-scout-${scoutCount}`;
+        // The pre-seeded warning line above must survive the chosen run's
+        // own stream, so its redirect appends rather than truncates.
+        if (preCheck)
+          writeOrExit(
+            `${scoutDir}/${scoutCount}.ndjson`,
+            `${JSON.stringify({ event: "warning", reason: "usage-limit-precheck", message: `${u8(h)} quota pre-check (${quota}) chose the fallback up front - starting ${pane ? "as a pane turn" : "one-shot"} on ${fh}` })}\n`,
+          );
+        const cmd = `GIT_OPTIONAL_LOCKS=0 ${paneBin()} ${arm}${fallback} --kind codereview-scout --cwd ${lease} --prompt-file ${scoutPromptFile} --timeout ${b8(scoutTimeout)} ${preCheck ? ">>" : ">"} ${scoutDir}/${scoutCount}.ndjson 2>&1`;
         writeOrExit(`${scoutDir}/commands.txt`, `LANE ${scoutCount} (${label}):\n  ${cmd}\n`, "a");
         writeOrExit(`${scoutDir}/run-lanes.sh`, `${cmd} &\necho $! >${scoutDir}/${scoutCount}.pid\n`, "a");
       }
@@ -2180,7 +2240,7 @@ fix delta touches.`;
   // leaves the round's evidence under the name every message gives.
   const child = paneAgent(paneArgs, paneResult);
   if (scoutCount > 0) {
-    S.scout = scoutAwaitThenHarvest(scoutDir, scoutCount, arithValue(b8(process.env.AC_VERIFY_SCOUT_TIMEOUT || "900")) + 60n);
+    S.scout = scoutAwaitThenHarvest(scoutDir, scoutCount, arithValue(b8(scoutTimeout)) + 60n);
   }
 
   await awaitHandle(S.paneEarly, child);

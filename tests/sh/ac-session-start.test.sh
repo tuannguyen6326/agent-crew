@@ -271,6 +271,14 @@ assert_contains "$dig" "-- crewdomains (routing table) --
 WARN: crewdomain routing table unavailable (bin/ac-domain.sh list failed) - the domains are UNKNOWN, not absent; run bin/ac-domain.sh list by hand" \
   "a bun that cannot start leaves the crewdomain block UNKNOWN, never absent"
 assert_contains "$dig" "-- supervision --" "the blocks after the crewdomain block still print"
+# On claude the Stop hook already owns re-arm, so this digest - read at the
+# START of every session - must say so, with a hand arm only as the fallback
+# (the hook not running, or its "supervision is NOT covered" close), never as
+# the unconditional default.
+assert_contains "$dig" "On claude the Stop hook owns re-arm while ANY crewmate is in flight;" \
+  "the supervision digest names the hook as the owner"
+assert_contains "$dig" "without it, or once it says supervision is NOT covered, keep exactly one watcher armed yourself" \
+  "the supervision digest defers re-arm to the hook, hand-arm as the fallback"
 
 # A digest block may never take session start down: even a corrupt registry
 # leaves the run exit 0, the rule ac-deputy.sh states for its own list.

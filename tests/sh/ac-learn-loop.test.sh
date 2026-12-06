@@ -180,7 +180,7 @@ assert_eq "$(cat "$AC_HOME/records/captain.md")" "$expected" "rule appended byte
 assert_eq "$(ac_meta_get "$AC_HOME/state/.learn.meta" debriefs)" "0" "counter reset after a rule land"
 
 # --- land (crewmate): always-loaded method lesson into CREWMATE-learned.md ---
-# The machine-owned crewmate layer (learning-output-reroute): a method lesson
+# The machine-owned crewmate layer: a method lesson
 # has no task trigger a skill description could match, so it lands as a labeled
 # entry in $AC_HOME/CREWMATE-learned.md - seeded into every crew worktree as
 # its own layer - with the SAME evidence compaction as a skill.
@@ -1022,7 +1022,7 @@ STUB3
   # A run whose scout PRODUCED NOTHING never examined the window, so it must not
   # consume the cycle either - the twin of the aborted-run case above, for a scout
   # that reached its turn-end without writing report.md (out of budget,
-  # self-blocked). LIVED: learning-1784802367 hit the org monthly spend limit
+  # self-blocked). LIVED: hit the org monthly spend limit
   # after 23 Reads, wrote no report.md, and the run still stamped last_run -
   # advancing the anchor past 43 members nothing had read, restored BY HAND
   # (data/learning/room.md 13:36:13Z). report.md is the artifact cmd_run declares
@@ -1134,7 +1134,7 @@ STUB4
     "... and its retro window anchor"
 
   # --- a gate that CANNOT JUDGE must not consume the cycle ---------------------
-  # (learn-envfail-burns-retro-window) A complete ok report+retro used to still
+  # A complete ok report+retro used to still
   # burn the cycle and advance the retro-window anchor when the ONE thing that
   # failed was the maintenance gate itself - not because the gate looked at the
   # candidate and refused it, but because it could not render a judgment at
@@ -1245,7 +1245,7 @@ GATE1
   assert_eq "$(ac_meta_get "$AC_HOME/state/.learn.meta" last_run)" "$old_anchor" \
     "a gate that could not run at all leaves the retro window anchor UNMOVED"
 
-  # A2 (gate-diagnostic-is-swallowed-and-the-captain-link-is-dead): the
+  # A2: the
   # diagnostic the gate ACTUALLY emitted must reach the captain-facing
   # escalation message - not only the chat line above - and this arm must
   # never post a gate= link, because bin/ac-gate.sh writes decision.md only
@@ -1409,8 +1409,7 @@ GATE3
     "a gate that honestly could not decide leaves the retro window anchor UNMOVED"
 
   # --- MEASURED, 2026-09-12: a gate broken by its ENVIRONMENT can still be
-  # counted as a rendered judgment (learn-gate-needs-its-own-environment-error-
-  # signal, phase A). The `## Inputs Read` read-evidence proof
+  # counted as a rendered judgment (phase A). The `## Inputs Read` read-evidence proof
   # (bin/ac-maintenance-lib.sh) closed the BLIND half of that - leg D - but it
   # proves the judge opened its two PROOF inputs, which is not the same act as
   # reading everything it must judge. Legs E and F are the same judge program,

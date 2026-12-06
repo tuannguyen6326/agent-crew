@@ -143,12 +143,20 @@ export function configRead(name: string, dflt = ""): string {
 // Copies of two tables - bin/ac-harness.sh's registry (ac_harness_known) and
 // the arms only src/pane-agent.ts's ONESHOT has - which tests/ts/lib.test.ts
 // reads and holds these to.
-export const HARNESSES = ["claude", "codex", "opencode", "pi", "cursor"] as const;
-export const ONESHOT_ONLY_HARNESSES = ["agy"] as const;
+export const HARNESSES = ["claude", "codex", "opencode", "pi", "cursor", "agy"] as const;
+export const ONESHOT_ONLY_HARNESSES = [] as const;
 const BUILT_IN: readonly string[] = [...HARNESSES, ...ONESHOT_ONLY_HARNESSES];
 // Not a harness: a crew dispatch profile meaning claude launched through
 // `orca claude-teams`, which src/spawn.ts turns back into claude.
 export const CLAUDE_TEAMS = "claude-teams";
+
+// The provider usage-limit lines an agent stops on, as EREs (USAGE LIMIT in
+// the src/watch.ts header owns their provenance). claude's carries its own
+// `limit · ` shape; codex states its limit in plain sentences an agent's prose
+// could repeat, so those count only on a codex run.
+export const USAGE_LIMIT_ERE = "You('|’)ve hit your [a-z ]*limit · .*";
+export const CODEX_USAGE_LIMIT_ERE =
+  "You('|’)ve hit your usage limit.*|Selected model is at capacity\\..*|You hit your spend cap.*|is out of credits\\..*|Quota exceeded\\. Check your plan.*";
 
 // A name some arm can launch: a registry or one-shot-only harness, or one the
 // home gives a template ac-spawn.sh would take (`[ -f config/launch-<h> ]`).
@@ -244,7 +252,7 @@ export function leaseAgeSecs(ts: string): number | null {
 // the home's shape only until its first writing session start, when
 // src/home-carriers.ts replaces it with a real dir that names the home.
 export function seedRuntimeLinks(home: string): void {
-  for (const f of ["bin", "CLAUDE.md", ".claude", "AGENTS.md", ".agents"]) {
+  for (const f of ["bin", "CLAUDE.md", ".claude", "AGENTS.md", ".agents", "src"]) {
     const p = join(home, f);
     if (existsSync(p) && !lstatSync(p).isSymbolicLink()) continue;
     const r = spawnShellSync(["ln", "-sfn", join(ROOT, f), p], { stdin: "ignore", stdout: "inherit", stderr: "inherit" });
@@ -631,7 +639,7 @@ export function watcherBeatRead(stateDir: string, scope = ""): string {
   try {
     beat = readFileSync(f, "latin1").replace(/\u0000/g, "").replace(/\n+$/, "");
   } catch {}
-  if (beat === "0") return "0 no beat on record (a watcher stood its beacon down on exit - drain and re-arm)";
+  if (beat === "0") return "0 no beat on record (a watcher stood its beacon down on exit)";
   if (!/^[1-9][0-9]*$/.test(beat)) return "0 no beat on record (the beacon is unreadable)";
   return `${beat} `;
 }
@@ -1424,7 +1432,7 @@ export function projectDir(arg: string): string | null {
 // ancestry walk classifies a command line with, held to that file by
 // tests/ts/lock.test.ts. Not HARNESSES joined: the regex names the PROCESS
 // (`cursor-agent`) where the registry names the harness id (`cursor`).
-export const HARNESS_RE = "claude|codex|opencode|pi|cursor-agent";
+export const HARNESS_RE = "claude|codex|opencode|pi|cursor-agent|agy";
 
 // --- fleet-view twins ---
 
@@ -2691,17 +2699,55 @@ export function orcaVerb(fn: BackendFn, args: string[], io: VerbIo, say: (b: Buf
 const PROMPT_VERDICT =
   'if .ok == true then (if .result.send.prompt.observation == "supported" then "seen" else "blind" end) elif .error.code == "agent_prompt_blocked" then "blocked" else "failed" end';
 
+// Orca's own agentWait{source:"prompt-text",reason:"agent-trust-workspace"}
+// can keep naming an already-answered, no-longer-rendered trust dialog: a
+// stale match against the pane's own accumulated output that Orca's own
+// live-screen cross-check can be starved of by a concurrent pane (full
+// citation in harness-facts.md). Scoped to EXACTLY that reason - every
+// other prompt-text reason (an update/approval/hooks-review prompt, etc.)
+// is trusted as Orca reported it, unchanged.
+const DIALOG_LIVE = /do you trust|trust this|trusted workspace/;
+// agy's TUI collapses a bracket-pasted prompt into this placeholder - the
+// composer shows this, not the literal kick text, once a combined send's
+// own --text half has already landed.
+const PASTED_TEXT = /\[Pasted text #\d+ \d+ chars\]/;
+
 // orca_prompt_send_pane's twin: the dialog guard (3), then ONE `terminal send
 // --text --enter --wait-submit 3` whose envelope is read whatever orca's
-// status - seen 0, blocked 3, anything but blind 2 - and for blind, while the
-// text sits pending, up to two retry Enters, each behind the dialog guard and
-// followed by a settle; still pending after both, 1.
+// status - seen 0, anything but blind or blocked 2 - and for blind, while
+// the text sits pending, up to two retry Enters, each behind the dialog
+// guard and followed by a settle; still pending after both, 1. A "blocked"
+// verdict (orca's own agent_prompt_blocked, the SEND call's own gate, not a
+// show) is recovered ONLY when the evidence already proves safe: the
+// CURRENT screen shows no trust phrase, the composer region already holds
+// the kick (PASTED_TEXT, or a literal orcaPending match), and a fresh
+// orcaDialog read agrees - never some OTHER real dialog that slipped in.
+// Only then: one bare Enter - never a retype, which this evidence never
+// supports - confirmed the same bounded two-retry way the blind path below
+// already is. Any other condition is the SAME refusal as before, nothing
+// typed or pressed. Every non-blocked send path (seen/blind and their own
+// retry loop) is untouched, byte-identical for every harness.
 export function orcaPromptSend(h: string, text: string, stdin: "inherit" | "ignore", stderr: "inherit" | "ignore"): number {
   if (orcaDialog(h)) return 3;
   const out = capturedText(stage(["orca", "terminal", "send", "--terminal", h, "--text", text, "--enter", "--wait-submit", "3", "--json"], stdin, "pipe", "ignore").out);
   const verdict = capturedText(jqOver(["-r", PROMPT_VERDICT], out, "pipe", "ignore").out);
   if (verdict === "seen") return 0;
-  if (verdict === "blocked") return 3;
+  if (verdict === "blocked") {
+    const screen = orcaScreen(h);
+    if (screen === null || DIALOG_LIVE.test(screen.toLowerCase())) return 3;
+    const region = composerRegion(screen);
+    if (region === null || !kickInRegion(region, text)) return 3;
+    if (orcaDialog(h)) return 3;
+    orcaJson(["terminal", "send", "--terminal", h, "--enter"], stdin);
+    settle(stderr);
+    for (let retries = 0; orcaKickPending(h, text); retries++) {
+      if (retries >= 2) return 1;
+      if (orcaDialog(h)) return 3;
+      orcaJson(["terminal", "send", "--terminal", h, "--enter"], stdin);
+      settle(stderr);
+    }
+    return 0;
+  }
   if (verdict !== "blind") return 2;
   for (let retries = 0; orcaPending(h, text); retries++) {
     if (retries >= 2) return 1;
@@ -2725,33 +2771,84 @@ function orcaScreen(h: string): string | null {
   return r.status === 0 ? capturedText(r.out) : null;
 }
 
+// -rs (slurp): orcaJson's own capture can hold several concatenated JSON
+// documents (one per orca write) whose LAST one decides, as orcaJson's own
+// ".ok == true" check already reads it (PROMPT_VERDICT's own comment above);
+// an un-slurped `-r` here would print one line per document instead.
+const AGENT_WAIT_VERDICT =
+  '(if length == 0 then null else .[-1] end) as $d | ($d.result.terminal.agentWait) as $w | if $w == null then "clear" elif (($w | type) == "object" and $w.source == "prompt-text" and $w.reason == "agent-trust-workspace") then "prompt-text" else "dialog" end';
+
 // orca_pane_dialog's twin: a show the runtime answered whose agentWait is
-// not null. A read, so "ignore" (orcaScreen's note above).
+// not null - except agent-trust-workspace specifically is also confirmed
+// against the CURRENT screen first (DIALOG_LIVE above): still visible,
+// still a dialog; an unreadable screen still counts as a dialog too, never
+// a blind Enter. Every OTHER prompt-text reason (an update/approval/
+// hooks-review prompt, etc.) is trusted as Orca reported it, unchanged. A
+// read, so "ignore" (orcaScreen's note above).
 function orcaDialog(h: string): boolean {
   const show = orcaJson(["terminal", "show", "--terminal", h], "ignore");
-  return show !== null && jqOver(["-e", ".result.terminal.agentWait != null"], show, "ignore", "ignore").status === 0;
+  if (show === null) return false;
+  const verdict = capturedText(jqOver(["-rs", AGENT_WAIT_VERDICT], show, "pipe", "ignore").out);
+  if (verdict !== "prompt-text") return verdict === "dialog";
+  const screen = orcaScreen(h);
+  return screen === null || DIALOG_LIVE.test(screen.toLowerCase());
 }
 
-// orca_composer_pending's twin: the screen's region between its last two
-// rules (C-locale grep; adjacent rules give sed's reversed range, the second
-// rule) with LFs as spaces and space runs squeezed holds the text's 60-unit
-// head, squeezed alike - cut by characters under a UTF-8 locale, bytes
-// otherwise. The bash ran tr and cut under the caller's locale, where an
-// invalid byte cuts tr's output short; none reaches them - jq writes U+FFFD
-// for one (probed) and the text is a decoded argv - so the twin joins and
-// squeezes the bytes itself.
-function orcaPending(h: string, text: string): boolean {
-  const cap = orcaScreen(h);
-  if (cap === null) return false;
+// The screen's region between its last two rules (adjacent rules give
+// sed's reversed range, the second rule) with LFs as spaces and space runs
+// squeezed - null when no two-rule region exists at all (a screen with no
+// rule structure, an unreadable pane). Any check scoped to "what the
+// composer currently holds" reads THIS, never the raw screen: the
+// committed transcript above the rules can hold the exact same bytes
+// forever after (a submitted line, or - PASTED_TEXT below - its own
+// collapsed placeholder), which a whole-screen check would keep matching
+// long after the text actually left the composer.
+function composerRegion(cap: string): string | null {
   const lines = cap.split("\n");
   const ruled = lines.flatMap((l, i) => (RULE_RUN.test(l) ? [i] : []));
   const r2 = ruled.at(-1);
   const r1 = ruled.at(-2) ?? r2;
-  if (r1 === undefined || r2 === undefined || r1 >= r2) return false;
-  const region = (r2 - r1 > 1 ? lines.slice(r1 + 1, r2) : [lines[r2]!]).map((l) => `${l} `).join("").replace(/ +/g, " ");
+  if (r1 === undefined || r2 === undefined || r1 >= r2) return null;
+  return (r2 - r1 > 1 ? lines.slice(r1 + 1, r2) : [lines[r2]!]).map((l) => `${l} `).join("").replace(/ +/g, " ");
+}
+// orca_composer_pending's twin own squeeze: the text's 60-unit head,
+// squeezed alike - cut by characters under a UTF-8 locale, bytes
+// otherwise. The bash ran tr and cut under the caller's locale, where an
+// invalid byte cuts tr's output short; none reaches them - jq writes
+// U+FFFD for one (probed) and the text is a decoded argv - so the twin
+// joins and squeezes the bytes itself.
+const wantHead = (text: string): string => {
   const flat = text.replace(/\n/g, " ").replace(/ +/g, " ");
-  const want = utf8Locale() ? lat([...flat].slice(0, 60).join("")) : lat(flat).slice(0, 60);
+  return utf8Locale() ? lat([...flat].slice(0, 60).join("")) : lat(flat).slice(0, 60);
+};
+
+// orca_composer_pending's twin: the composer region above holding <text>'s
+// own head.
+function orcaPending(h: string, text: string): boolean {
+  const cap = orcaScreen(h);
+  if (cap === null) return false;
+  const region = composerRegion(cap);
+  if (region === null) return false;
+  const want = wantHead(text);
   return want !== "" && region.includes(want);
+}
+
+// orcaPending's own match, widened for agy's own paste-collapse
+// (PASTED_TEXT above) - shared by the decision point and the confirm loop
+// below so both read the SAME evidence the SAME way.
+function kickInRegion(region: string, text: string): boolean {
+  if (PASTED_TEXT.test(region)) return true;
+  const want = wantHead(text);
+  return want !== "" && region.includes(want);
+}
+
+// orca_kick_pending's twin: kickInRegion, one read, still scoped to the
+// composer region, never the whole screen.
+function orcaKickPending(h: string, text: string): boolean {
+  const cap = orcaScreen(h);
+  if (cap === null) return false;
+  const region = composerRegion(cap);
+  return region !== null && kickInRegion(region, text);
 }
 
 // orca_submit_verified_pane's twin: a dialog refuses (3) before any Enter;
@@ -3124,6 +3221,46 @@ function orcaKillWindow(id: string): number {
 // --json`, its failure or an ok:false answer false.
 export function orcaWorktreeRelease(path: string): boolean {
   return orcaJson(["worktree", "rm", "--worktree", `path:${path}`, "--force"], "inherit") !== null;
+}
+
+// orca_board_set's twin: `orca worktree set --worktree path:<path> <args>`,
+// write-only - a missing orca, a failed call or a bad answer is swallowed
+// (one WARN line), never the caller's problem. Callers gate this on an orca
+// backend themselves.
+export function orcaBoardSet(path: string, args: string[]): void {
+  if (orcaJson(["worktree", "set", "--worktree", `path:${path}`, ...args], "inherit") === null) warn(`orca board write failed for ${path} (non-fatal)`);
+}
+
+// Only the three providers this fleet meters - every other harness
+// (opencode, pi, a custom template) gets no read at all.
+const QUOTA_PROVIDERS = ["claude", "codex", "cursor"];
+
+// LOW is a fixed 99%-used floor, no config knob. Best-effort: anything
+// short of a clean reading - an unmetered harness, a missing or failing
+// orca, an unparseable or non-ok answer, a provider/window absent from
+// rateLimits - reads as "" rather than throw. The caller's own warn() adds
+// the "WARN: " prefix, so the string here carries none.
+export function orcaQuotaWarn(harness: string): string {
+  if (!QUOTA_PROVIDERS.includes(harness)) return "";
+  const out = orcaJson(["account", "list"], "inherit");
+  if (out === null) return "";
+  let data: unknown;
+  try {
+    data = JSON.parse(out);
+  } catch {
+    return "";
+  }
+  const entry = (data as { result?: { rateLimits?: Record<string, unknown> } })?.result?.rateLimits?.[harness] as
+    | { status?: string; session?: unknown; weekly?: unknown; monthly?: unknown; fableWeekly?: unknown }
+    | undefined;
+  if (!entry || entry.status !== "ok") return "";
+  let best: { window: string; usedPercent: number; resetDescription: string } | null = null;
+  for (const window of ["session", "weekly", "monthly", "fableWeekly"] as const) {
+    const w = entry[window] as { usedPercent?: unknown; resetDescription?: unknown } | null | undefined;
+    if (!w || typeof w.usedPercent !== "number" || w.usedPercent < 99) continue;
+    if (best === null || w.usedPercent > best.usedPercent) best = { window, usedPercent: w.usedPercent, resetDescription: typeof w.resetDescription === "string" ? w.resetDescription : "" };
+  }
+  return best === null ? "" : `${harness} quota low: ${best.window} ${best.usedPercent}% used (resets ${best.resetDescription})`;
 }
 
 export { backendRoute, projectConfigName, statusTimelineMirror };
@@ -3608,7 +3745,7 @@ function died(msg: string | Uint8Array): Ended {
 
 // ac_harness_startup_key's twin.
 export function harnessStartupKey(h: string): string {
-  return h === "codex" ? "Enter" : h === "claude" ? "Down Enter" : "";
+  return h === "codex" || h === "agy" ? "Enter" : h === "claude" ? "Down Enter" : "";
 }
 
 // orca_resolve_group's twin: the nearest ancestor of <path> (itself first)
@@ -3919,8 +4056,10 @@ export function startupDialogs(answer: (h: string) => Ended, send: (h: string, k
 }
 
 // orca_worktree_lease's twin as `$(...)` ran it (errexit asleep): the path of
-// an Orca-managed worktree on crew/<family> as the answer, status 0; 1 for a
-// lease that failed, 2 for the epic-branch fence's refusal (WARNed, nothing
+// an Orca-managed worktree on crew/<family> as the answer, status 0, with sha
+// the commit Orca cut it at - read BEFORE the switch, so an adopted existing
+// crew branch's own commits never pass for the cut (empty when unreadable);
+// 1 for a lease that failed, 2 for the epic-branch fence's refusal (WARNed, nothing
 // created). The fence (epicBaseFor): an unreadable ledger, an <override>
 // naming another branch, or its integration ref missing - after a best-effort
 // fetch when origin exists - refuses; else that branch is the override. The
@@ -3931,7 +4070,7 @@ export function startupDialogs(answer: (h: string) => Ended, send: (h: string, k
 // named); the crew branch is switched to or created - a refused switch
 // releases the worktree, status 1 - the CLI's own branch deleted, and the
 // primary's node_modules carried (cp -Rc, else -R, else WARNed).
-export function orcaWorktreeLease(id: string, repo: string, override = ""): { status: number; out: string } {
+export function orcaWorktreeLease(id: string, repo: string, override = ""): { status: number; out: string; sha?: string } {
   const rname = basename(repo);
   const quiet: [Stdio, "ignore"] = ["ignore", "ignore"];
   const git = (args: string[], out: Stdio = "ignore", err: "inherit" | "ignore" = "ignore"): { status: number; out: Buffer } => stage(["git", "-C", repo, ...args], "inherit", out, err);
@@ -3980,6 +4119,8 @@ export function orcaWorktreeLease(id: string, repo: string, override = ""): { st
   const obranch = field(".result.worktree.branch // empty").replace(/^refs\/heads\//, "");
   const cb = crewBranch(id);
   const inWt = (args: string[], err: "inherit" | "ignore" = "ignore"): number => stage(["git", "-C", path, ...args], "inherit", "ignore", err).status;
+  const cut = stage(["git", "-C", path, "rev-parse", "--verify", "--quiet", "HEAD"], "inherit", "pipe", "ignore");
+  const sha = cut.status === 0 ? capturedText(cut.out) : "";
   const switched = inWt(["show-ref", "--verify", "-q", `refs/heads/${cb}`], "inherit") === 0 ? inWt(["switch", cb]) : inWt(["switch", "-c", cb]);
   if (switched !== 0) {
     orcaWorktreeRelease(path);
@@ -3990,7 +4131,7 @@ export function orcaWorktreeLease(id: string, repo: string, override = ""): { st
     const cp = (flag: string): number => stage(["cp", flag, `${repo}/node_modules`, `${path}/node_modules`], "inherit", "ignore", "ignore").status;
     if (cp("-Rc") !== 0 && cp("-R") !== 0) warn(`node_modules carry failed for ${id} - crewmate installs fresh`);
   }
-  return { status: 0, out: path };
+  return { status: 0, out: path, sha };
 }
 
 // --- partials twins ---
@@ -4162,6 +4303,14 @@ export function pausedWaitExpired(line: string): boolean {
   const until = testInt(m[1]!);
   const now = testInt(nowRaw());
   return until !== null && now !== null && now >= until;
+}
+
+// checkRemote's ceiling loop (src/watch.ts) reads `seconds()` = Date.now(),
+// which keeps advancing through host sleep: one tick spanning a sleep would
+// otherwise charge the whole gap in a single step. Capped here instead.
+export function cappedTickDelta(now: bigint, lastTick: bigint, cap: bigint): bigint {
+  const delta = now - lastTick;
+  return delta < 0n ? 0n : delta > cap ? cap : delta;
 }
 
 // rowContractForId's row-returning twin: the whole `- [ ] `/`- [x] ` ledger

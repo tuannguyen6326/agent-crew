@@ -43,6 +43,7 @@ A dispatched `panes.<kind>` profile in `config/crew-dispatch.json` supersedes th
 | `config/qa-agent` | Harness for an unrouted qa pane; absent = `claude`. Same shape as `codereview-agent` (`AC_FLEET_AGENT_QA`). |
 | `config/qa-model` | Model for an unrouted qa pane; absent = `opus`. A routed `panes.qa.rules[]` selection is passed explicitly by the caller and never combined with this file. |
 | `config/qa-effort` | Effort for an unrouted qa pane; same shape as `codereview-effort` (`AC_FLEET_EFFORT_QA`). |
+| `config/verify-scout-timeout` | Seconds one codereview scout lane may take, for a fleet whose scout lane is genuinely slow rather than hung; absent = 900. Precedence: `AC_VERIFY_SCOUT_TIMEOUT` > this file > 900, same non-negative-integer-without-leading-zeros validation as the env knob, refused by the file's own name before anything is leased. Every other `AC_VERIFY_*` knob stays env-only. Owner: the `src/verify.ts` header. |
 | `config/gate-agent` | Second-chief engine for a report routed `second-chief`: a registry harness (default `codex`) or `off`. `off` is read from this file alone and disables the gate (exit 4, never approval). One engine, no fallback. Owner: the `src/gate.ts` header. |
 | `config/gate-model` | Model for the gate judge; absent = the engine default. `AC_GATE_MODEL` overrides per call. |
 | `config/gate-effort` | Effort for the gate judge; absent = the engine default. `AC_GATE_EFFORT` overrides per call. |
@@ -132,6 +133,7 @@ A crew rule or the top-level `default` may also name `claude-teams`: claude laun
   `gate`, `codereview` and `roomchief` require a routed `default`; for `qa` it stays optional and an unselected routed lookup resolves nothing.
 - `panes.qa` rules are chosen by the execution caller (`ac-qa.sh agent --qa-rule <number|default>`) and frozen into the QA profile.
 - `panes.codereview-scout.lanes[]` lists scout lanes the code reviewer triggers before it judges - each its own pane, or a one-shot where the harness has no pane arm; read-only is held by the scout prompt, not a sandbox (`ac-dispatch-select.sh --pane <kind> --lanes`); absent = off. Owner: SCOUT LANES in the `src/verify.ts` header.
+  A lane may name a `fallback` profile (`harness`/`model`/`effort`, on another harness with a crewmate pane arm or a one-shot form). Before the lane runs, a QUOTA PRE-CHECK reads the lane's own harness quota (`orcaQuotaWarn`, fixed 99% floor); a clean low reading starts the lane directly on the fallback, else the lane runs as usual and its own USAGE-LIMIT FALLBACK stays armed as the backstop - either way, a pane turn on a fallback harness with a crewmate pane arm, else one-shot. Owner: SCOUT LANES in the `src/verify.ts` header and USAGE-LIMIT FALLBACK in the `src/pane-agent.ts` header.
 - `panes.brain` sets the `ac-brain synthesize` harness profile.
 - An entry that exists but fails validation dies rather than falling back; an absent entry falls through to the pane agent's own ladder.
 - A file with only `panes` still makes `ac-spawn.sh` require explicit crewmate dispatch, so keep top-level `rules`/`default` if crewmates use the same file.
@@ -153,7 +155,7 @@ These files live under `$AC_HOME/records/` (resolved by `ac_records_dir`) and ar
 
 | File | Purpose |
 | --- | --- |
-| `$AC_HOME/CREWMATE.md` | Fleet-wide crewmate instructions, seeded at spawn into the file the harness loads: `AGENTS.md` for codex, opencode, pi and cursor, `.claude/CLAUDE.md` for claude and custom harnesses (`ac_harness_instruction_file`, `bin/ac-harness.sh`). Starter: `docs/examples/CREWMATE.md`. |
+| `$AC_HOME/CREWMATE.md` | Fleet-wide crewmate instructions, seeded at spawn into the file the harness loads: `AGENTS.md` for codex, opencode, pi, cursor and agy, `.claude/CLAUDE.md` for claude and custom harnesses (`ac_harness_instruction_file`, `bin/ac-harness.sh`). Starter: `docs/examples/CREWMATE.md`. |
 | `$AC_HOME/CREWMATE-learned.md` | Machine-owned learned layer, written only by `bin/ac-learn.sh`; never edit it by hand. |
 | `<container>/.claude/CLAUDE.md` | Baseline shared by every fleet under the homes container (e.g. `~/Work/ac-homes/.claude/CLAUDE.md`). |
 | `<container>/.claude/settings.json`, `$AC_HOME/.claude/settings.json` | Harness settings copied into each worktree's `.claude/settings.json`: repo-shipped > per-fleet > container. A copy, never a symlink. |
@@ -340,7 +342,7 @@ Variables marked "launch line" are set by `ac-spawn.sh` on a crewmate's launch l
 | `AC_VERIFY_TIMEOUT` | 7200 | `ac-verify.sh` pane turn timeout; also sizes the chief busy declaration. |
 | `AC_VERIFY_START_TIMEOUT` | 30 | `ac-verify.sh` pane start deadline. |
 | `AC_VERIFY_LOCK_TIMEOUT` | 10 | `ac-verify.sh` family/kind serialization lock wait. |
-| `AC_VERIFY_SCOUT_TIMEOUT` | 900 | Seconds one code-review scout lane may take; a lane past it is recorded as dropped. |
+| `AC_VERIFY_SCOUT_TIMEOUT` | `config/verify-scout-timeout`, else 900 | Seconds one code-review scout lane may take; a lane past it is recorded as dropped. |
 | `AC_VERIFY_CORRECTION_TIMEOUT` | 900 | Seconds the one correction turn may take when a verdict fails an envelope check. Owner: ONE CORRECTION TURN in the `src/verify.ts` header. |
 | `AC_LEARN_TIMEOUT` | 7200 | `learning` scout pane turn timeout (`ac-learn.sh run`). |
 | `AC_LEARN_START_TIMEOUT` | 30 | `learning` scout pane start deadline. |

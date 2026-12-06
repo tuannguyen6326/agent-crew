@@ -441,7 +441,6 @@ absent_rc=0
 assert_eq "$absent_rc" "1" "assert_contains still fails on a needle that is genuinely absent"
 
 # --- 14. hold gates: a holder never outlives its run --------------------------
-# (watch-test-wedges-and-orphans-its-runner)
 
 # The regression, measured rather than reasoned: tests/sh/ac-watch.test.sh stood in
 # for a live lock owner with `( read -r _ <fifo ) & ... : >fifo`, and a run that

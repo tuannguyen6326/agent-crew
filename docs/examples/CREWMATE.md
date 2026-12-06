@@ -223,8 +223,15 @@ entry without provenance is refused, and the refusal names what is missing.
 ## Lessons - end every report with them
 
 Every crewmate owes this report, ship/execution included: it lands at
-`<task_dir>/report.md` next to your brief, and for an execution crewmate
-`## Lessons` is its only required section.
+`<task_dir>/report.md` next to your brief. An execution crewmate's report
+follows a fixed skeleton, in order: `## Intent`, `## What changed`,
+`## Verified`, `## Risk`, `## Not done`, an after-merge line (`After
+merging, the captain must: <actions>`, literally `none` when there is
+nothing for the captain to do - the explicit `none` is the point, so
+absence reads as checked, never as forgotten), then `## Lessons`.
+`## Lessons` is the only section of that skeleton that is unconditional: at
+a non-`done:` ending the sections above it report honestly what is known so
+far, never invented content.
 
 End every task report with a `## Lessons` section: one line per durable
 lesson, in YOUR OWN words, first-hand - what you would tell the next crewmate

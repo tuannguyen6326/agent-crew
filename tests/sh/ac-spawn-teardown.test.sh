@@ -159,8 +159,7 @@ grep -q -- "--session-id $sidu" "$(fake_orca_buf t2u)" || fail "the launch line 
 # Per-role pane-agent knobs thread onto the crewmate launch line so its homeless
 # codereview/qa panes can read config/<role>-<knob> (which config/ cannot resolve
 # in a crewmate). Only emitted when the fleet pins them. All THREE knobs per role
-# ride together (captain ruling, routed-pane-rules-for-gate-codereview-
-# roomchief TASK 2): an agent pin whose model/effort stayed behind would let the
+# ride together (captain ruling, TASK 2): an agent pin whose model/effort stayed behind would let the
 # pane compose a model onto a harness the knob did not choose.
 printf 'codex\n' >"$AC_HOME/config/codereview-agent"
 printf 'sonnet\n' >"$AC_HOME/config/codereview-model"
@@ -228,8 +227,7 @@ case "$ppbuf" in *AC_FLEET_PROFILE_LEARNING*) fail "a homed kind needs no thread
 rm -f "$AC_HOME/config/crew-dispatch.json"
 
 # --codereview-rule pins a ROUTED panes.codereview deliberately at spawn time
-# (routed-pane-rules-for-gate-codereview-
-# roomchief: the chief is the only actor ever in a position to judge a `when`
+# (the chief is the only actor ever in a position to judge a `when`
 # clause here, since an execution crewmate never gets AC_HOME). Read back
 # from the REAL launch line, not inferred.
 cat >"$AC_HOME/config/crew-dispatch.json" <<'EOF'
@@ -292,8 +290,7 @@ assert_no_file "$AC_HOME/state/tcr5.meta" "--codereview-rule against an absent p
 assert_fails "$BIN/ac-spawn.sh" --roomchief tcr6 --codereview-rule 1
 assert_no_file "$AC_HOME/state/tcr6-chief.meta" "--codereview-rule on a roomchief promote must die before any meta is written"
 
-# --base-branch requires a plain crew spawn too (orca-lease-cuts-from-wrong-
-# branch): the roomchief/crewdeputy paths both exit before the orca lease
+# --base-branch requires a plain crew spawn too: the roomchief/crewdeputy paths both exit before the orca lease
 # call site, so passing it there would otherwise silently do nothing.
 assert_fails "$BIN/ac-spawn.sh" --roomchief tbb1 --base-branch release
 assert_no_file "$AC_HOME/state/tbb1-chief.meta" "--base-branch on a roomchief promote must die before any meta is written"
@@ -1351,7 +1348,7 @@ assert_no_file "$AC_HOME/state/.pane-t15" "no orphan pane handle survives"
 "$BIN/ac-room.sh" post dem crewchief "spawned dem-review" >/dev/null
 printf 'kind=roomchief\nbackend=orca\n' >"$AC_HOME/state/dem-chief.meta"
 # ac_family_of_id trusts a stage suffix only once its nested brief dir exists
-# (family-of-id-suffix-collision) - a real dem-spec task always has one, since
+# - a real dem-spec task always has one, since
 # ac-brief.sh mkdirs it before any crewmate can commit.
 mkdir -p "$AC_HOME/data/dem/spec"
 printf 'kind=ship\nbackend=orca\n' >"$AC_HOME/state/dem-spec.meta"
@@ -1977,7 +1974,7 @@ rm -f "$AC_HOME/state/ow7.meta"
 git -C "$repo" worktree remove --force "$TMP/ow7-holder"
 git -C "$repo" branch -D crew/ow7 >/dev/null 2>&1
 
-# --base-branch (orca-lease-cuts-from-wrong-branch): an explicit override
+# --base-branch: an explicit override
 # threads from ac-spawn.sh all the way to the orca lease and wins over the
 # repo's live checkout branch (main here).
 git -C "$repo" checkout -qb release
@@ -2193,7 +2190,7 @@ if [ "$(id -u)" != 0 ]; then
   rm -rf "$AC_HOME/data/oep"
 fi
 
-# teardown-keeps-empty-crew-branch-on-orca-base-branch, cause 1: the branch
+# cause 1: the branch
 # drop reads git's own worktree registration, which can still hold a stale
 # entry for a directory that is already gone - whether orca's release raced
 # git's deregistration, or simply never called `git worktree remove` for it.
@@ -2299,6 +2296,44 @@ assert_contains "$err" "kept crew/lb3" "a --base-branch naming the task's OWN fa
 assert_eq "$(git -C "$repo" branch --list crew/lb3)" "  crew/lb3" \
   "the WHOLE family branch survives - isAncestor(x,x) must never read as proof of containment"
 git -C "$repo" branch -D crew/lb3 >/dev/null 2>&1
+
+# Every lease records the commit it was cut at (lease_sha=), --base-branch or
+# not. A lease cut from the primary's live, never-pushed branch that nobody
+# committed to tears down WITHOUT --force once the primary has moved on, and
+# its branch drops.
+git -C "$repo" checkout -qb ulocal
+printf 'ulocal marker\n' >"$repo/ulocal.txt"
+git -C "$repo" add ulocal.txt
+git -C "$repo" -c user.email=t@t -c user.name=t commit -qm "ulocal marker"
+"$BIN/ac-brief.sh" ul1 proj --mode local-only >/dev/null
+"$BIN/ac-spawn.sh" ul1 "$repo" --harness fake --mode local-only >/dev/null 2>&1 \
+  || fail "an orca-backend crew spawn from the live local branch must succeed on the fake orca"
+assert_eq "$(sed -n 's/^lease_sha=//p' "$AC_HOME/state/ul1.meta")" "$(git -C "$repo" rev-parse ulocal)" \
+  "the commit the lease was cut at is recorded in the meta"
+git -C "$repo" checkout -q main
+err="$("$BIN/ac-teardown.sh" ul1 2>&1)" || fail "an untouched lease from a local-only base must tear down without --force: $err"
+assert_eq "$(git -C "$repo" branch --list crew/ul1)" "" \
+  "the untouched lease's branch is dropped, not kept as 'not fully merged'"
+
+# A revision lease that adopts its live sibling's EXISTING crew branch records
+# the cut commit, never that branch's head - the sibling's commits are not
+# proven untouched.
+git -C "$repo" branch crew/ul2 ulocal
+git -C "$repo" checkout -q crew/ul2
+printf 'ul2 earlier work\n' >"$repo/ul2.txt"
+git -C "$repo" add ul2.txt
+git -C "$repo" -c user.email=t@t -c user.name=t commit -qm "ul2 earlier work"
+git -C "$repo" checkout -q main
+printf 'kind=ship\n' >"$AC_HOME/state/ul2.meta"
+"$BIN/ac-brief.sh" ul2-r2 proj --mode local-only >/dev/null
+"$BIN/ac-spawn.sh" ul2-r2 "$repo" --harness fake --mode local-only >/dev/null 2>&1 \
+  || fail "an orca-backend revision spawn onto its live sibling's crew branch must succeed on the fake orca"
+assert_eq "$(sed -n 's/^lease_sha=//p' "$AC_HOME/state/ul2-r2.meta")" "$(git -C "$repo" rev-parse main)" \
+  "an adopted crew branch's head is never recorded as the lease commit"
+"$BIN/ac-teardown.sh" ul2-r2 >/dev/null 2>&1 && fail "a lease on a branch holding a sibling's unlanded work must still refuse teardown"
+"$BIN/ac-teardown.sh" ul2-r2 --force >/dev/null 2>&1
+rm -f "$AC_HOME/state/ul2.meta"
+git -C "$repo" branch -D crew/ul2 ulocal >/dev/null 2>&1
 
 # --- landed proof: PR merged OR the captain's pr-ready acceptance -------------
 # Done does not wait for the merge: a ready-to-merge PR the captain accepts in

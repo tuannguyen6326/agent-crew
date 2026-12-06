@@ -4,7 +4,7 @@
 # run.meta reads (metaGet since audit-f4 retired the local meta_last copy), the
 # step-table width parameter, the per-role active-step detection that must
 # survive the merge (ship counts `awaiting_approval` as active, qa does not -
-# repo-deep-review report F28, HARD CONSTRAINT 4). The body is
+# report F28, HARD CONSTRAINT 4). The body is
 # a module, so these run through the two boards' --once frames; the idle
 # clock's newest-mtime values are held in tests/ts/watch-dash.test.ts.
 . "$(dirname "$0")/helpers.sh" \

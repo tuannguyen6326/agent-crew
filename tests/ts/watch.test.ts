@@ -6,14 +6,17 @@
 // PATH `date` and a `bun` stub that logs the sync each side fires, and
 // claudeTranscriptPath against ac_claude_transcript_path. The CLI
 // contract is tests/sh/ac-watch.test.sh's. pausedWaitExpired and rowForId are new
-// (watch-stale-wakes-unbounded, STALE DEFERRAL) - no bash original exists to
+// (STALE DEFERRAL) - no bash original exists to
 // twin, so they are plain unit tests of the pure predicates declaredWait
 // calls; the stateful cap/resurface/hold integration is tests/sh/ac-watch.test.sh's.
+// cappedTickDelta is new too - same shape,
+// a pure unit test of the one arithmetic checkRemote's ceiling loop charges
+// per tick; no bash original to twin since the ceiling was never bash's.
 import { afterAll, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { autoarmIncumbentOrphaned, pausedWaitExpired, rowForId } from "../../src/lib.ts";
+import { autoarmIncumbentOrphaned, cappedTickDelta, pausedWaitExpired, rowForId } from "../../src/lib.ts";
 import { acDoneline } from "../../src/backlog.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
@@ -260,4 +263,53 @@ test("autoarmIncumbentOrphaned: empty marker never orphaned; a live matching hol
   expect(autoarmIncumbentOrphaned(dead, dead)).toBe(true);
   expect(autoarmIncumbentOrphaned(dead, live)).toBe(true);
   expect(autoarmIncumbentOrphaned(live, dead)).toBe(true);
+});
+
+// checkRemote's ceiling loop charges cappedTickDelta(now, last-tick, cap)
+// each 0.2 s tick. A host sleep between two ticks shows up as one huge
+// delta (seconds() keeps advancing through it); a steady hang shows up as
+// a run of small ones.
+test("cappedTickDelta: a sleep-sized jump between two ticks charges at most the cap, so it cannot alone blow the ceiling", () => {
+  const cap = 2n;
+  const ceiling = 120n;
+  let last = 1000n;
+  let charged = 0n;
+  // Ten ordinary 0.2 s ticks, rounded to 1 s resolution: at most 1 per tick.
+  for (const now of [1000n, 1000n, 1001n, 1001n, 1001n, 1002n, 1002n, 1002n, 1003n, 1003n]) {
+    charged += cappedTickDelta(now, last, cap);
+    last = now;
+  }
+  expect(charged).toBeLessThan(ceiling);
+  // The host sleeps for 900 s between this tick and the last one recorded.
+  const slept = cappedTickDelta(last + 900n, last, cap);
+  expect(slept).toBe(cap);
+  charged += slept;
+  last += 900n;
+  expect(charged).toBeLessThan(ceiling);
+  // One more post-wake tick, 1 s later: still nowhere near the ceiling.
+  charged += cappedTickDelta(last + 1n, last, cap);
+  expect(charged).toBeLessThan(ceiling);
+});
+
+test("cappedTickDelta: a steady hang, no jumps, still accumulates past the ceiling exactly as an uncapped wall-clock sum would", () => {
+  const cap = 2n;
+  const ceiling = 5n;
+  let last = 0n;
+  let charged = 0n;
+  let tripped = false;
+  for (let now = 0n; now <= ceiling + 1n; now += 1n) {
+    charged += cappedTickDelta(now, last, cap);
+    last = now;
+    if (charged >= ceiling) {
+      tripped = true;
+      break;
+    }
+  }
+  expect(tripped).toBe(true);
+  expect(charged).toBeGreaterThanOrEqual(ceiling);
+});
+
+test("cappedTickDelta: a negative or zero delta (a clock that did not advance, or went backward) never charges", () => {
+  expect(cappedTickDelta(1000n, 1000n, 2n)).toBe(0n);
+  expect(cappedTickDelta(999n, 1000n, 2n)).toBe(0n);
 });

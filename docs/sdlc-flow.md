@@ -174,6 +174,8 @@ The first change of a feature writes the full requirements and design.
 A later change writes a delta against `based_on`: what changes, what stays, and why.
 A contract the change alters is copied into `contracts/` in its new form, and only an altered contract appears there.
 Gate: the staged flow's stage gate and routing matrix.
+A spec found wrong after acceptance is revised through that gate, never edited in place: the execution crewmate raises a `needs-decision:`, the chief reopens the spec stage and every later gate runs again, and the re-accepted `spec.md` is committed on the record branch as `sdlc(<change>): spec.md re-accepted at the spec gate`, as is any other artifact the reopened gates re-accept.
+A revision never renumbers a requirement: a new one takes the next free number and a dropped one stays as `(removed)`; each plan the revision touches gets a dated `## Departures from plan` line naming the changed requirements.
 An architecture stage, when admitted, delivers its report under the staged contract; its accepted content is folded into `spec.md`'s design section and, at landing, into `tech/`.
 
 ### plan.md
@@ -195,7 +197,7 @@ It is committed on the record branch by the record story's execution crewmate be
 
 One execution crewmate per participating repository, briefed as the staged execution stage is.
 Its first commit is that repository's `plan.md`, so the plan is in the branch before any code.
-When implementation departs from the plan, the same commit updates `plan.md`; a plan the diff contradicts is a review finding.
+When implementation departs from the plan, the same commit updates the plan sections it departs from and adds a dated line under `## Departures from plan` naming what changed and why; a plan the diff contradicts, or a plan update with no such line, is a review finding.
 The review round reads `intent.md`, `spec.md` and the repository's `plan.md` as the expected behavior, so a compliance finding cites them.
 Delivery follows the mode the row pins, crew-ship included.
 
@@ -221,7 +223,7 @@ The record PR carries the snapshot and the live document updates together.
 
 - The owning chief writes the accepted `intent.md` beside the family room; the chief itself never writes a project repository.
 - The design crewmate writes each artifact beside its stage report in the family dir and lists it, with its digest, in the report's `## Artifacts` section: the gate hashes only the report, so that list is what binds the artifact to the acceptance. The digest covers every byte but the `status:` line (`grep -v '^status:' <file> | shasum -a 256`), because that line is the one a later owner moves. It commits nothing, because its worktree is pooled and the family branch belongs to the execution crewmate.
-- The execution crewmate of the record branch verifies each artifact against the digest its accepted report lists and runs the local-fact check on the snapshot, sets `status: accepted`, then commits the accepted chain, one commit per artifact in chain order, before any code: the chain is in git before the first line of implementation, and each commit names the stage whose gate accepted its artifact, never the receipt's text. A digest mismatch is a `needs-decision:`, never a commit. After acceptance the only authorized edits are the `status:` line and, on `plan.md`, the `## Departures from plan` section.
+- The execution crewmate of the record branch verifies each artifact against the digest its accepted report lists and runs the local-fact check on the snapshot, sets `status: accepted`, then commits the accepted chain, one commit per artifact in chain order, before any code: the chain is in git before the first line of implementation, and each commit names the stage whose gate accepted its artifact, never the receipt's text. A digest mismatch is a `needs-decision:`, never a commit. After acceptance the only authorized edits are the `status:` line and, on `plan.md`, a departure commit's plan update together with its `## Departures from plan` line, and an artifact the gate re-accepted after a spec revision.
 - Each execution crewmate of another participating repository commits that repository's `plan.md` first, then its code and tests, on its own crew branch.
 - The QA verifier's report and the release notes are committed by the record story's execution crewmate.
 - Every push and PR follows the row's mode; the captain merges.
@@ -245,7 +247,7 @@ No `intent.md` exists for a change whose room carries no `DECIDED:` naming the m
 
 ### SDLC-AC-03: Accepted before committed
 
-Every artifact on the record branch has a gate receipt or a `DECIDED:` acceptance older than its commit, and its digest with the `status:` line excluded equals the one listed in the accepted report that produced it; the later `## Departures from plan` lines of `plan.md` are the one authorized addition.
+Every artifact on the record branch has a gate receipt or a `DECIDED:` acceptance older than its commit, and its digest with the `status:` line excluded, as committed, equals the one listed in the latest accepted report that produced it - a spec revision's re-accepted artifacts are committed again under that rule; the later departure commits of `plan.md`, each updating the plan with a dated `## Departures from plan` line, are the one other authorized change.
 
 ### SDLC-AC-04: Chain before code
 
@@ -253,7 +255,7 @@ In every participating repository, every commit of the accepted chain precedes t
 
 ### SDLC-AC-05: Plan sync
 
-A merged diff that departs from `plan.md` carries the plan update in the same commit, or the review round reported the departure.
+A merged diff that departs from `plan.md` carries the plan update and its dated `## Departures from plan` line in the same commit, or the review round reported the departure.
 
 ### SDLC-AC-06: Test plan before build, report after
 
@@ -274,6 +276,31 @@ The release notes are committed on the record branch after the QA report's passi
 ### SDLC-AC-10: One flow, a fleet's layout
 
 Two fleets with different layouts run the same stages, gates and chain order; their snapshots differ only in the paths and names their layouts set.
+
+## Deviations from the AI-native SDLC playbook
+
+This flow follows Anthropic's [AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook) unless the fleet has a strong reason to differ; every difference is listed here with its reason, and a new one is added in the change that introduces it.
+
+- The chain is committed at the start of execution, not at the end of each stage.
+  The playbook ends every stage with a commit that starts the next; here a gate receipt starts the next stage, because the design crewmate's worktree is pooled and the record branch belongs to the execution crewmate.
+- Each artifact is bound to its acceptance by a digest.
+  The playbook relies on a pull-request approval per artifact; here an agent commits the chain, so nothing else holds the committed bytes to the accepted ones.
+- Artifacts name roles, never people, and carry no gate receipt.
+  The playbook's commit trail names who asked and who approved; here that provenance stays in the family room, because a project repository must not carry a fleet's identities or local facts.
+- A departure from the plan is logged under `## Departures from plan` as well as applied to the plan.
+  The playbook only updates the plan; the log keeps the departure reviewable after the plan no longer shows it.
+- A wrong spec is revised through the spec gate and committed again as re-accepted.
+  The playbook counts later spec commits as rework without a procedure; the gate keeps the digest rule true for the revised spec.
+- `contracts/`, `qa/test-plan.md`, `qa/qa-report.md` and `release-notes.md` join the chain, for every change.
+  The playbook's evidence is the toolchain output on the pull request, with human review reserved for regulated and critical code; here the captain accepts the test plan before build and reads one record of what was proven, on which source.
+- A landed snapshot is never rewritten.
+  The playbook is silent; a later correction as a new change keeps the record of what was accepted.
+- A multi-repo change has one record story and one code story per repository.
+  The playbook's examples are one repository; the record story keeps one chain for a change that spans several.
+- Plan sync is checked by the review round, not by a hook.
+  The playbook suggests a hook; none exists yet.
+- Deploy and Maintain are out of scope.
+  The Non-Goals above leave deployment, rollback and incident handling to people.
 
 ## Assumptions
 

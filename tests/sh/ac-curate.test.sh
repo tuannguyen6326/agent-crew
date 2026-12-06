@@ -848,7 +848,7 @@ out="$(AC_GATE="$gate_stub" "$BIN/ac-curate.sh" run)"
 assert_contains "$out" "ask-captain: captain-supersedes-1" \
   "a subject with no identifiable material is never acknowledged by an empty-material key"
 
-# --- gate-diagnostic-is-swallowed-and-the-captain-link-is-dead: the diagnostic
+# --- the diagnostic
 # the gate actually produced must reach the captain-facing ask for Curate too,
 # not only Learning. curate_gate_subject already wrote a receipt on this arm
 # (curate_ask_receipt, unlike learn's matching arm) - re-verified as a

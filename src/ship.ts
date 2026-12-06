@@ -397,8 +397,7 @@
 // bare ac_project_config_file when present, else resolves normally under a
 // real AC_HOME, else REFUSES - a homeless, unchecked caller freezing an empty
 // config would be indistinguishable from a project verified to have none,
-// silently dropping any key the captain pinned (ship-config-and-know-citation-
-// blind-spots). attest-test, attest-check and a pre-run `config` read trust the
+// silently dropping any key the captain pinned. attest-test, attest-check and a pre-run `config` read trust the
 // same handover (homeConfigFile); with neither signal, or a threaded file
 // since deleted, they report no config instead of refusing, so no attestation
 // is written or honoured and the suite runs.

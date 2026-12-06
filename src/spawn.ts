@@ -8,7 +8,7 @@
 // tests/sh/ac-spawn-*.test.sh suites are its contract tests.
 //
 // Usage: ac-spawn.sh <id> <project-name-or-dir> [--scout] [--mode <m>]
-//                    [--harness <claude|claude-teams|codex|opencode|pi|cursor|custom>] [--model <name>]
+//                    [--harness <claude|claude-teams|codex|opencode|pi|cursor|agy|custom>] [--model <name>]
 //                    [--effort <low|medium|high|xhigh|max|ultracode>]
 //                    [--backend <orca>]
 //                    [--resume-from <old-task-id>]
@@ -197,7 +197,10 @@
 // recorded in the task meta so every later script drives the same backend.
 // An explicit --base-branch is recorded too (lease_base=), absent otherwise,
 // so ac-teardown.sh can prove a 0-commit crew/<family> branch merged into
-// THAT base when the primary's own HEAD/upstream never covers it.
+// THAT base when the primary's own HEAD/upstream never covers it. Every lease
+// records the commit Orca cut it at (lease_sha=, orcaWorktreeLease), so
+// ac-teardown.sh can prove a branch nobody committed to holds nothing
+// unlanded even when that commit lives only on a local, never-pushed branch.
 // When config/crew-dispatch.json exists, crew spawns REFUSE to guess the
 // harness: pick a profile with ac-dispatch-select.sh (--list / --rule) and
 // pass --harness/--model/--effort explicitly.
@@ -243,7 +246,7 @@
 // reads the block first-hand. Emitted only when a profile resolves, so a fleet
 // with no `panes` block leaves this launch line byte-identical.
 // codereview's rung has ONE extra knob, --codereview-rule <number|default>
-// (routed-pane-rules-for-gate-codereview-roomchief,
+// (
 // second round): a routed panes.codereview's rules[] is otherwise unreachable
 // forever - an execution crewmate never gets AC_HOME (see the AC_HOME pin
 // below) and every codereview call chain (ac-verify.sh, ac-ship.sh's
@@ -387,7 +390,7 @@
 // same fail-closed way (status `failed:`, die, trap reaps the window) and
 // warning-only on an UNOBSERVABLE 2. It exists because a spawn once reported
 // SUCCESS - and ac-crew-state.sh said `working: spawned` - over a codex that was
-// already dead at a zsh prompt (live incident, the codex-crewmate
+// already dead at a zsh prompt (live incident, the
 // probe): the pre-kickoff gate saw a healthy pane because the death came after
 // it, and backend_send_line's render-change probe read the kickoff as ACCEPTED
 // because the render changed - by the app DYING. A render-change probe cannot
@@ -467,7 +470,7 @@
 // the id-scoped twin of ac-pane-agent.sh's crewmate_wait_input_ready (that
 // function's COMPOSER-READY OBSERVATION comment is the sibling contract this
 // one mirrors). It requires the SAME two signals together - agent_status=idle
-// (arrives too early alone: repo-knowledge by spawn-cameup-render-readiness
+// (arrives too early alone: repo-knowledge
 // measured claude reading idle at ~340ms while the pane still showed the
 // pre-launch shell frame) AND a non-empty render that stays byte-identical
 // across three one-second reads (a render alone false-greens on codex's trust
@@ -476,8 +479,7 @@
 // backend_capture, never the _pane variants: this arm holds a
 // state/.pane-<id> handle throughout, unlike ac-pane-agent.sh's raw-pane
 // callers. The spawn arm carries no EXITMARK/CRCF (cross-arm warning,
-// repo-knowledge by codereview-verifier-pane-dies-mid-turn-and-never-returns-
-// a-verdict: those belong only to the crewmate ARM ac-pane-agent.sh runs, and
+// repo-knowledge: those belong only to the crewmate ARM ac-pane-agent.sh runs, and
 // this module never touches that file) - its own death signal is
 // backend_harness_up, so the loop re-polls it every tick and fails the SAME
 // way the came-up gate above does (status failed, die, the EXIT trap reaps
@@ -493,7 +495,7 @@
 // budget) bounds the wait and is validated up-front like $settle, so a bad
 // value fails fast before any window is opened.
 // This gate REPLACES only the first of the blind sleep's two jobs (repo-
-// knowledge trap, by spawn-cameup-render-readiness: composer readiness AND
+// knowledge trap, by composer readiness AND
 // letting a launch-time death settle before the came-up gate reads the pane).
 // The existing `sleep "$settle"` calls above are UNCHANGED and still do their
 // own job of letting a death settle before the came-up gate probes the pane -
@@ -768,6 +770,8 @@ import {
   metaGet,
   metaSet,
   nowRaw,
+  orcaBoardSet,
+  orcaQuotaWarn,
   orcaWorktreeLease,
   orcaWorktreeRelease,
   pidAlive,
@@ -1102,8 +1106,10 @@ function uuidV4(): string {
 // substituted by sed (its own status never read); otherwise the built-in,
 // claude pinning a fresh session id from uuidgen (od when it fails).
 function spawnLaunch(h: string, model: string, effortFlag: string, brief: string, id: string): { status: number; out: string } {
+  // agy-only: pre-approves its own completion push (harness-facts.md agy section).
+  const allowCmd = h === "agy" ? `${STARTED_BIN}/ac-done.sh` : "";
   if (h === "claude" && resumeSid !== "") {
-    const l = buildLaunch(h, model, effortFlag, resumeSid);
+    const l = buildLaunch(h, model, effortFlag, resumeSid, "", allowCmd);
     return l === null ? { status: 1, out: "" } : { status: 0, out: l };
   }
   const lf = `${configDir()}/launch-${h}`;
@@ -1113,7 +1119,7 @@ function spawnLaunch(h: string, model: string, effortFlag: string, brief: string
     const g = run(["uuidgen"], { stderr: "ignore" });
     sid = cap((g.out + (g.status === 0 ? "" : uuidV4())).replace(/[A-Z]/g, (c) => c.toLowerCase()));
   }
-  const l = buildLaunch(h, model, effortFlag, "", sid);
+  const l = buildLaunch(h, model, effortFlag, "", sid, allowCmd);
   return l === null ? { status: 1, out: "" } : { status: 0, out: l };
 }
 
@@ -1614,7 +1620,7 @@ async function main(argv: string[]): Promise<void> {
       const domEnv = dom === "" ? "" : `AC_DOMAIN=${q(dom)} `;
       const soloEnv = metaGetSoft(S.meta, "solo") !== "1" ? "" : "AC_CHIEF_SOLO=1 ";
       envPrefix = `AC_HOME=${q(envHome())} AC_SCOPE=${q(fam)} ${domEnv}${soloEnv}${compactPctEnv()}`;
-      notice += ` Your family watcher died with the old tab: re-arm it as a background task (AC_WATCH_ONLY=$(bin/ac-ready.sh watch-set ${fam}) bin/ac-watch.sh - recompute the set each re-arm so an epic keeps covering its in-flight story panes), then continue.`;
+      notice += ` Your family watcher died with the old tab: the auto-arm hook re-arms it at your next turn end; hand-arm it yourself only if it has not by then (AC_WATCH_ONLY=$(bin/ac-ready.sh watch-set ${fam}) bin/ac-watch.sh - recompute the set each re-arm so an epic keeps covering its in-flight story panes), then continue.`;
       process.env.AC_WINDOW_FAMILY = fam;
     } else {
       const recReview = metaGetHard(S.meta, "review");
@@ -1804,7 +1810,7 @@ async function main(argv: string[]): Promise<void> {
       configReadSoft("remote-mirror", "off") === "chief"
         ? `You also WRITE this family's Slack thread yourself: after each captain-facing room post, compose the human-readable update and send it with bin/ac-remote.sh thread-post ${fam} (add --mention-captain on GATE/ASK); style per records/captain.md. After you post the LANDING done-report, run bin/ac-remote.sh done-stamp ${fam} so the turn-end guard knows it went out. `
         : "";
-    let prompt = `You are the ROOMCHIEF of family ${fam}. Read the room first: bin/ac-room.sh show ${fam}. Also read the fleet's records/captain.md standing rules at intake, before you brief or triage anything, and apply them to every room post, Slack thread post and report you write. You own ONLY this family's stages and gates: brief/spawn/supervise its crewmates, talk to the captain in THIS thread, post every event and gate to room ${fam} (GATE:/ASK:/DECIDED:). ${slackDuty}NEVER touch records/backlog.md or records/projects.md - the crewchief owns them (enforced: bin/ac-ledger-guard.sh refuses an Edit/Write/NotebookEdit on either while AC_SCOPE is set). MEMORY: the home brain is your cross-history recall. EVERY wake-drain prints your brain delta (brain-delta: the pages and facts that changed since you last looked, on your ${fam}-chief cursor) - read it in the drain output; bin/ac-brain.sh delta --agent ${fam}-chief --session ${fam} replays the same cursor by hand, and every prompt the captain types is answered with the top recall hits before you read it. After a compaction rebuild footing with bin/ac-brain.sh context_pack --entities data/${fam}/room. When the room and the knowledge tiers leave a question open, ask the fleet's history: bin/ac-brain.sh recall '<question>'. Arm your watcher as the harness's OWN background task with AC_WATCH_ONLY=$(bin/ac-ready.sh watch-set ${fam}) bin/ac-watch.sh - watch-set returns your family id plus your IN-FLIGHT story families (so an epic's scoped watcher also covers its story crewmate panes; a non-epic family is just your family id), so RECOMPUTE it every re-arm to track stories as they start and land. The harness runs it, tracks it, and is woken by its exit; NEVER nohup/&/disown it inside a tool call, which orphans it and wakes no one. When the family lands: FIRST debrief the family (append its durable lessons as dated one-liners with bin/ac-learn.sh note '### <date> (family ${fam})' '- <lesson>' ... - it PLACES them under '## Pending' in records/learnings.md, the only section the next Learning transaction reads; appending at end-of-file instead puts them after '## Distilled', where that transaction deletes them. Your context dies with demotion, the lessons must not), THEN report back with bin/ac-room.sh handback ${fam} '<one-line outcome>' (it posts the room record AND queues a durable wake for the crewchief - never rely on a pane line alone), then print \`done:\` hand-back. Keep AC_CAPTAIN_RE marker verbs out of your room and pane prose - drop the trailing colon or backtick-wrap the token when you show one - so a narrative line never false-wakes the watcher or false-stamps a pane.`;
+    let prompt = `You are the ROOMCHIEF of family ${fam}. Read the room first: bin/ac-room.sh show ${fam}. Also read the fleet's records/captain.md standing rules at intake, before you brief or triage anything, and apply them to every room post, Slack thread post and report you write. You own ONLY this family's stages and gates: brief/spawn/supervise its crewmates, talk to the captain in THIS thread, post every event and gate to room ${fam} (GATE:/ASK:/DECIDED:). ${slackDuty}NEVER touch records/backlog.md or records/projects.md - the crewchief owns them (enforced: bin/ac-ledger-guard.sh refuses an Edit/Write/NotebookEdit on either while AC_SCOPE is set). MEMORY: the home brain is your cross-history recall. EVERY wake-drain prints your brain delta (brain-delta: the pages and facts that changed since you last looked, on your ${fam}-chief cursor) - read it in the drain output; bin/ac-brain.sh delta --agent ${fam}-chief --session ${fam} replays the same cursor by hand, and every prompt the captain types is answered with the top recall hits before you read it. After a compaction rebuild footing with bin/ac-brain.sh context_pack --entities data/${fam}/room. When the room and the knowledge tiers leave a question open, ask the fleet's history: bin/ac-brain.sh recall '<question>'. On claude the auto-arm hook already re-arms your family watcher at each turn's end; without it, or once it says supervision is NOT covered, arm it yourself as the harness's OWN background task with AC_WATCH_ONLY=$(bin/ac-ready.sh watch-set ${fam}) bin/ac-watch.sh - watch-set returns your family id plus your IN-FLIGHT story families (so an epic's scoped watcher also covers its story crewmate panes; a non-epic family is just your family id), so RECOMPUTE it every re-arm to track stories as they start and land. The harness runs it, tracks it, and is woken by its exit; NEVER nohup/&/disown it inside a tool call, which orphans it and wakes no one. When the family lands: FIRST debrief the family (append its durable lessons as dated one-liners with bin/ac-learn.sh note '### <date> (family ${fam})' '- <lesson>' ... - it PLACES them under '## Pending' in records/learnings.md, the only section the next Learning transaction reads; appending at end-of-file instead puts them after '## Distilled', where that transaction deletes them. Your context dies with demotion, the lessons must not), THEN report back with bin/ac-room.sh handback ${fam} '<one-line outcome>' (it posts the room record AND queues a durable wake for the crewchief - never rely on a pane line alone), then print \`done:\` hand-back. Keep AC_CAPTAIN_RE marker verbs out of your room and pane prose - drop the trailing colon or backtick-wrap the token when you show one - so a narrative line never false-wakes the watcher or false-stamps a pane.`;
     // THE DOMAINCHIEF SECTION, only when a domain resolved - an ordinary
     // roomchief's prompt stays byte-identical.
     if (dom !== "")
@@ -2014,6 +2020,12 @@ then spawn again`);
   const first = launch.split(" ")[0]!;
   if (!launchable(first)) die(`harness binary not found: ${first}`);
 
+  // Warning only: a low quota never gates the spawn.
+  if (backend === "orca") {
+    const quota = orcaQuotaWarn(harness);
+    if (quota !== "") warn(quota);
+  }
+
   // The lease: an Orca-managed worktree (a resume asks for its old session
   // back, but the worktree itself is this spawn's own fresh lease).
   let worktree: string;
@@ -2025,6 +2037,11 @@ then spawn again`);
   worktree = ls.out;
   if (resumeWt !== "" && worktree !== resumeWt) warn(`resume may not find the old session (cwd changed: ${resumeWt} -> ${worktree})`);
   S.worktree = worktree;
+  if (backend === "orca") {
+    await turn();
+    orcaBoardSet(worktree, ["--comment", id, "--workspace-status", "in-progress"]);
+    await turn();
+  }
   codegraphWorktree(projectDirC, worktree);
   S.trap = spawnFailedCleanup;
   const deps = scout ? "" : leaseInstall(id, projectDirC, worktree);
@@ -2065,6 +2082,7 @@ then spawn again`);
     metaSetHard(S.meta, "worktree_backend", "orca");
     if (baseBranchSet) metaSetHard(S.meta, "lease_base", baseBranch);
   }
+  if (ls.sha) metaSetHard(S.meta, "lease_sha", ls.sha);
   metaSetHard(S.meta, "leases", worktree);
   // lease_ids: the per-ACQUISITION identity of each leases= entry, read from
   // the slot meta (empty when the pool predates lease ids).

@@ -494,7 +494,7 @@ assert_contains "$out" "no queued wakes" "a non-pid-suffixed claim dir leaves th
 assert_file "$state/.wake-spool-draining.notapid/1.1.000000" "a non-pid-suffixed dir is left alone entirely"
 rm -rf "$state/.wake-spool-draining.notapid"
 
-# F6 (repo-deep-review): a drainer killed between claim (the mv above) and
+# F6: a drainer killed between claim (the mv above) and
 # emit strands its records forever - the enumerators deliberately exclude
 # claim dirs, so no later drain ever revisits one and the dedup marker has
 # already advanced (the wake never re-fires). A drain-start sweep must
@@ -568,7 +568,7 @@ rm -rf "$state/.wake-spool-draining.$BLINDPID"
 reset_state
 sh -c 'exit 0' & DEADPID2=$!; wait "$DEADPID2" 2>/dev/null || true
 # ac_family_of_id trusts a stage suffix only once its nested brief dir exists
-# (family-of-id-suffix-collision) - a real fam1-review task always has one,
+# - a real fam1-review task always has one,
 # since ac-brief.sh mkdirs it before any crewmate can commit.
 mkdir -p "$AC_HOME/data/fam1/review"
 mkdir -p "$state/.wake-spool-draining.$DEADPID2"
@@ -845,7 +845,7 @@ esac
 # membership sources.
 rm -f "$state/scq-t1.meta" "$state/.mock-win-scq-t1"
 # ac_family_of_id trusts a stage suffix only once its nested brief dir exists
-# (family-of-id-suffix-collision) - a real scq-spec task always has one, since
+# - a real scq-spec task always has one, since
 # ac-brief.sh mkdirs it before any crewmate can commit.
 mkdir -p "$AC_HOME/data/scq/spec"
 task_meta scq-spec; : >"$state/.mock-win-scq-spec"
@@ -1431,7 +1431,7 @@ fresh
 m t1 'kind=x\n'; m v1 'kind=verify-x\n'; m s1 'kind=self\n'; chief cf; mkdir -p "$H/home/state/d.meta"
 beat "$((WT - 1000))"
 wd
-assert_contains "$(wout)" "WATCHER-DOWN: 3 crewmate(s) in flight but no fresh beat (age 1000s). Arm bin/ac-watch.sh as a background task now." "row 10: the tally and the line"
+assert_contains "$(wout)" "WATCHER-DOWN: 3 crewmate(s) in flight but no fresh beat (age 1000s). On claude the auto-arm hook owns re-arm at this turn's end; without it, or once it says supervision is NOT covered, arm bin/ac-watch.sh as a background task now." "row 10: the tally and the line"
 WD_ENV=(AC_GUARD_GRACE=2000); wd; case "$(wout)" in *WATCHER-DOWN*) fail "row 10: an age under AC_GUARD_GRACE is covered" ;; esac
 WD_ENV=(EPOCHSECONDS=1700000000+1); wd; WD_ENV=()
 assert_contains "$(wout)" "no fresh beat (age 1001s)" "row 10: an expression clock is evaluated"

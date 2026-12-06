@@ -264,8 +264,7 @@ PATH="$stub:$PATH" HOME="$FAKEHOME" "$BIN/ac-pane-agent.sh" run --cwd "$repo" --
 assert_contains "$(cat "$HDLOG")" "--model sonnet" "--model flag wins over the per-role opus default"
 
 # --- per-role verification AGENT (codereview / qa): default claude -------------
-# The design (routed-pane-rules-for-gate-codereview-
-# roomchief, TASK 2): the SAME rung the model knob occupies, so the harness
+# The design (TASK 2): the SAME rung the model knob occupies, so the harness
 # and its model/effort travel together - never a knob composing a model onto
 # a harness the knob itself did not also choose.
 for k in codereview qa; do
@@ -394,8 +393,8 @@ case "$(cat "$HDLOG")" in *"--model haiku"*) fail "config/codereview-model must 
 rm -f "$AC_HOME/config/codereview-model"
 
 # A ROUTED panes.codereview resolves its MANDATORY default when the caller
-# (this pane agent) passes no selector - captain ruling,
-# routed-pane-rules-for-gate-codereview-roomchief. Before this fix a routed
+# (this pane agent) passes no selector - captain ruling.
+# Before this fix a routed
 # panes.codereview died at emit ("dispatch profile has no harness") because
 # the routed form was gated behind `[ "$k" = qa ]`. Restores the previous
 # config verbatim afterwards - later cases in this file depend on the
@@ -991,6 +990,7 @@ printf '%s' "${@: -1}" >"$XLOG.prompt"
 # half-answer harvested as a judgment.
 [ -f "$XLOG.fail" ] && { echo '{"verdict":"approve"}'; exit 7; }
 [ -f "$XLOG.empty" ] && exit 0
+[ -f "$XLOG.limit" ] && { echo "ERROR: You've hit your usage limit. Upgrade to Pro or try again at 9:41 PM." >&2; exit 1; }
 echo '{"verdict":"approve"}'
 EOF
 cat >"$xstub/claude" <<'EOF'
@@ -1044,7 +1044,7 @@ assert_contains "$(cat "$XLOG")" "codex exec -s read-only --skip-git-repo-check"
 # ac-pane-agent composes and runs the form from such a cwd without erroring on
 # its own account - the stub does not run codex's real trust-check, so that
 # it also PASSES codex itself is proven separately, by a real gate run
-# (data/gate-codex-rung-broken-by-cwd/spec/).
+# (data//spec/).
 nongit="$TMP/nongit-cwd"; mkdir -p "$nongit"
 : >"$HDLOG"; : >"$HDLOG.cmd"; : >"$XLOG"
 out="$(PATH="$xstub:$PATH" HOME="$FAKEHOME" "$BIN/ac-pane-agent.sh" run --cwd "$nongit" --prompt-file "$pf" --exec --harness codex --kind gate --label g1b)"
@@ -1076,6 +1076,26 @@ touch "$XLOG.empty"
 out="$(xrun --exec --harness codex --kind gate --label g3 2>&1 || true)"
 assert_contains "$out" '"status":"error"' "empty stdout is a failed rung, not an ok turn"
 rm -f "$XLOG.empty"
+
+# USAGE-LIMIT FALLBACK: a rung the provider usage limit stopped reruns once,
+# one-shot, on the profile the caller named - and only for that failure.
+touch "$XLOG.limit"
+: >"$XLOG"
+out="$(xrun --exec --harness codex --kind gate --label gfb1 --timeout 900 --fallback-harness agy --fallback-model 'Gemini 3.8 Flash (Low)' 2>&1)"
+assert_contains "$out" '"event":"warning","reason":"usage-limit-fallback"' "the fallback is announced on the wire"
+assert_contains "$out" "hit your usage limit" "the warning carries the provider's own line"
+assert_contains "$out" '"event":"done","status":"ok"' "the fallback's turn is the run's result"
+assert_eq "$(printf '%s\n' "$out" | grep -c '"event":"done"')" "1" "one done line: a reader that waits for one never sees the stopped rung's"
+assert_contains "$(cat "$XLOG")" 'agy --mode plan --dangerously-skip-permissions --model Gemini 3.8 Flash (Low)' "the fallback runs its own one-shot form with its own model"
+out="$(xrun --exec --harness codex --kind gate --label gfb2 2>&1 || true)"
+assert_contains "$out" '"status":"error"' "with no fallback named, a usage limit is the failed rung it always was"
+case "$out" in *usage-limit-fallback*) fail "no fallback was named, none may be announced" ;; esac
+rm -f "$XLOG.limit"
+touch "$XLOG.fail"; : >"$XLOG"
+out="$(xrun --exec --harness codex --kind gate --label gfb3 --fallback-harness agy 2>&1 || true)"
+assert_contains "$out" '"status":"error"' "a rung that failed for any other reason does not fall back"
+case "$(cat "$XLOG")" in *agy*) fail "the fallback ran for a failure that was not a usage limit" ;; esac
+rm -f "$XLOG.fail"
 
 # The one-message transcript is written byte for byte: one line, ", " and ": "
 # separators, every byte outside printable ASCII escaped (a BOM, astral
@@ -1156,6 +1176,20 @@ assert_contains "$out" "inside the model name" "...naming why it could not be ho
 case "$(cat "$XLOG" 2>/dev/null || true)" in
   *--effort*) fail "agy must never be launched with --effort - the CLI refuses the combination: $(cat "$XLOG")" ;;
 esac
+
+# The SAME drop applies to the CREWMATE arm (no --exec), not only the
+# one-shot one: the check sits above the arm split now, so a crewmate round
+# dispatched to agy with a configured effort is warned too, instead of
+# composing a launch line agy's CLI would refuse outright (see the launch
+# bullet in harness-facts.md agy section). A cwd that does not exist fails
+# fast on its OWN refusal right after, so this needs no pane, no orca and no
+# stub harness at all - only the ORDER (warning before that refusal) is under
+# test.
+out="$(PATH="$xstub:$PATH" HOME="$FAKEHOME" "$BIN/ac-pane-agent.sh" run --harness agy --effort high \
+  --cwd "$TMP/no-such-crewmate-cwd" --prompt-file "$pf" --kind codereview --label probe-agy-crewmate-effort --timeout 60 2>&1 || true)"
+assert_contains "$out" '"event":"warning"' "the crewmate arm announces the dropped effort too"
+assert_contains "$out" "inside the model name" "...with the same reason text"
+assert_contains "$out" "cwd missing" "...and still refuses on its own arm-independent check right after"
 
 # A ONE-SHOT OUTLIVES THE PANE WATCHDOG. That watchdog asks the backend every
 # fifth poll whether the pane is still open - and a one-shot HAS no pane, so the
@@ -1306,12 +1340,20 @@ for _ in $(seq 1 400); do grep -q 'touch ' "$t.buf" 2>/dev/null && break; sleep 
 line="$(tr '\n' ' ' <"$t.buf")"
 vf="$(printf '%s' "$line" | sed -n 's/.*WRITE it to the file \([^ ]*\).*/\1/p' | head -1)"
 mk="$(printf '%s' "$line" | sed -n "s/.*command: touch '\([^']*\)'.*/\1/p" | head -1)"
+# The provider usage limit ends the turn with the TUI still up: no verdict, no
+# announcement, an idle pane showing codex's own sentence - above the blank
+# rows a tall pane's screen read carries below a short screen.
+# Keyed by the invoked binary's own name, never a single shared flag - the
+# fallback scenarios below run a SECOND kstub harness (the fallback) beside
+# the one hitting its limit, and only the first may ever see it.
+[ -f "$d/hit-limit-$(basename "$0")" ] && { { printf "You've hit your usage limit. Upgrade to Pro or try again at 9:41 PM.\n"; yes '' | head -30; } >>"$t.buf"; : >"$t.idle"; exec sleep "${CSLEEP:-5}"; }
 [ -f "$d/no-verdict" ] || printf '%s\n' "${CVERDICT:-verdict: passed - written by the crewmate}" >"$vf"
 [ -f "$d/no-announce" ] || touch "$mk"
 exec sleep "${CSLEEP:-5}"
 EOF
 cp "$kstub/codex" "$kstub/opencode"
-chmod +x "$kstub/codex" "$kstub/opencode"
+cp "$kstub/codex" "$kstub/agy"
+chmod +x "$kstub/codex" "$kstub/opencode" "$kstub/agy"
 crepo="$(make_repo crewarm)"
 creset() { rm -f "$cstate"/*; : >"$HDLOG"; : >"$HDLOG.cmd"; : >"$CLOG"; rm -rf "$FAKE_ORCA/terminals"; mkdir -p "$FAKE_ORCA/terminals"; : >"$FAKE_ORCA/.n"; }
 crun() { PATH="$kstub:$PATH" HOME="$FAKEHOME" "$BIN/ac-pane-agent.sh" run --cwd "$crepo" --prompt-file "$pf" --timeout 40 "$@"; }
@@ -1346,6 +1388,54 @@ case "$(cat "$crepo/.git/info/exclude" 2>/dev/null || true)" in
   *ac-pane-agent*) fail "the crewmate arm must not touch the repo's git excludes" ;;
 esac
 
+# agy's own permission gate asks for approval on ANY write under a HIDDEN
+# directory outside its workspace, even with Auto mode's outside-workspace
+# relaxation (live-probed: a plain outside-workspace write goes through, a
+# dotted-directory one does not) - so agy's verdict/marker files must never
+# live under the shared, dotted .pane-agent-tmp. Every other harness keeps it.
+creset
+out="$(crun --harness agy --kind codereview --label cagy --model 'Gemini 4 Neon (Low)')"
+assert_contains "$out" '"event":"done","status":"ok"' "an agy verification turn completes too"
+buf="$(cat "$FAKE_ORCA/terminals/term1.buf")"
+case "$buf" in
+  *"/.pane-agent-tmp/"*) fail "agy must not be told to write under the hidden .pane-agent-tmp dir: $buf" ;;
+esac
+assert_contains "$buf" "/pane-agent-tmp-agy/" "agy's own marker dir is a non-hidden sibling of .pane-agent-tmp"
+[ -d "$AC_HOME/state/pane-agent-tmp-agy" ] || fail "agy's non-hidden marker dir was never created"
+
+# USAGE-LIMIT FALLBACK on the pane arm: the limit line counts on an ENDED turn
+# (the pane idle, the harness still up) and on a harness that exited with it on
+# screen; either way the lane (itself a pane turn, no --exec) reruns as a PANE
+# turn too on a fallback with the crewmate arm (agy, post crew/) -
+# never the one-shot form it used to always take. Nothing outside this run
+# tracks the fallback's own pane, so it reaps it too; the stopped PRIMARY pane
+# (term1) is left for the caller, exactly as before.
+for csleep in 60 0; do
+  creset; touch "$cstate/hit-limit-codex"; : >"$XLOG"
+  out="$(CSLEEP=$csleep PATH="$xstub:$PATH" crun --harness codex --kind codereview-scout --label cfb-$csleep --fallback-harness agy --fallback-model 'Gemini 3.8 Flash (Low)' 2>&1)"
+  assert_contains "$out" '"reason":"usage-limit-fallback"' "a codex pane the usage limit stopped falls back (harness sleep $csleep)"
+  assert_contains "$out" "rerunning as a pane turn on agy" "the warning names the form that actually ran (sleep $csleep)"
+  assert_contains "$out" '"event":"done","status":"ok"' "...and the fallback's turn is the run's result"
+  assert_contains "$out" '"source":"file"' "...harvested from the crewmate arm's verdict file, not a one-shot rung"
+  case "$(cat "$XLOG")" in *agy*) fail "agy has a crewmate arm now - the fallback must not run its one-shot form (sleep $csleep)" ;; esac
+  [ -f "$FAKE_ORCA/terminals/term1.buf" ] || fail "the stopped primary pane is left for the caller to reap, not this run (sleep $csleep)"
+  [ ! -f "$FAKE_ORCA/terminals/term2.buf" ] || fail "the fallback's own pane must be reaped - nothing else tracks it (sleep $csleep)"
+  assert_contains "$(cat "$HDLOG")" "terminal close --terminal term2" "the fallback's own pane (term2) was closed by the run that placed it (sleep $csleep)"
+done
+# A fallback whose only pane arm is SESSION (claude) is still no lane's pane -
+# SESSION shares the reviewer's own Stop hook (SCOUT LANES, src/verify.ts) -
+# so it still reruns one-shot, exactly as every fallback used to.
+creset; touch "$cstate/hit-limit-codex"; : >"$XLOG"
+out="$(CSLEEP=0 PATH="$xstub:$PATH" crun --harness codex --kind codereview-scout --label cfb-claude --fallback-harness claude --fallback-model opus 2>&1)"
+assert_contains "$out" "rerunning one-shot on claude" "a fallback with no crewmate pane arm still runs one-shot"
+assert_contains "$out" '"source":"command"' "...harvested the one-shot rung, not a crewmate verdict file"
+assert_contains "$(cat "$XLOG")" "claude -p --model opus" "...through claude's own one-shot form"
+# With no fallback named the same pane is the failure it always was.
+creset; touch "$cstate/hit-limit-codex"; : >"$XLOG"
+out="$(CSLEEP=0 PATH="$xstub:$PATH" crun --harness codex --kind codereview-scout --label cfb-none 2>&1 || true)"
+assert_contains "$out" "without announcing a verdict" "no fallback named: the exit is reported as before"
+case "$(cat "$XLOG")" in *agy*) fail "no fallback was named, none may run" ;; esac
+
 # opencode rides the same arm - and gets NO codex keystroke: a keystroke belongs
 # to the TUI it was verified against, never borrowed across harnesses.
 creset
@@ -1355,7 +1445,7 @@ assert_contains "$(cat "$HDLOG.cmd")" "opencode" "opencode launches through the 
 
 # The per-role AGENT knob resolves a NON-claude harness with NO --harness flag -
 # codereview-agent resolves codex (the design of
-# routed-pane-rules-for-gate-codereview-roomchief TASK 2). Asserted HERE rather
+# TASK 2). Asserted HERE rather
 # than beside its model/effort siblings because only this stub implements the
 # crewmate arm a non-claude harness lands on. Read back off the REAL composed
 # launch line, not the resolver's own reasoning.

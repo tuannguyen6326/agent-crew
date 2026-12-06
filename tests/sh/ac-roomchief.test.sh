@@ -210,6 +210,12 @@ assert_contains "$(cat "$(fake_orca_buf fam1-chief)")" \
   "$AC_HOME/data/fam1/chief/kickoff.md" "the pane receives the kickoff-file pointer"
 assert_contains "$buf" \
   "You are the ROOMCHIEF of family fam1" "kickoff prompt content"
+# On claude the Stop hook already re-arms the roomchief's OWN scoped watcher
+# at each turn end - the charter must say so, with the hand-arm as the
+# fallback, not an unconditional "arm it yourself".
+assert_contains "$buf" \
+  "On claude the auto-arm hook already re-arms your family watcher at each turn's end; without it, or once it says supervision is NOT covered, arm it yourself" \
+  "kickoff prompt defers scoped re-arm to the hook, hand-arm as the fallback"
 # An ordinary roomchief (no domain) must read the fleet's own standing rules
 # at intake, not learn of that duty only from the domainchief section below it.
 # Pinned to the new sentence's own wording, not the bare path - "records/captain.md"
@@ -233,8 +239,8 @@ assert_contains "$buf" \
   "handback fam1" "kickoff prompt carries the handback verb"
 # The arm instruction computes the watch set (its own family + in-flight
 # stories) instead of a bare single-family AC_WATCH_ONLY=$fam, so an epic
-# roomchief's scoped watcher covers its story crewmate panes
-# (epic-roomchief-watch-only-omits-story-ids). The command substitution must
+# roomchief's scoped watcher covers its story crewmate panes.
+# The command substitution must
 # reach the pane LITERAL (the roomchief runs it each re-arm), not be expanded
 # by the spawn.
 assert_contains "$buf" \
@@ -258,7 +264,7 @@ assert_contains "$(cat "$(fake_orca_buf fam1-chief)")" \
 # exit 0's long before the crew path's ac_resolve_profile call, so the
 # dispatch table was UNREACHABLE for a chief. It now consults the KEYED
 # panes.roomchief profile (ac-dispatch-select.sh --pane roomchief), mirroring
-# bin/ac-gate.sh's panes.gate resolution (roomchief-spawn-bypasses-crew-dispatch).
+# bin/ac-gate.sh's panes.gate resolution.
 
 # (1) panes.roomchief present with a harness -> that harness wins, with NO
 # --harness flag on the spawn. codex (not the config/crew-harness default of
@@ -314,8 +320,8 @@ rm -f "$AC_HOME/config/crew-dispatch.json"
 
 # (5) EVIDENCE: the real Learning-shaped call - --system-initiated with NO
 # --harness at all (bin/ac-learn.sh cmd_autoroom's exact shape) - against a ROUTED
-# panes.roomchief carrying the now-MANDATORY `default`
-# (routed-pane-rules-for-gate-codereview-roomchief). It must
+# panes.roomchief carrying the now-MANDATORY `default`.
+# It must
 # resolve the default DETERMINISTICALLY and must NOT die: this is precisely
 # the caller the mandatory default exists to serve - no agent anywhere in the
 # loop to read the routed rule's `when` clause.
@@ -376,7 +382,7 @@ mv "$TMP/fam1-chief.meta.parked" "$AC_HOME/state/fam1-chief.meta"
 
 # Demotion refused while the family flies; allowed after; DEMOTED posted.
 # ac_family_of_id trusts a stage suffix only once its nested brief dir exists
-# (family-of-id-suffix-collision) - a real fam1-spec task always has one,
+# - a real fam1-spec task always has one,
 # since ac-brief.sh mkdirs it before any crewmate can commit.
 mkdir -p "$AC_HOME/data/fam1/spec"
 printf 'kind=scout\nbackend=orca\nworktree=/tmp/x\nproject_dir=/tmp/x\n' >"$AC_HOME/state/fam1-spec.meta"
@@ -385,7 +391,7 @@ rm -f "$AC_HOME/state/fam1-spec.meta"
 
 # Membership is AUTHORITATIVE, never an id prefix. An UNRELATED family whose id
 # merely STARTS WITH this one blocked the demote - the distro's own fixed
-# `learning` room against a `learning-curate-automation` epic - and the cascade
+# `learning` room against an epic - and the cascade
 # (room stuck in HANDBACK, turn-end guard refusing) took a --force on a family
 # with nothing unlanded. An epic STORY still blocks: it belongs by neither
 # suffix rule, only by its meta fleet_scope.

@@ -140,7 +140,7 @@ assert_contains "$out" "recovering stale lock (pid $DEAD dead" "stale notice"
 assert_contains "$out" "lock: acquired (pid $$)" "stale lock recovered"
 AC_LOCK_PID=$$ "$BIN/ac-lock.sh" release >/dev/null
 
-# F10 (repo-deep-review): a recorded pid that is ALIVE but whose CURRENT
+# F10: a recorded pid that is ALIVE but whose CURRENT
 # command no longer matches the IDENTITY FINGERPRINT recorded at acquire
 # time (pid reuse after an unclean session end) must read STALE, not
 # "another chief session owns this home" - bare ac_pid_alive used to wedge
@@ -223,7 +223,7 @@ case "$out" in
 esac
 
 # --- SPARE WORKER: self_pid() must not resolve identity to a rotating daemon
-# spare worker (session-lock-claims-daemon-spare-worker brief, recorded
+# spare worker (brief, recorded
 # 2026-07-22 evidence: a bg-spare's argv literally starts with a harness
 # token - `claude bg-spare --bg-spare /tmp/cc-daemon-<uid>/<id>/spare/<x>.cl` -
 # so the ancestry walk answers with that TRANSIENT worker instead of the

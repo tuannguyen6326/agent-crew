@@ -253,7 +253,7 @@ assert_eq "$(sed -n 's/^lease_ids=//p' "$AC_HOME/state/so1.meta")" "" \
 "$BIN/ac-teardown.sh" so1 --force >/dev/null 2>&1
 [ ! -d "$so_wt" ] || fail "teardown must remove the orca-managed self-task worktree"
 
-# --base-branch (orca-lease-cuts-from-wrong-branch): an explicit override
+# --base-branch: an explicit override
 # threads through to the orca lease and wins over the live checkout (main).
 repo2="$(make_repo proj2)"
 git -C "$repo2" checkout -qb release

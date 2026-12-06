@@ -276,7 +276,7 @@ assert_contains "$("$KNOW" verify --home "$AC_HOME" --repo "$vrepo")" "UNVERIFIA
   "a ref that no longer resolves in this clone is UNVERIFIABLE"
 
 # --- AC19: door N - an app tree that lives ONLY on an integration branch this
-# clone never checked out (ship-config-and-know-citation-blind-spots defect
+# clone never checked out (defect
 # 2). This is the REAL situation, not a fixture standing in for it: a genuine
 # second branch, a genuine path this checkout's tree never had, verified with
 # --at naming that branch's own commit exactly as the order's remedy names it. -

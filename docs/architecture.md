@@ -54,7 +54,7 @@ A fleet home holds the fleet's state, not code; `AGENTS.md` section 2 lists its 
 Scripts run from the distro checkout that owns `bin/` and read and write fleet state under `$AC_HOME`, which is required: `ac_home` refuses rather than fall back to the checkout.
 A caller that legitimately runs homeless, as every crewmate pane does, uses the rungs built for it instead (`bin/ac-lib.sh` header).
 
-`seedRuntimeLinks` (`src/lib.ts`) symlinks the executable core - `bin`, `CLAUDE.md`, `.claude`, `AGENTS.md`, `.agents` - into a home, so a chief session runs with cwd = home while the code stays in the checkout.
+`seedRuntimeLinks` (`src/lib.ts`) symlinks the executable core - `bin`, `CLAUDE.md`, `.claude`, `AGENTS.md`, `.agents`, `src` - into a home, so a chief session runs with cwd = home while the code stays in the checkout.
 At its first writing session start `bin/ac-home-carriers.sh` turns `.claude` (and `.codex`, `.cursor`, `.opencode`, `.pi`) into a real per-home directory with the distro content linked in and one home-owned carrier file naming the home (the "Hooks per harness" section).
 `.agents` is linked as well as `.claude` because codex scans `.agents/skills` only, never the skills `.claude` carries.
 A real (non-symlink) entry is a per-home override and is left alone, a stale symlink is repointed, and `docs/` and `tests/` are never linked.
@@ -109,10 +109,9 @@ One crewmate spawn:
 Every facet fails closed or answers a documented default.
 The three launch command tables stay at their arms (`ac_build_launch`, `ONESHOT` in `src/pane-agent.ts`, and the brain's `synthCommand` in `src/brain.ts`), so a new harness edits the registry, those three arms, the TypeScript copy of the set in `src/lib.ts` (`HARNESSES`, held to the registry by `tests/ts/lib.test.ts`) and its entry in the `harness-operations` skill's `references/harness-facts.md`.
 `synthCommand` must print exactly what `ONESHOT` prints for the same registry harness, model and effort, with `ultracode` sent as `xhigh` and any other unknown effort refused as the one-shot arm does; `tests/sh/ac-brain.test.sh` pins that.
-`agy` is the deliberate exception: the one-shot arm has a form for it, and the brain refuses it.
 A captain's custom template (`config/launch-<h>`) launches without joining the registry.
 
-`ac_seed_crewmate_md` installs the crewmate layer where the harness reads it (`ac_harness_instruction_file`): `AGENTS.md` for codex, opencode, pi and cursor, `.claude/CLAUDE.md` for claude and for an existing custom template, and a refusal for anything else.
+`ac_seed_crewmate_md` installs the crewmate layer where the harness reads it (`ac_harness_instruction_file`): `AGENTS.md` for codex, opencode, pi, cursor and agy, `.claude/CLAUDE.md` for claude and for an existing custom template, and a refusal for anything else.
 The available layers are concatenated in read order - container baseline (`<container>/.claude/CLAUDE.md`), `$AC_HOME/CREWMATE-learned.md`, `$AC_HOME/CREWMATE.md`, then the crewdomain's `CREWMATE.md` when the spawner is domain-bound - so the most specific word reads last.
 A repo-shipped file wins outright and the layer lands at a fallback path that the kickoff names; a file the seed wrote is refreshed when its sources move, and seeded paths go to the repo's `info/exclude`.
 
@@ -159,7 +158,7 @@ A roomchief arms with `AC_WATCH_ONLY` from `bin/ac-ready.sh watch-set <family>`;
 A blocking caller (`ac-gate.sh`, `ac-verify.sh`) writes a self-expiring `state/.chief-busy-until.<family>` so a live roomchief inside one long call keeps its skip.
 
 Chief-side enforcement:
-- `bin/ac-watch-autoarm.sh` - a claude Stop hook with `asyncRewake` that holds a watcher while supervision is owed, re-arms on `heartbeat`, and wakes the session on anything actionable.
+- `bin/ac-watch-autoarm.sh` - a claude Stop and StopFailure hook with `asyncRewake` that holds a watcher while supervision is owed, re-arms on `heartbeat`, and wakes the session on anything actionable.
 - `bin/ac-turnend-guard.sh` - blocks a turn end while this session's wakes are pending or its watcher's beacon is stale; the two hooks are separate on purpose (both headers).
 - `bin/ac-guard.sh` - a warn-only advisory at the start of `ac-send`, `ac-peek`, `ac-spawn`, `ac-review-diff` and `ac-merge-local`.
 
@@ -179,6 +178,7 @@ Claude wires them in `.claude/settings.json`:
 | Stop | `bin/ac-turnend-guard.sh` | Block a blind turn end. |
 | Stop | `bin/ac-compact-advise.sh --hook` | Advise a `/compact` to the human. |
 | Stop (`asyncRewake`) | `bin/ac-watch-autoarm.sh` | Keep a watcher armed. |
+| StopFailure (`asyncRewake`) | `bin/ac-watch-autoarm.sh` | Keep a watcher armed when the turn ended on an API error, its wakes spaced 300s apart. |
 
 Other harnesses carry a subset:
 - codex - `.codex/hooks.json`: prompt recall, the four PreToolUse guards, the turn-end guard.
@@ -200,7 +200,7 @@ The non-claude wirings ship with live probes pending, and `tests/sh/ac-harness-h
 `records/backlog.md` is the fleet-wide task index and `data/<family>/room.md` is one family's narrative; they never merge.
 A story of an epic lives at `data/<epic>/<story>/` (marked `.family`), so `data/<family>/` throughout means the family's dir as `ac_fam_dir` / `famDir` resolve it; the header of `src/brief.ts` owns the layout.
 
-`bin/ac-room.sh` owns rooms: `post`, `show`, `list`, `close`, `open`, `pending`, `handback`, and the gate-receipt verbs `gate-route`, `gate-verify`, `disposition`.
+`bin/ac-room.sh` owns rooms: `post`, `show`, `list`, `close`, `open`, `pending`, `handback`, `standing`, and the gate-receipt verbs `gate-route`, `gate-verify`, `disposition`.
 `post` refuses a malformed `GATE:`/`ASK:`/`DECIDED:` opening (the grammar of `ac_room_marker_malformed`).
 The captain's inbox count is one matcher, `ac_room_pending`, and the HANDBACK state another, `ac_room_handback_families`, both in `bin/ac-wake-lib.sh`; their readers run `src/room.ts`'s copy, which `tests/sh/ac-room.test.sh` holds to them - the digest and the dashboard through `ac-room.sh list`, the turn-end guard in-process.
 

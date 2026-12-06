@@ -110,8 +110,8 @@
 // but the real-time gap was real. There is no override knob: nothing in this
 // distro releases a scoped watcher - teardown/demote let it exit on its own
 // heartbeat - and a knob nobody needs is just the mistake with one more step.
-// The refusal covers the whole UNIT, not just the watcher pid
-// (watcher-release-wrapper-orphan): the harness arms a watcher
+// The refusal covers the whole UNIT, not just the watcher pid:
+// the harness arms a watcher
 // inside a WRAPPER shell it tracks (`chain=<watcher>(bun) < <wrapper>(zsh) <
 // ...`), and a release aimed at that wrapper TERM'd the tracked parent while
 // the guard spared the watcher - which survived reparented to PPID=1, still
@@ -120,7 +120,7 @@
 // 67150 refused and orphaned). So a target pid that is the DIRECT PARENT of a
 // pid under a scoped lock is refused the same way, with the same no-trace rule.
 // The fleet watcher and its wrapper stay releasable.
-// HOME-CROSSING TARGETS (watcher-release-crosses-home-boundaries):
+// HOME-CROSSING TARGETS:
 // the scoped guard above stops nothing outside the caller's OWN home - a pid
 // recorded under NO lock in this home's state dir fell straight through to
 // `kill -TERM`, so --release could TERM a pid belonging to a DIFFERENT
@@ -151,7 +151,7 @@
 // AC_WATCH_ONLY holding AC_SCOPE plus extra entries is an epic roomchief
 // watching its in-flight story families too (their ids, from ac-ready.sh
 // watch-set), so a story crewmate's pane-poll backup routes to the epic's
-// spool not the fleet's (epic-roomchief-watch-only-omits-story-ids). An
+// spool not the fleet's. An
 // AC_WATCH_ONLY that does NOT contain AC_SCOPE is REFUSED (exit 2), since the
 // family's wakes would land under a key nobody drains; and AC_WATCH_ONLY UNSET
 // is DEFAULTED to AC_SCOPE. AC_WATCH_ONLY and AC_SCOPE are not equal by
@@ -174,7 +174,7 @@
 // fleet_scope (the epic, recorded at spawn) instead, and revalidates coverage
 // against that EPIC - so a story pane the epic roomchief owns is skipped while
 // the epic's scoped coverage is live and re-covered when it dies, exactly like
-// an epic's own pane (behavior: epic-roomchief-watch-only-omits-story-ids).
+// an epic's own pane.
 // AC_WATCH_SKIP is REVALIDATED every poll: the skip exists ONLY because the
 // family's OWN scoped watcher covers it, so a skip is honored only while that
 // coverage is LIVE - the <fam>-chief is live (meta + window) AND the family
@@ -183,8 +183,8 @@
 // skip that poll: the fleet watcher covers the family's panes directly and logs
 // the takeover once, until the scoped watcher (or teardown) is back. This is the
 // watcher-skip-staleness fix (a scoped watcher died, its family
-// went ZERO-covered because the fleet trusted the skip forever). RE-ARM GRACE
-// (roomchief-scoped-watcher-blindness): a LIVE roomchief with a
+// went ZERO-covered because the fleet trusted the skip forever). RE-ARM GRACE:
+// a LIVE roomchief with a
 // merely-stale beacon is almost always mid re-arm - its scoped watcher
 // heartbeat-exits every AC_HEARTBEAT and STANDS ITS BEACON DOWN (below), and the
 // roomchief re-arms it a turn or two later. So the fleet holds the skip through
@@ -195,7 +195,7 @@
 // revoked during the NORMAL re-arm gap and stole the family's done wake to the
 // fleet spool (the per-id dedup marker is shared, so a stolen marker never
 // re-emits to the family spool) - the roomchief went blind to its own crewmate.
-// BUSY DECLARATION (skip-grace-too-short-for-a-chief-inside-a-long-synchronous-gate):
+// BUSY DECLARATION:
 // that grace is sized for a chief MID RE-ARM - a turn or two. A chief
 // blocked inside ONE synchronous call cannot take a turn AT ALL, so it cannot
 // re-arm and its beacon stays down for the whole call: ac-gate.sh waits up to
@@ -288,7 +288,7 @@
 // with the incumbent live -> its beacon stand-down at T+2.513s -> the hook's
 // budget handback at T+2.536s -> the turn-end guard blocking at T+2.602s. The
 // discriminator is OWNERSHIP, never a beacon state: the incumbent is beating
-// normally at arm time (behavior: rearm-stands-aside-for-a-watcher-that-then-exits).
+// normally at arm time.
 // But a second arm carrying a DIFFERENT watch-config than the running singleton
 // must WIN, never silently no-op leaving the stale config in charge: the arm
 // that acquires records its AC_WATCH_SKIP to state/.watcher-config[<suffix>],
@@ -346,7 +346,7 @@
 // watcher beating 1s earlier. ac_watcher_beat_read (ac-wake-lib.sh) is the reader half
 // and owns what each no-beat state means.
 //
-// PUSH CHANNEL (agent-done-push). The watcher is the BACKUP; a finished agent
+// PUSH CHANNEL. The watcher is the BACKUP; a finished agent
 // announces itself (bin/ac-done.sh; src/done.ts owns the push contract) and the chief
 // wakes in tens of milliseconds instead of at the next tick. The agent PUBLISHES
 // its record into this scope's spool and then kills this watcher's poll `sleep`
@@ -427,7 +427,7 @@
 // guard's standing-coverage rule (ac-turnend-guard.sh) is what keeps a
 // watcher armed over an idle remote-wired fleet.
 //
-// STALE-STAMP SUPERSESSION (send-guards-own-marker-verbs). DEMONSTRATED LATER
+// STALE-STAMP SUPERSESSION. DEMONSTRATED LATER
 // PROGRESS SUPERSEDES AN UNANSWERED MARKER. A captain-wait marker writes a
 // DURABLE state/<id>.status line and every fleet view renders the NEWEST one
 // (ac-fleets.sh, ac-crew-state.sh), so a crewmate that is demonstrably WORKING
@@ -456,7 +456,7 @@
 // marker is not new), but it still wakes the chief through MARKER RE-WAKE below
 // - the wake, not the stamp, is what the chief acts on.
 //
-// MARKER RE-WAKE (watch-marker-rewake). A pane that re-announces the SAME
+// MARKER RE-WAKE. A pane that re-announces the SAME
 // marker string is deduped by state/.seen-<id> - but only while the pane has
 // stood still. Re-announcing it AFTER doing new work is new news, and it is the
 // shape of every gate loop past round 1: the crewmate revises and prints a
@@ -503,7 +503,7 @@
 // wakes its chief regardless; only a round the watcher alone observes, with
 // neither a busy sample nor a steer, is silently anchored.
 //
-// BACKGROUND DEFER (paused-rewake-on-moving-pane): a turn that ENDED with a
+// BACKGROUND DEFER: a turn that ENDED with a
 // background agent, shell or monitor still running reads not busy, yet its tail keeps
 // moving (subagent progress, completion notices) under the very marker the chief
 // was already told - observed live as a `paused:` re-wake every 10-60 s, each one
@@ -517,7 +517,7 @@
 // RESIDUAL: a background shell that finishes without claude opening a new turn
 // keeps the re-wake deferred until the next turn summary.
 //
-// ARTIFACT CHANNEL (watch-artifact-wake). A stage's report.md is a completion
+// ARTIFACT CHANNEL. A stage's report.md is a completion
 // in its own right, so it wakes the chief with NO pane cooperation at all: a
 // scout that printed no marker, or one whose marker was deduped or consumed by
 // another watcher, is detected within a poll instead of at the next turn
@@ -535,7 +535,7 @@
 // the marker branch and the stale branch, and the marker branch FALLS THROUGH
 // to it instead of `continue`ing - a marker that was already seen must not
 // suppress the artifact, which is the whole point of a second channel.
-// BUSY GUARD (watch-artifact-wake-debounce), the one thing standing between
+// BUSY GUARD, the one thing standing between
 // "a revision wakes again" and a WAKE STORM. That sentence assumed a revision
 // is ONE atomic rewrite; a real agent revising a long report writes it MANY
 // times, and every write is a new content hash. Measured on the live case that
@@ -567,7 +567,7 @@
 // identical predicate - and a pane that is busy forever is a live agent, which
 // is precisely what the pane channel supervises.
 //
-// BUSY-STALL BOUND (code-reviewer-plugin-has-no-self-timeout). The quiet arms below
+// BUSY-STALL BOUND. The quiet arms below
 // all read a pane that has gone QUIET; a pane hung INSIDE one tool call is the
 // opposite and was invisible to every one of them. Its harness keeps rendering
 // the busy footer, so AC_BUSY_RE reads busy=1 and BOTH the artifact channel and
@@ -599,7 +599,7 @@
 // call is the case this arm exists to surface. Fail direction, chosen once and
 // stated: one extra wake per busy run, never silence.
 //
-// ENDED-TURN LOUD WAKE (watch-idle-loud-wake). A pane past AC_STALE with no
+// ENDED-TURN LOUD WAKE. A pane past AC_STALE with no
 // marker is TWO different situations, and one stale: signal for both is why
 // chiefs learn to discount it: a pane merely quiet while WORKING (soft news,
 // keeps stale:) versus a pane that ENDED ITS TURN (it is done talking and
@@ -629,13 +629,18 @@
 // strings: `You’ve hit your usage limit.`, `Selected model is at capacity.`,
 // `You hit your spend cap`, `is out of credits.`, `Quota exceeded. Check your
 // plan`); they carry no `·`, so they count only on a pane whose meta says
-// harness=codex. EXPIRED LOGIN is the same arm's sibling: claude's `<cause> ·
+// harness=codex. QUOTA CONTEXT: a `limited:` payload also carries a
+// best-effort ` - <harness> quota low: ...` suffix off the same `orca
+// account list --json` reading the spawn preflight makes, when that
+// harness's provider (claude, codex, cursor only) has a window at or above
+// 99% used - free text only, never a second reason token. EXPIRED LOGIN is
+// the same arm's sibling: claude's `<cause> ·
 // Please run /login` / `· Sign in again` / `· Fix external API key` shapes
 // (2.1.293), or on a codex pane its refresh-token and session-expired
 // sentences, exit `needs-login:<id>` - waiting is no cure there, only the
 // captain signing that harness in again.
 //
-// COMPLETION ALREADY REPORTED (stale-signal-costs-a-hard-wake). The one ended
+// COMPLETION ALREADY REPORTED. The one ended
 // turn that goes QUIET, not loud: a pane whose .seen-<id> holds an already-
 // reported chief-facing completion (done/failed/paused/merged - an AC_CAPTAIN_RE
 // match that is NOT a captain-wait marker). Its report: wake fired when the
@@ -710,7 +715,7 @@
 // sends /compact itself, the note then reading ` compact=auto ...` (its
 // header: AUTO FOR A CREWMATE). Under any other knob value the call is the
 // original's, argument for argument.
-// STALE DEFERRAL (watch-stale-wakes-unbounded, carrying forward watch-stale-
+// STALE DEFERRAL (carrying forward watch-stale-
 // defer-on-declared-wait). The stale arm measured idle time alone, and its
 // one dedup (.stale-<id>) is cleared by any cosmetic redraw - so a worker
 // that had SAID why it is quiet, one parked at a gate on the captain, or one
@@ -768,7 +773,7 @@
 // liveness verdict because it is what the worker said (or the captain
 // ordered) about the silence; it never outranks the clock FOREVER.
 //
-// STALE WAKE CAP (watch-stale-wakes-unbounded). Independent of the deferral
+// STALE WAKE CAP. Independent of the deferral
 // above, and scoped to the SAME narrow branch that deferral owns - never the
 // ended:/limited:/needs-login: wakes above it, which stay actionable however
 // capped a pane is, since those are hard signals the cap was never meant to
@@ -816,9 +821,8 @@
 // dedup, but that only stops a REPEAT fire for the SAME idle episode; it says
 // nothing about a chief with a live child, which still needs a question
 // re-asked live, never a marker remembered from one.)
-// BOTH ARMS, and this REVERSES watch-idle-loud-wake's original "`ended:` stays
-// loud however busy the family is" (ended-wake-refires-on-a-prose-reporting-
-// chief). What the reversal closes is a RULE CONFLICT, not a missing case: the
+// BOTH ARMS, and this REVERSES "`ended:` stays
+// loud however busy the family is". What the reversal closes is a RULE CONFLICT, not a missing case: the
 // roomchief charter injected into every chief prompt (the bin/ac-spawn.sh
 // roomchief prompt) ORDERS the chief to keep AC_CAPTAIN_RE marker verbs out of
 // its room and pane prose, while the ONE quiet path an ended turn had -
@@ -879,7 +883,7 @@
 // (state/.watcher-owner) IS the session-lock holder (state/.session-lock
 // pid=); scoped roomchief watchers and foreign-lock homes NEVER poll.
 // --once runs at most one poll (same gate), after a quiet pane pass.
-// FAILED POLL (poll-or-true-swallows-a-failed-ingest). `ac-remote.sh poll` exits
+// FAILED POLL. `ac-remote.sh poll` exits
 // non-zero when it DIED, the usual cause being that ingest_stream could not
 // publish a wake for an rid: it rolls that stash back, dies, and drops every
 // later line on the same stdin UNREAD - which is why its own message tells the
@@ -911,7 +915,7 @@
 // durable half is lost - queueWake's own contract below governs that case, so
 // the loss is logged loudly and the reason line still carries the death.
 //
-// HUNG POLL (a-hung-transport-hook-wedges-the-whole-watcher-loop). A poll that
+// HUNG POLL. A poll that
 // DIES gets the two channels above; a poll that NEVER RETURNS used to get
 // nothing at all. checkRemote sits between the beacon at the top of this loop
 // and the poll wait at the bottom, so everything that proves this watcher alive
@@ -1136,14 +1140,17 @@ import { constants as osConstants } from "node:os";
 import {
   BUSY_RE,
   CAPTAIN_RE,
+  CODEX_USAGE_LIMIT_ERE,
   DECISION_RE,
   STARTED_BIN,
+  USAGE_LIMIT_ERE,
   arithValue,
   autoarmIncumbentOrphaned,
   backendAgentIdle,
   backendCall,
   backendName,
   brainFreshen,
+  cappedTickDelta,
   chiefBusyPath,
   childrenIgnoreInt,
   cksumPosix,
@@ -1164,6 +1171,7 @@ import {
   lockRelease,
   metaGet,
   nowRaw,
+  orcaQuotaWarn,
   pausedWaitExpired,
   pidChain,
   roomFile,
@@ -2333,7 +2341,10 @@ async function checkPane(meta: string): Promise<string | null> {
         try {
           backendCall(
             "send_line",
-            [chief, `wake: your scoped watcher for ${fam} is down and wakes may be pending - run bin/ac-wake-drain.sh, act on each, then re-arm bin/ac-watch.sh as your own background task`],
+            [
+              chief,
+              `wake: your scoped watcher for ${fam} is down and wakes may be pending - run bin/ac-wake-drain.sh, act on each; on claude the hook re-arms it at your next turn end (hand-arm only if it has not by then), without it hand-arm bin/ac-watch.sh as a background task now`,
+            ],
             { stdin: "inherit", stdout: "ignore", stderr: "ignore", subshell: true },
           );
         } catch {}
@@ -2544,7 +2555,7 @@ async function checkPane(meta: string): Promise<string | null> {
   )
     return null;
   if (routed(backendAgentIdle(id, { stdin: "inherit", stderr: "ignore" })) === 0) {
-    let limit = lastLine(grepOut("-oE", "You('|’)ve hit your [a-z ]*limit · .*", tail));
+    let limit = lastLine(grepOut("-oE", USAGE_LIMIT_ERE, tail));
     let login = lastLine(grepOut("-oE", "(Not logged in|Login expired|OAuth token revoked|Authentication required|Invalid API key|Invalid auth token) · .*", tail));
     let harness = "";
     try {
@@ -2552,15 +2563,14 @@ async function checkPane(meta: string): Promise<string | null> {
     } catch {}
     if (harness === "codex") {
       if (limit === "")
-        limit = lastLine(
-          grepOut("-oE", "You('|’)ve hit your usage limit.*|Selected model is at capacity\\..*|You hit your spend cap.*|is out of credits\\..*|Quota exceeded\\. Check your plan.*", tail),
-        );
+        limit = lastLine(grepOut("-oE", CODEX_USAGE_LIMIT_ERE, tail));
       if (login === "") login = lastLine(grepOut("-oE", "Your access token could not be refreshed.*|Your session has expired\\. Please reauthenticate\\.", tail));
     }
     if (limit !== "") {
       touch(st("stale"));
       statusAppend(id, `stopped on the provider usage limit: ${limit}`);
-      queueWake("limited", idB, `stopped on the provider usage limit (${limit}) - it can do nothing until the reset; do not steer it`);
+      const quota = orcaQuotaWarn(harness);
+      queueWake("limited", idB, `stopped on the provider usage limit (${limit}) - it can do nothing until the reset; do not steer it${quota === "" ? "" : ` - ${quota}`}`);
       return reasonLine(`limited:${idB}`);
     }
     if (login !== "") {
@@ -2725,6 +2735,9 @@ function captureFile(base: string): { path: string; fd: number | "ignore" } {
 const running = (p: Subprocess): boolean => p.exitCode === null && p.signalCode === null;
 const childStatus = (p: Subprocess): number => p.exitCode ?? 128 + (osConstants.signals[p.signalCode as keyof typeof osConstants.signals] ?? 0);
 const seconds = (): bigint => BigInt(Math.floor(Date.now() / 1000));
+// checkRemote ticks every 0.2 s and seconds() only resolves to 1 s, so a
+// legitimate tick's own delta is 0 or 1 - 2 is already a sleep.
+const REMOTE_POLL_TICK_CAP = 2n;
 
 // One remote poll (FAILED POLL / HUNG POLL): its reason line, or null for a
 // quiet poll. FILES, not a pipe - a hook that exits while a child of its own
@@ -2748,11 +2761,15 @@ async function checkRemote(): Promise<string | null> {
   if (child === null) rc = 127;
   else {
     pollChild = child;
-    const began = seconds();
+    let tick = seconds();
+    let charged = 0n;
     // 0.2 s, not 1 s: the first check always finds the poll running, so
     // every poll pays one tick - --once wears it whole.
     while (running(child)) {
-      if (test(String(seconds() - began), "-ge", ceiling)) {
+      const now = seconds();
+      charged += cappedTickDelta(now, tick, REMOTE_POLL_TICK_CAP);
+      tick = now;
+      if (test(String(charged), "-ge", ceiling)) {
         timedOut = true;
         break;
       }

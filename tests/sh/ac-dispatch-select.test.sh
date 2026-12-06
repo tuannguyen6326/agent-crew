@@ -95,7 +95,7 @@ assert_contains "$list" "needs fresh web context" "list shows when clauses"
 assert_contains "$list" "claude/codex (balanced)" "list summarizes balanced rules"
 
 assert_fails "$BIN/ac-dispatch-select.sh" --rule 9
-# repo-deep-review F23: --rule 0 must refuse, not silently resolve jq's
+# F23: --rule 0 must refuse, not silently resolve jq's
 # negative-index wraparound (.rules[-1] = the LAST rule) - the top-level
 # selector is the one path a chief uses for crewmate spawns, and both sibling
 # selectors (--pane qa, --pane <k>) already refuse 0/non-numeric.
@@ -199,7 +199,7 @@ mv "$AC_HOME/config/crew-dispatch.json.tmp" "$AC_HOME/config/crew-dispatch.json"
 assert_fails "$BIN/ac-dispatch-select.sh" --pane qa --list
 
 # --- gate, codereview, roomchief also get the routed `rules` form
-# (routed-pane-rules-for-gate-codereview-roomchief) - but,
+# - but,
 # unlike panes.qa above, `default` is MANDATORY once routed, so a caller that
 # passes no selector resolves it deterministically instead of dying. panes.qa
 # itself stays untouched (asserted above, unaffected by anything below).
@@ -392,6 +392,31 @@ assert_fails_with "duplicate lane (codex)" -- "$BIN/ac-dispatch-select.sh" --pan
 lanes_cfg '{"lanes": [{"harness": "codex", "model": "gpt-5.6-sol"}, {"harness": "codex", "model": "gpt-5.5"}]}'
 assert_eq "$("$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes | wc -l | tr -d ' ')" "2" \
   "same harness, different model is not a duplicate"
+
+# A LANE'S FALLBACK: the profile its lane reruns on when the provider usage
+# limit stops the primary. It rides the lane's own line as three more fields,
+# and a lane that declares none keeps the three-field line every reader had.
+lanes_cfg '{"lanes": [{"harness": "codex", "model": "gpt-5.6-sol", "effort": "high", "fallback": {"harness": "agy", "model": "Gemini 3.8 Flash (Low)"}}, {"harness": "claude"}]}'
+lanes="$("$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes)"
+assert_eq "$(printf '%s\n' "$lanes" | sed -n 1p)" \
+  $'harness=codex\tmodel=gpt-5.6-sol\teffort=high\tfallback-harness=agy\tfallback-model=Gemini 3.8 Flash (Low)\tfallback-effort=' \
+  "a lane's fallback rides its own line"
+assert_eq "$(printf '%s\n' "$lanes" | sed -n 2p)" $'harness=claude\tmodel=\teffort=' "a lane with no fallback keeps the three-field line"
+lanes_cfg '{"lanes": [{"harness": "codex", "fallback": {"model": "x"}}]}'
+assert_fails_with "fallback" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
+lanes_cfg '{"lanes": [{"harness": "codex", "fallback": {"harness": "ar"}}]}'
+assert_fails_with "harness 'ar'" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
+# The fallback runs a pane turn where it can, else one-shot, so a harness with
+# NEITHER a crewmate pane arm nor a one-shot form cannot be one. "grok" has a
+# launch template (general launchability, checked above) but pane-agent.ts
+# knows no pane arm or one-shot form for it - unlike "agy", accepted as a
+# pane-capable fallback by the lane's fallback line above.
+lanes_cfg '{"lanes": [{"harness": "codex", "fallback": {"harness": "grok"}}]}'
+assert_fails_with "crewmate pane arm" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
+assert_fails_with "one-shot form" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
+# The same provider account is out of quota for both.
+lanes_cfg '{"lanes": [{"harness": "codex", "model": "a", "fallback": {"harness": "codex", "model": "b"}}]}'
+assert_fails_with "same harness" -- "$BIN/ac-dispatch-select.sh" --pane codereview-scout --lanes
 
 # --- --propose: the System One rule proposer (config/jev) ------------------
 # The chief still judges the prose `when` clauses and passes --rule; --propose

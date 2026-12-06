@@ -55,6 +55,13 @@ assert_contains "$(cat "$brief")" "Only when no applicable plugin exists, manual
   "manual full-diff review is the fallback"
 assert_contains "$(cat "$brief")" "Do not run a second manual full-diff review after the plugin" \
   "self-review does not duplicate plugin work"
+# A plugin target of a bare base sha is read as the one commit to review (the
+# built-in /code-review's own argument meaning), not a diff - the self-review
+# line must name the branch against its merge-base, never a bare sha.
+assert_contains "$(cat "$brief")" "against its merge-base with the target base" \
+  "self-review names the branch-against-merge-base review target"
+assert_contains "$(cat "$brief")" "never a bare base sha" \
+  "self-review forbids a bare base sha as the review target"
 assert_contains "$(cat "$brief")" "run-suite.sh" "execution brief names the full suite"
 assert_contains "$(cat "$brief")" "per-change" \
   "execution brief marks the full suite as never the per-change verify"
@@ -70,6 +77,23 @@ assert_contains "$(cat "$brief")" "every ending" \
   "execution brief states the Lessons obligation fires at every ending, not only done"
 assert_contains "$(cat "$brief")" "\`none\`" \
   "execution brief carries the none convention for a lessons-free ending"
+# Fixed report skeleton: a partial delivery or a captain-only follow-up must
+# not hide in free prose - every section below is named, in order, and the
+# after-merge line's `none` is explicit rather than merely absent.
+assert_contains "$(cat "$brief")" "## Intent" \
+  "execution brief's report skeleton requires an Intent section"
+assert_contains "$(cat "$brief")" "## What changed" \
+  "execution brief's report skeleton requires a What changed section"
+assert_contains "$(cat "$brief")" "## Verified" \
+  "execution brief's report skeleton requires a Verified section"
+assert_contains "$(cat "$brief")" "## Risk" \
+  "execution brief's report skeleton requires a Risk section"
+assert_contains "$(cat "$brief")" "## Not done" \
+  "execution brief's report skeleton requires a Not done section"
+assert_contains "$(cat "$brief")" "After merging, the captain must:" \
+  "execution brief's report skeleton requires an after-merge line"
+assert_contains "$(cat "$brief")" "After merging, the captain must: none" \
+  "execution brief states the none rule for an empty after-merge line"
 assert_contains "$(cat "$brief")" "git rev-parse --show-toplevel" \
   "execution brief names YOUR worktree at runtime (Part c: primary-as-read-only)"
 assert_contains "$(cat "$brief")" "git-common-dir" \
@@ -86,6 +110,14 @@ assert_contains "$(cat "$brief")" "git reset --hard" \
 # `git worktree remove --force` or prune bypasses every lease guard the pool has.
 assert_contains "$(cat "$brief")" "Never administer the worktree pool" \
   "execution brief forbids administering the pool"
+# Harness memory (e.g. a Claude Code auto-memory directory) is not a fleet
+# channel: a repo fact has its own sanctioned write (record:), a lesson its
+# own sink (report.md's ## Lessons) - a crewmate that writes harness memory
+# instead loses the fact when the session ends.
+assert_contains "$(cat "$brief")" "never writes its harness's own memory" \
+  "execution brief forbids writing harness memory as a fleet channel"
+assert_contains "$(cat "$brief")" "not a fleet channel" \
+  "execution brief states harness memory is not a fleet channel"
 assert_contains "$(cat "$brief")" "Captain: captain" "captain defaults to the role word"
 assert_fails "$BIN/ac-brief.sh" task-1 myproj
 
@@ -156,6 +188,10 @@ scout="$AC_HOME/data/scout-1/brief.md"
 assert_contains "$(cat "$scout")" "report.md" "scout brief demands a report"
 assert_contains "$(cat "$scout")" "NEVER open a PR" "scout brief forbids PRs"
 assert_contains "$(cat "$scout")" "Never administer the worktree pool" "scout brief forbids administering the pool"
+assert_contains "$(cat "$scout")" "never writes its harness's own memory" \
+  "scout brief forbids writing harness memory as a fleet channel too"
+assert_contains "$(cat "$scout")" "not a fleet channel" \
+  "scout brief states harness memory is not a fleet channel too"
 
 # Completion discipline: every brief teaches BOTH channels - the printed marker
 # line (the watcher's backup) and the push that wakes the chief now. The push
@@ -269,6 +305,10 @@ assert_contains "$implbrief" "## Lessons" \
   "staged execution brief states the Lessons section obligation"
 assert_contains "$implbrief" "every ending" \
   "staged execution brief states the Lessons obligation fires at every ending"
+assert_contains "$implbrief" "## Not done" \
+  "staged execution brief's report skeleton requires a Not done section"
+assert_contains "$implbrief" "After merging, the captain must: none" \
+  "staged execution brief states the none rule for an empty after-merge line"
 assert_fails "$BIN/ac-brief.sh" widget-no myproj --stage implement --review no
 "$BIN/ac-brief.sh" widget-pr myproj --stage implement --mode direct-pr >/dev/null
 prbrief="$(cat "$AC_HOME/data/widget-pr/implement/brief.md")"
@@ -639,7 +679,7 @@ assert_contains "$sob" "UNPARSED" \
   "the orphan mention is flagged as unparsed, distinct from a selected rule block"
 rm -f "$AC_HOME/records/captain.md"
 
-# Regression (brief-step7-local-only-contradicts-standing-self-land):
+# Regression:
 # Delivery step 7 used to hard-code "leave the committed local handover for
 # `local-only`" as distro law, while the SAME generated brief carries this
 # fleet's own STANDING SELF-LAND rule a few dozen lines later under

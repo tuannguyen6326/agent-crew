@@ -1,4 +1,4 @@
-// epic-branch.ts - the per-epic INTEGRATION-BRANCH verbs (epic-branch-mech).
+// epic-branch.ts - the per-epic INTEGRATION-BRANCH verbs.
 // The entry is bin/ac-epic-branch.sh (a shim that starts this file through
 // bin/ac-bun.sh); THIS header is the authoritative spec, and
 // tests/sh/ac-epic-branch.test.sh is its contract test.

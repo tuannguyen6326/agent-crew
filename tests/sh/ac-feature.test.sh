@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ac-feature.test.sh - feature-branch-mech: a LOCAL-until-ship integration
+# ac-feature.test.sh - a LOCAL-until-ship integration
 # branch accumulating several crew tasks, published ONCE at ship time as a
 # single PR to a captain-recorded target branch. Covers, slice by slice:
 #   - the `feature:<name>` arm of the shared row-to-branch resolver

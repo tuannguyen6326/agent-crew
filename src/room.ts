@@ -22,6 +22,10 @@
 //   ac-room.sh handback <family> <text...>       the roomchief reports back:
 //                                                HANDBACK: posted, a durable wake
 //                                                queued, the fleet watcher nudged
+//   ac-room.sh standing <family> <text...>       the roomchief relays a
+//                                                captain standing rule: STANDING:
+//                                                posted, a durable wake queued for
+//                                                the crewchief - no demote, no hand-back
 //   ac-room.sh gate-route|route-gate <family> <stage> --report <file>
 //       --uncertainty <yes|no> --consequence <low|high> --authority <chief|captain>
 //       --grounds <text...>
@@ -46,8 +50,8 @@
 // reads), held to it by tests/sh/ac-room.test.sh. A room is in HANDBACK while its last `HANDBACK:`
 // is not followed by `HANDBACK-REFUSED:`, `DEMOTED:` or `CLOSED:`
 // (ac_room_handback_families). TRIAGE:, SELF-APPROVED:, GATE-PASSED (auto):,
-// GATE-LOOPED:, GATE-ROUTING:, GATE-VERIFY:, R1-DISPOSITION: and
-// STAGE-ADMISSION: are receipts: no pending effect, the captain vetoes by
+// GATE-LOOPED:, GATE-ROUTING:, GATE-VERIFY:, R1-DISPOSITION:, STAGE-ADMISSION:
+// and STANDING: are receipts: no pending effect, the captain vetoes by
 // replying. GATE-ROUTING binds one exact report's SHA-256 and DERIVES the
 // route: authority=captain -> captain, else uncertainty=yes or
 // consequence=high -> second-chief, else chief. GATE-VERIFY is the roomchief's
@@ -79,12 +83,13 @@
 //  5. a later line of the text matching `^- \[[^]]*\] [^>]*> ` (grep -E):
 //     ERROR: post: a continuation line of the message has the shape of a room entry ('- [stamp] actor> ...') and every room reader would count it as its own entry - quote it indented or without the leading '- '
 //  6. THE GUARD: a text opening GATE, ASK, TRIAGE, SELF-APPROVED, LANDED,
-//     `HANDBACK:`, R1-DISPOSITION, DECIDED or `STAGE-ADMISSION:`, posted with
+//     `HANDBACK:`, R1-DISPOSITION, DECIDED, `STAGE-ADMISSION:` or `STANDING:`,
+//     posted with
 //     AC_SCOPE other than <family> and AC_ROOM_PROMOTE_RECEIPT other than 1,
 //     into a family whose roomchief is LIVE - state/<family>-chief.meta there
 //     (`[ -e ]`) and backend_window_alive answering 0 (backendCall, as its
 //     `( )` ran) under the meta's backend= (orca when absent; an unreadable
-//     meta, or a refused name, reads as none, silently), stderr dropped:  ERROR: post: <family> has a LIVE roomchief - its own TRIAGE/GATE/ASK/SELF-APPROVED/LANDED/HANDBACK/GATE-ROUTING/R1-DISPOSITION/DECIDED/STAGE-ADMISSION receipts belong to it, never to an unscoped caller (rooms-threads skill: 'Two chiefs on one family is a role violation, not extra help')
+//     meta, or a refused name, reads as none, silently), stderr dropped:  ERROR: post: <family> has a LIVE roomchief - its own TRIAGE/GATE/ASK/SELF-APPROVED/LANDED/HANDBACK/GATE-ROUTING/R1-DISPOSITION/DECIDED/STAGE-ADMISSION/STANDING receipts belong to it, never to an unscoped caller (rooms-threads skill: 'Two chiefs on one family is a role violation, not extra help')
 //     Every other answer - 1, 2, a refused backend name - is NOT live: the
 //     guard fails OPEN, refusing a real write being worse than a
 //     rare duplicate. Two chiefs writing one family's receipts is a role
@@ -115,7 +120,7 @@
 //     (tests/sh/ac-notify-surface.test.sh).
 // 10. actor <family>-chief at 0 pending with a text opening none of GATE ASK
 //     DECIDED TRIAGE SELF-APPROVED LANDED HANDBACK PROMOTED DEMOTED CLOSED
-//     CORRECTION R1-DISPOSITION STAGE-ADMISSION - the shape of a silent
+//     CORRECTION R1-DISPOSITION STAGE-ADMISSION STANDING - the shape of a silent
 //     escalation:  WARN: post: <family>-chief posted with no marker while <family> has 0 pending - if you are actually waiting on the captain, post an ASK:/GATE: instead
 // 11. THE MIRROR, only when config/remote-mirror reads `on`: verb = the text
 //     before its first `:`, body = the text after its first `: ` (else all);
@@ -150,6 +155,22 @@
 // the nudge (watcherNudge, src/lib.ts) and on stdout
 //   handback posted and queued for <family> - <the nudge's outcome line>
 // A hand-back never notifies (it is chief-owned, not blocked-by-captain).
+//
+// standing <family> <text...>: no family -> `ERROR: usage: ac-room.sh standing
+// <family> <text...>` (and an empty family or text). Then post <family>
+// <family>-chief "STANDING: <text>" with every refusal and warning of post, its
+// stdout dropped; then the wake record published to the FLEET spool whatever
+// AC_SCOPE says, same as a hand-back: wakePublish(<state>, "", standing,
+// <family>-chief, <text>) called bare, so a failing date ends the run with its
+// status and a clock printing no ten digits exits 1 SILENTLY, the STANDING
+// already in the room. Then the nudge (watcherNudge, src/lib.ts) and on stdout
+//   standing posted and queued for <family> - <the nudge's outcome line>
+// Unlike a hand-back, a standing relay never demotes or ends the family - the
+// roomchief stays live, only `records/captain.md` has a single writer
+// (src/ledger-guard.ts): the crewchief folds the drained wake into it and
+// posts DECIDED: to the room (rooms-threads skill). STANDING: opens nothing
+// (OPEN only matches GATE|ASK) and is in MARKERS, so the no-marker WARN never
+// fires on it either.
 //
 // pending <family>: no family -> `ERROR: usage: ac-room.sh pending <family>`.
 // The room roomFile (src/lib.ts) resolves - live, archived, a fan-out
@@ -503,8 +524,8 @@ function cmdRows(args: string[], atCaller: boolean): void {
 
 // --- post -------------------------------------------------------------------
 
-const GUARDED = ["GATE", "ASK", "TRIAGE", "SELF-APPROVED", "LANDED", "HANDBACK:", "R1-DISPOSITION", "DECIDED", "STAGE-ADMISSION:"];
-const MARKERS = ["GATE", "ASK", "DECIDED", "TRIAGE", "SELF-APPROVED", "LANDED", "HANDBACK", "PROMOTED", "DEMOTED", "CLOSED", "CORRECTION", "R1-DISPOSITION", "STAGE-ADMISSION"];
+const GUARDED = ["GATE", "ASK", "TRIAGE", "SELF-APPROVED", "LANDED", "HANDBACK:", "R1-DISPOSITION", "DECIDED", "STAGE-ADMISSION:", "STANDING:"];
+const MARKERS = ["GATE", "ASK", "DECIDED", "TRIAGE", "SELF-APPROVED", "LANDED", "HANDBACK", "PROMOTED", "DEMOTED", "CLOSED", "CORRECTION", "R1-DISPOSITION", "STAGE-ADMISSION", "STANDING"];
 const MIRROR_SED = "s/ ([A-Z][A-Z_-]{2,}: )/\\\n• \\1/g; s/ (\\([0-9]+\\) )/\\\n• \\1/g";
 
 // `grep -qE <ere> <<<"$s"` under the caller's locale.
@@ -560,7 +581,7 @@ function post(args: string[], stdout: Out): void {
     roomchiefLive(stateDir(), family, { stdin: "inherit", stdout })
   )
     die(
-      `post: ${family} has a LIVE roomchief - its own TRIAGE/GATE/ASK/SELF-APPROVED/LANDED/HANDBACK/GATE-ROUTING/R1-DISPOSITION/DECIDED/STAGE-ADMISSION receipts belong to it, never to an unscoped caller (rooms-threads skill: 'Two chiefs on one family is a role violation, not extra help')`,
+      `post: ${family} has a LIVE roomchief - its own TRIAGE/GATE/ASK/SELF-APPROVED/LANDED/HANDBACK/GATE-ROUTING/R1-DISPOSITION/DECIDED/STAGE-ADMISSION/STANDING receipts belong to it, never to an unscoped caller (rooms-threads skill: 'Two chiefs on one family is a role violation, not extra help')`,
     );
   let famd = "";
   try {
@@ -646,6 +667,25 @@ function cmdHandback(args: string[]): void {
   }
   if (!published) process.exit(1);
   out(`handback posted and queued for ${family} - ${watcherNudge(sd, "")}\n`);
+}
+
+function cmdStanding(args: string[]): void {
+  const usage = "usage: ac-room.sh standing <family> <text...>";
+  if (args.length < 1) die(usage);
+  const family = args[0]!;
+  const text = args.slice(1).join(" ");
+  if (!family || !text) die(usage);
+  const chief = `${family}-chief`;
+  post([family, chief, `STANDING: ${text}`], "ignore");
+  const sd = stateDir();
+  let published = false;
+  try {
+    published = wakePublish(sd, "", "standing", bytes(chief), bytes(text), true);
+  } catch (e) {
+    process.exit((e as { status?: number }).status ?? 1);
+  }
+  if (!published) process.exit(1);
+  out(`standing posted and queued for ${family} - ${watcherNudge(sd, "")}\n`);
 }
 
 function cmdPending(args: string[]): number {
@@ -1066,6 +1106,9 @@ if (import.meta.main) {
         process.exit(cmdPending(rest));
       case "handback":
         cmdHandback(rest);
+        break;
+      case "standing":
+        cmdStanding(rest);
         break;
       case "gate-route":
       case "route-gate":

@@ -5,9 +5,10 @@
 // authoritative spec, and tests/sh/ac-watch-autoarm.test.sh is its contract
 // test.
 //
-// Wired in .claude/settings.json as a Stop hook with "asyncRewake": true and an
-// explicit timeout. Claude Code runs it in the BACKGROUND on every turn end and
-// wakes the session when it exits 2, showing its stderr as a system reminder.
+// Wired in .claude/settings.json under Stop AND StopFailure, each with
+// "asyncRewake": true and an explicit timeout. Claude Code runs it in the
+// BACKGROUND on every turn end and wakes the session when it exits 2, showing
+// its stderr as a system reminder.
 //
 // WHY IT EXISTS - three failures this fleet already recorded, all with the same
 // root (records/learnings.md):
@@ -37,6 +38,13 @@
 //      the probe's stderr text).
 //   5. Each firing gets its OWN process group, so the hook's timeout takes the
 //      whole tree - including a watcher started in its foreground - with it.
+//   6. (2.1.331, interactive session against a local server answering 401) A
+//      turn that ends on an API error runs NO Stop hook; StopFailure fires
+//      instead, its payload naming `hook_event_name` and `error` and carrying
+//      no `stop_hook_active`. Exit 2 under asyncRewake is honoured there as it
+//      is under Stop - the stderr arrives as a new turn - and when that turn
+//      ends on the same error the hook fires again: an immediate exit 2 chained
+//      three turns five seconds apart, ending only when the hook exited 0.
 //
 // WHAT IT DOES. While supervision is owed, run bin/ac-watch.sh in the
 // FOREGROUND of this hook-owned process tree and translate how it closed:
@@ -55,6 +63,22 @@
 // timeout): no arm starts unless a full AC_HEARTBEAT still fits inside it. It
 // ends in exit 2 as well, so coverage is handed back to a live chief rather
 // than lapsing silently when the budget runs out.
+//
+// AN ERROR-ENDED TURN (a StopFailure payload) is a turn end like any other -
+// before this wiring it left the fleet unwatched until the next human input -
+// with one difference, measured contract 6: its wake can chain. So the wakes
+// out of error-ended turns are spaced ERROR_WAKE_SPACING (300s) apart per
+// session scope: a handback closer than that to the last one recorded in
+// state/.autoarm-error-wake[.<scope>] first sleeps out the remainder (sleep(1),
+// spawned), before its stderr line and before the nudge, which is a turn too;
+// it is never dropped, and the record is rewritten when it goes. A record or a
+// clock that is no plain decimal, or a record ahead of the clock, holds the
+// full spacing rather than none - a late wake is recoverable, a wake storm
+// against a failing API is not - and a clock that cannot be read leaves the
+// record alone. A Stop firing neither reads nor writes the record, and
+// standing aside (exit 0) is never held. The watcher has already closed when a
+// handback is held, so the hold is unwatched time; what it closed on is in the
+// spool. A payload that is not a JSON object naming StopFailure reads as Stop.
 //
 // THE REASON LINE is the classifier, NEVER the exit status: every
 // ac-watch.sh close prints it on stdout (src/watch.ts watchLog - stderr is the
@@ -123,8 +147,10 @@
 // unreadable one warned (`WARN: cannot read meta file <path>`) and counted.
 //
 // THE NUDGE. A SCOPED handback (exit 2) first types `wake: <reason> - run
-// bin/ac-wake-drain.sh, act on each wake, then re-arm bin/ac-watch.sh as your
-// own background task` into its own chief pane, <scope>-chief through the
+// bin/ac-wake-drain.sh, act on each wake; a routine handback already re-arms
+// itself at your next turn end, so hand-arm bin/ac-watch.sh as a background
+// task only if it said supervision is NOT covered` into its own chief pane,
+// <scope>-chief through the
 // backend its meta names (orca without one), stdout and stderr dropped, its
 // failure ignored. asyncRewake delivery is a harness contract (measured on
 // Claude Code 2.1.220; hosts move on): when the rewake is swallowed the chief
@@ -158,9 +184,9 @@
 // records/captain.md ("ROLLBACK ROUTE FOR THE WATCHER AUTO-ARM HOOK").
 // In short: confirm with `printf '{}' | bin/ac-watch-autoarm.sh;
 // echo rc=$?` (rc=0 and silent means the hook declined this turn and is not your
-// problem), then LEVEL 1 - delete the Stop block naming this script from
-// .claude/settings.json, which takes effect at the next turn end and leaves this
-// file and its test in place; LEVEL 2, only if the code is actually wrong,
+// problem), then LEVEL 1 - delete the Stop and StopFailure blocks naming this
+// script from .claude/settings.json, which takes effect at the next turn end
+// and leaves this file and its test in place; LEVEL 2, only if the code is actually wrong,
 // `git revert` the commit that added it. EITHER WAY, arm the watcher by hand
 // afterwards (AGENTS.md section 7) - this hook is what was remembering.
 //
@@ -171,8 +197,8 @@
 //               the shim answers it 0 - F7 below),
 //             2 wake the chief, reason on stderr.
 // stdout carries nothing but -h's header. The payload on stdin is read to its
-// end and ignored. Its argument is the only one it reads: the Stop hook passes
-// none, so one marks a hand run - and a hand run from the chief's own tool
+// end for its `hook_event_name` alone (AN ERROR-ENDED TURN). Its argument is
+// the only one it reads: the hook wiring passes none, so one marks a hand run - and a hand run from the chief's own tool
 // passes the lock-holder test and would hold that tool call inside the
 // owed-loop for the whole budget.
 //
@@ -246,10 +272,10 @@
 //   reason is typed by the nudge as U+FFFD (stderr and the trace keep the
 //   byte); a lock pid of `-l` is no holder.
 //
-// CALLERS: the Stop wiring of .claude/settings.json, behind its [ -x ] gate
+// CALLERS: the Stop and StopFailure wiring of .claude/settings.json, behind its [ -x ] gate
 // (claude-only: asyncRewake exists on no other harness); a chief by hand.
 
-import { accessSync, constants, existsSync, readFileSync, statSync, writeSync } from "node:fs";
+import { accessSync, constants, existsSync, readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import {
   arithValue,
   backendCall,
@@ -286,8 +312,16 @@ if (arg !== "") {
   writeSync(2, `ERROR: unknown argument: ${arg} (the hook takes none; -h prints its header)\n`);
   process.exit(1);
 }
-hookPayload();
+const errorEnded = endedOnError(hookPayload());
 if (process.env.AC_SOLO === "1") process.exit(0);
+
+function endedOnError(payload: string): boolean {
+  try {
+    return JSON.parse(payload).hook_event_name === "StopFailure";
+  } catch {
+    return false;
+  }
+}
 
 const isFile = (p: string): boolean => {
   try {
@@ -497,7 +531,13 @@ function nudge(why: string): void {
   try {
     backendCall(
       "send_line",
-      [`${scope}-chief`, Buffer.from(`wake: ${why} - run bin/ac-wake-drain.sh, act on each wake, then re-arm bin/ac-watch.sh as your own background task`, "latin1").toString("utf8")],
+      [
+        `${scope}-chief`,
+        Buffer.from(
+          `wake: ${why} - run bin/ac-wake-drain.sh, act on each wake; a routine handback already re-arms itself at your next turn end, so hand-arm bin/ac-watch.sh as a background task only if it said supervision is NOT covered`,
+          "latin1",
+        ).toString("utf8"),
+      ],
       { stdout: "ignore", stderr: "ignore", subshell: true },
     );
   } catch {
@@ -513,6 +553,34 @@ function clock(): { status: number; text: string } {
     r = spawnShellSync(["date", "-u", "+%s"], { stdin: "inherit", stdout: "pipe", stderr: "inherit" });
   } catch {}
   return { status: shellStatus(r), text: r ? captured(r.stdout) : "" };
+}
+
+const ERROR_WAKE_SPACING = 300;
+function spaceErrorEndedWake(): void {
+  if (!errorEnded) return;
+  const stamp = `${sd}/.autoarm-error-wake${scope === "" ? "" : `.${scope}`}`;
+  if (existsSync(stamp)) {
+    let last: number | null = null;
+    try {
+      last = strictDecimal(readFileSync(stamp, "utf8").trim());
+    } catch {}
+    const now = strictDecimal(clock().text);
+    const since = last === null || now === null || now < last ? 0 : now - last;
+    if (since < ERROR_WAKE_SPACING) {
+      try {
+        spawnShellSync(["sleep", String(ERROR_WAKE_SPACING - since)], { stdin: "ignore", stdout: "pipe", stderr: "inherit" });
+      } catch {}
+    }
+  } else if (strictDecimal(clock().text) === null) {
+    try {
+      spawnShellSync(["sleep", String(ERROR_WAKE_SPACING)], { stdin: "ignore", stdout: "pipe", stderr: "inherit" });
+    } catch {}
+  }
+  const released = strictDecimal(clock().text);
+  if (released === null) return;
+  try {
+    writeFileSync(stamp, `${released}\n`);
+  } catch {}
 }
 
 // `printf '%s\n' "$reason" | sed '/^$/d' | tail -n 1`, each stage spawned.
@@ -570,6 +638,7 @@ block(() => {
     const reason = lastLine(hookCapture([`${STARTED_BIN}/ac-watch.sh`]));
     if (reason === "heartbeat") {
       if (!wakePending(sd, scope)) continue;
+      spaceErrorEndedWake();
       say("ac-watch-autoarm: queued wakes pending - drain them (bin/ac-wake-drain.sh); the watcher is re-armed automatically at your next turn end.\n");
       nudge("queued wakes pending");
       trace(`verdict=handed-back reason=queued-wakes scope=${where}`);
@@ -580,11 +649,13 @@ block(() => {
       process.exit(0);
     }
     if (reason === "") {
+      spaceErrorEndedWake();
       say("ac-watch-autoarm: the watcher closed with no reason line - supervision is NOT covered; arm it yourself (bin/ac-watch.sh) and check state/.watch.lock.d\n");
       nudge("the watcher closed with no reason line - supervision is NOT covered");
       trace(`verdict=handed-back reason=no-reason-line scope=${where}`);
       process.exit(2);
     }
+    spaceErrorEndedWake();
     say(`ac-watch-autoarm: ${reason}\n`);
     say("ac-watch-autoarm: drain it (bin/ac-wake-drain.sh); the watcher is re-armed automatically at your next turn end.\n");
     nudge(reason);
@@ -595,12 +666,14 @@ block(() => {
 
 block(() => {
   if (crewInFlight()) {
+    spaceErrorEndedWake();
     say("ac-watch-autoarm: auto-arm budget spent with crew still in flight - coverage handed back; it re-arms at your next turn end.\n");
     nudge("auto-arm budget spent with crew still in flight - coverage handed back");
     trace(`verdict=handed-back reason=budget-spent-crew-in-flight scope=${where}`);
     process.exit(2);
   }
   if (owed()) {
+    spaceErrorEndedWake();
     say("ac-watch-autoarm: auto-arm budget spent with standing remote-poll coverage still owed (no crew in flight) - coverage handed back; it re-arms at your next turn end.\n");
     trace(`verdict=handed-back reason=budget-spent-remote-poll scope=${where}`);
     process.exit(2);

@@ -29,9 +29,9 @@ spec: <the spec, relative to this file>
 
 - <risk> - <mitigation>
 
-## Tasks (<main repository>, only when it is also a code repository)
+## Repository plan (<main repository>, only when it is also a code repository)
 
-<The `## Tasks`, `## Order and dependencies`, `## Risks` and `## Departures from plan` sections of templates/repo-plan.md for this repository, folded here instead of a separate plan.<repository>.md.>
+<The `## Files that change`, `## Order of work`, `## Risks`, `## Proof` and `## Departures from plan` sections of templates/repo-plan.md for this repository, folded here instead of a separate plan.<repository>.md.>
 
 ## Proof
 

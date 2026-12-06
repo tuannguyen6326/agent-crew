@@ -53,7 +53,7 @@ out="$(printf '{}' | "$BIN/ac-turnend-guard.sh")" || fail "the reminder must nev
 assert_contains "$out" "/debrief" "RC-5: a drained crewdomain parks exactly as today"
 
 # --- HANDBACK BACKSTOP: a busy turn end must not mask a pending hand-back ----
-# handback-backstop-unreachable: HANDBACK is PERSISTENT while queued wakes, the
+# HANDBACK is PERSISTENT while queued wakes, the
 # standing-coverage remote-poll gap, and a stale watcher beacon are TRANSIENT -
 # so each of those earlier exit-2 sites must carry the HANDBACK line too, or a
 # busy fleet (a wake queued at nearly every turn end, or a beacon continuously
@@ -113,7 +113,7 @@ printf 'kind=ship\n' >"$state/hbw-live.meta"
 rm -f "$state/.last-watcher-beat"
 rc=0; out="$(printf '{}' | "$BIN/ac-turnend-guard.sh" 2>&1)" || rc=$?
 assert_eq "$rc" "2" "a stale watcher beacon with crew in flight still blocks"
-assert_contains "$out" "Arm bin/ac-watch.sh" "the stale-watcher reason still fires"
+assert_contains "$out" "arm bin/ac-watch.sh" "the stale-watcher reason still fires"
 assert_contains "$out" "hbwfam" "the HANDBACK line rides alongside the stale-watcher block too"
 rm -f "$state/hbw-live.meta"; rm -rf "$AC_HOME/data/hbwfam"
 
@@ -129,7 +129,7 @@ assert_contains "$out" "nothing is polling" "the standing-coverage reason still 
 assert_contains "$out" "hbsfam" "the HANDBACK line rides alongside standing-coverage too"
 rm -f "$hook" "$state/.session-lock"; rm -rf "$AC_HOME/data/hbsfam"
 
-# --- TRACE: state/.stop-hooks.log (stop-hooks-had-zero-effect-and-leave-no-trace) ---
+# --- TRACE: state/.stop-hooks.log ---
 # Every reachable verdict leaves ONE durable, file-only line: A1-A5 and R1-R4
 # from the row that added this.
 
@@ -176,7 +176,7 @@ rm -rf "$state/.wake-spool"
 
 # R3: the handback field distinguishes NOT OBSERVED (n/a) from OBSERVED EMPTY
 # (none) from OBSERVED NON-EMPTY (the family list) - the exact lesson
-# kickoff-ack-verifies-submission-not-arrival landed (6d3a029): "not observed"
+# landed (6d3a029): "not observed"
 # must never look like "observed negative".
 rm -f "$trace_log"
 hb_room trhbfam
@@ -335,7 +335,7 @@ te_room() {  # te_room <home> <family> <entry...> - a room holding these entries
 }
 TE_TS="2027-01-15T08:00:00Z hook=turnend-guard"
 TE_QUEUED="agent-crew: queued wakes are pending. Run bin/ac-wake-drain.sh and handle them before ending the turn."
-TE_ARM="Arm bin/ac-watch.sh as a background task before ending the turn."
+TE_ARM="On claude the auto-arm hook owns re-arm at this turn's end; without it, or once it says supervision is NOT covered, arm bin/ac-watch.sh as a background task before ending the turn."
 te_handback() { printf 'agent-crew: room(s) in HANDBACK - a roomchief reported back and is still waiting: %s. Demote it' "$1"; }
 
 # 1. idle and parked; the stop_hook_active text; a payload of nothing; a
@@ -388,7 +388,7 @@ te_verdict 2 "$h" '{}'
 assert_eq "$te_err" "agent-crew: 1 crewmate(s) in flight but the watcher beacon is stale (1000s). $TE_ARM" "3: a stale beacon"
 printf '0\n' >"$h/state/.last-watcher-beat"
 te_verdict 2 "$h" '{}'
-assert_contains "$te_err" "no beat on record (a watcher stood its beacon down on exit - drain and re-arm)" "3: a stood-down beacon"
+assert_contains "$te_err" "no beat on record (a watcher stood its beacon down on exit)" "3: a stood-down beacon"
 for beat in abc 01799999990 ''; do
   printf '%s\n' "$beat" >"$h/state/.last-watcher-beat"
   te_verdict 2 "$h" '{}'
@@ -456,7 +456,7 @@ printf 'pid=%s\nsince=now\n' "$$" >"$h/state/.session-lock"
 printf '#!/bin/sh\nexit 0\n' >"$h/config/remote-poll"
 chmod +x "$h/config/remote-poll"
 te_verdict 2 "$h" '{}'
-assert_eq "$te_err" "agent-crew: remote orders are wired but nothing is polling - arm bin/ac-watch.sh as a background task (it stays up when idle)." "5: the standing-coverage block"
+assert_eq "$te_err" "agent-crew: remote orders are wired but nothing is polling - on claude the auto-arm hook owns this too; without it, or once it says supervision is NOT covered, arm bin/ac-watch.sh as a background task (it stays up when idle)." "5: the standing-coverage block"
 printf '1800000000\n' >"$h/state/.last-watcher-beat"
 te_verdict 0 "$h" '{}'
 rm -f "$h/state/.last-watcher-beat"
