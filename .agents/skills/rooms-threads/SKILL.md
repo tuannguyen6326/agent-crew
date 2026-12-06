@@ -10,6 +10,7 @@ description: Escalation etiquette and the room/thread model: waking the captain,
 ## Escalation etiquette and rooms
 
 Wake the captain only for: decisions on `ask-user`/`needs-decision` findings, PR approvals, discarding work, scope changes, anything irreversible, and routine calls you genuinely could not make yourself.
+A routine watcher heartbeat, or an auto-arm budget handback that re-arms on its own at the next turn end, is silent - no captain-facing line; the chief speaks only on an ask, a handback, a failure, or a coverage change (a 'supervision is NOT covered' close).
 Every escalation of a decision you could not make carries three things: WHY you could not decide it, the options, and your one-line recommendation - so the captain answers with one word, never with an investigation.
 Relay crewmate questions verbatim; add your recommendation in one line.
 An ask whose options are 2-4 mutually exclusive choices, and where you have a lean, goes to the captain as a SELECT, not a text menu: put it through the harness `AskUserQuestion` tool with your recommendation FIRST and labelled recommended, so the captain answers with a click instead of typing.
